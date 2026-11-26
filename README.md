@@ -22,6 +22,9 @@ Lean 4 formalizations and computational cross-checks for word-overlap correlatio
 * `scripts/stage0_diamond_sat.py`: Exact SAT check for Step B2 diamond-lock obstructions ($K_4 - e$ for $q = 3$, $K_5 - e$ for $q = 4$) across $m = 5 \dots 12$.
 * `scripts/stage0c_search.c`: Zero-dependency $16$-thread C11 heuristic search for $4$-cores in $G_2(M)$, dense $3$-cores, and non-$4$-colourable matrices $\mathcal{H}(M)$.
 * `scripts/stage0_gap_search.c`: Exhaustive ($m \le 6$, all $q$) and $4$-thread heuristic ($m \ge 7$) comparison of $\chi(G_2(M))$ against $\chi(\mathcal{H}(M))$.
+* `scripts/stage1_single_word_g2.py`: Exhaustive all-$q$ check ($m = 2 \dots 16$) of single-word $G_2(v)$ $1$-degeneracy, $1$-word `M2_strong`, and reverse-`M2` greedy $2$-colouring.
+* `scripts/stage1_m2_greedy_probe.c`: Exhaustive ($m \le 6$) and $8$-thread heuristic ($m = 14 \dots 24$) C probe for `M2_strong`, `M2_simplicial`, and reverse-`M2` greedy $4$-colouring.
+* `scripts/stage1_sat_m2_checks.py`: Exact SAT check for `M2_simplicial` ($m = 6 \dots 11$) and parallel cube-and-conquer `M2_strong` ($m = 14 \dots 15$).
 * `docs/SALVAGE_NOTES.md`: Detailed audit of the salvaged conversation, mathematical corrections, and open benchmark roadmap.
 * `docs/FINE_WILF_COMPARISON.md`: Comparison of `WordOverlapProofs/FineWilf.lean` with Mathlib4's `Mathlib/Data/List/PeriodicityLemma.lean`.
 * `docs/G2_THREE_DEGENERATE_ANALYSIS.md`: Structural analysis of `g2_three_degenerate` (Zimin 3-tree sharpness, refuted proof strategies, and three-stage roadmap).
@@ -47,4 +50,7 @@ python3 scripts/parallel_corr_search.py -m 5 -q 4 --check-g2
 .venv/bin/python scripts/stage0_diamond_sat.py --m-min 5 --m-max 8
 gcc -O3 -march=native -pthread -Wall -Wextra scripts/stage0c_search.c -o scripts/stage0c_search.out && ./scripts/stage0c_search.out --self-test
 gcc -O3 -march=native -pthread -Wall -Wextra scripts/stage0_gap_search.c -o scripts/stage0_gap_search.out && ./scripts/stage0_gap_search.out --exhaustive --m-min 2 --m-max 5
+.venv/bin/python scripts/stage1_single_word_g2.py
+gcc -O3 -march=native -pthread -Wall -Wextra scripts/stage1_m2_greedy_probe.c -o scripts/stage1_m2_greedy_probe.out && ./scripts/stage1_m2_greedy_probe.out
+.venv/bin/python scripts/stage1_sat_m2_checks.py
 ```
