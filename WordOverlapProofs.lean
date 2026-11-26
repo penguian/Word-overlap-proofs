@@ -3,4 +3,5 @@ import WordOverlapProofs.FineWilf
 import WordOverlapProofs.SingleWord
 import WordOverlapProofs.Pair.Defs
 import WordOverlapProofs.Pair.Hypergraph
+import WordOverlapProofs.Pair.Regimes
 import WordOverlapProofs.Pair.Witnesses
