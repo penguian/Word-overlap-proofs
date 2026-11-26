@@ -1,6 +1,7 @@
 import WordOverlapProofs.Basic
 import WordOverlapProofs.FineWilf
 import WordOverlapProofs.SingleWord
+import WordOverlapProofs.SingleWordG2
 import WordOverlapProofs.Pair.Defs
 import WordOverlapProofs.Pair.Hypergraph
 import WordOverlapProofs.Pair.Regimes

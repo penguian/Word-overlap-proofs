@@ -165,7 +165,7 @@ private theorem const_of_gapWord_hasPeriod_le_g {L g : Nat} {B' : Word L 2} {b :
   rw [← gapWord_prefix B' g b j hj]
   exact hall (L + g) j (by omega) (by omega)
 
-private theorem coprime_div_gcd {d₀ d₁ : Nat} (hd₀ : 0 < d₀) (_hd₁ : 0 < d₁) :
+theorem coprime_div_gcd {d₀ d₁ : Nat} (hd₀ : 0 < d₀) (_hd₁ : 0 < d₁) :
     Nat.Coprime (d₀ / Nat.gcd d₀ d₁) (d₁ / Nat.gcd d₀ d₁) := by
   let d := Nat.gcd d₀ d₁
   have hd_pos : 0 < d := Nat.gcd_pos_of_pos_left d₁ hd₀
@@ -193,7 +193,7 @@ private theorem coprime_div_gcd {d₀ d₁ : Nat} (hd₀ : 0 < d₀) (_hd₁ : 0
     omega
   exact Nat.le_antisymm hk1 hk_pos
 
-private theorem mul_div_gcd_dvd_of_dvd_of_dvd {d₀ d₁ P : Nat}
+theorem mul_div_gcd_dvd_of_dvd_of_dvd {d₀ d₁ P : Nat}
     (hd₀ : 0 < d₀) (hd₁ : 0 < d₁) (h0 : d₀ ∣ P) (h1 : d₁ ∣ P) :
     (d₀ / Nat.gcd d₀ d₁) * (d₁ / Nat.gcd d₀ d₁) * Nat.gcd d₀ d₁ ∣ P := by
   let d := Nat.gcd d₀ d₁
@@ -215,7 +215,7 @@ private theorem mul_div_gcd_dvd_of_dvd_of_dvd {d₀ d₁ P : Nat}
     d₀ * ((d₁ / d) * k) = ((d₀ / d) * d) * ((d₁ / d) * k) := by rw [hda]
     _ = ((d₀ / d) * (d₁ / d) * d) * k := by ac_rfl
 
-private theorem prod_sub_one_ge_min {a b : Nat} (ha : 2 ≤ a) (hb : 2 ≤ b) (hne : a ≠ b) :
+theorem prod_sub_one_ge_min {a b : Nat} (ha : 2 ≤ a) (hb : 2 ≤ b) (hne : a ≠ b) :
     min a b ≤ (a - 1) * (b - 1) := by
   by_cases hlt : a < b
   · have hmin : min a b = a := Nat.min_eq_left (by omega)
@@ -425,7 +425,7 @@ private theorem exists_binary_gap_filler {L g : Nat} (hL : 0 < L) (hg : 0 < g)
   have hcontra : (0 : Fin 2) = 1 := hval₀.symm.trans (heq₀.symm.trans (heq₁.trans hval₁))
   exact absurd hcontra (by decide)
 
-private def findPeriodFrom {m q : Nat} (w : Word m q) (k fuel : Nat) : Option Nat :=
+def findPeriodFrom {m q : Nat} (w : Word m q) (k fuel : Nat) : Option Nat :=
   match fuel with
   | 0 => none
   | fuel' + 1 =>
@@ -434,7 +434,7 @@ private def findPeriodFrom {m q : Nat} (w : Word m q) (k fuel : Nat) : Option Na
       else findPeriodFrom w (k + 1) fuel'
     else none
 
-private theorem findPeriodFrom_none {m q : Nat} (w : Word m q) (k fuel : Nat)
+theorem findPeriodFrom_none {m q : Nat} (w : Word m q) (k fuel : Nat)
     (h : findPeriodFrom w k fuel = none) :
     ∀ s : Fin m, k ≤ s.val → s.val < k + fuel → overlapMatch w w s = false := by
   induction fuel generalizing k with
@@ -456,7 +456,7 @@ private theorem findPeriodFrom_none {m q : Nat} (w : Word m q) (k fuel : Nat)
         · exact ih (k + 1) h s (by omega) (by omega)
     · omega
 
-private theorem findPeriodFrom_some {m q : Nat} (w : Word m q) (k fuel p : Nat)
+theorem findPeriodFrom_some {m q : Nat} (w : Word m q) (k fuel p : Nat)
     (h : findPeriodFrom w k fuel = some p) :
     k ≤ p ∧ p < m ∧ HasPeriod w p ∧
       ∀ s : Fin m, k ≤ s.val → s.val < p → overlapMatch w w s = false := by

@@ -10,6 +10,7 @@ Lean 4 formalizations and computational cross-checks for word-overlap correlatio
 * `WordOverlapProofs/Basic.lean`: Shared `Word`, `BoolVec`, `DecidableEq` instances, `overlapMatch` with `iff` characterizations, `Word.castLE`, and `Word.reverse` with `overlapMatch_reverse` (zero `sorry`).
 * `WordOverlapProofs/FineWilf.lean`: Pure Lean 4 core proof of Fine and Wilf's Periodicity Theorem (`fine_wilf`) and modular period helpers (zero `sorry`).
 * `WordOverlapProofs/SingleWord.lean`: Complete proof of single-word binary saturation (`autocorr_q2_saturation` and `realizableAC_iff_binary`), equivalence-relation soundness (`eq_of_acEquiv`), mismatch extraction (`exists_mismatch_of_false_bit`), and a decidable `"abracadabra"` check over `Fin 5` (zero `sorry`).
+* `WordOverlapProofs/SingleWordG2.lean`: Pure Lean 4 proof of the single-word $G_2(v)$ Rosetta Stone (`single_word_g2_m2_strong`, at most one `minDist`-non-increasing neighbour per component) and its $1$-degeneracy corollary (`single_word_g2_one_degenerate`) (zero `sorry`).
 * `WordOverlapProofs/Pair/Defs.lean`: $2 \times 2$ correlation matrices (`CorrMatrix` with `@[ext]` and `DecidableEq`), `corrMatrixOf`, `Realizable`, the Rahmann–Rivals $\{I, T, V, TV\}$ symmetry group, alphabet monotonicity (`realizable_mono`), and symmetry invariance (`corrMatrixOf_reverse`, `realizable_of_sameCorrClass`) (zero `sorry`).
 * `WordOverlapProofs/Pair/Hypergraph.lean`: The $1$-bit equality component hypergraph $\mathcal{H}(M)$ (`SameComp`, `Component`, `ValidHypergraphColoring`), proved bridge theorem `realizable_iff_validColoring`, $2$-edge subgraph $G_2(M)$ (`G2Edge`, `g2Edge_symm`), and the two open `sorry` targets (`g2_three_degenerate`, `pair_saturation_q4`).
 * `WordOverlapProofs/Pair/Regimes.lean`: Zero-`sorry` Lean 4 proofs of Route A saturation sub-regimes (`pair_saturation_unbordered` for $XY = YX = 0^m$ and `pair_saturation_unborderedDiag_oneSided` for one-sided unbordered-diagonal pairs at arbitrary shift $s \ge 1$).
@@ -25,6 +26,7 @@ Lean 4 formalizations and computational cross-checks for word-overlap correlatio
 * `scripts/stage1_single_word_g2.py`: Exhaustive all-$q$ check ($m = 2 \dots 16$) of single-word $G_2(v)$ $1$-degeneracy, $1$-word `M2_strong`, and reverse-`M2` greedy $2$-colouring.
 * `scripts/stage1_m2_greedy_probe.c`: Exhaustive ($m \le 6$) and $8$-thread heuristic ($m = 14 \dots 24$) C probe for `M2_strong`, `M2_simplicial`, and reverse-`M2` greedy $4$-colouring.
 * `scripts/stage1_sat_m2_checks.py`: Exact SAT check for `M2_simplicial` ($m = 6 \dots 11$) and parallel cube-and-conquer `M2_strong` ($m = 14 \dots 15$).
+* `scripts/stage2_unsat_cores.py`: Per-entry conservation-law SAT sweep ($m = 5 \dots 9$) and minimal UNSAT-core check (`all4_distinct`) for $2$-word `M2_strong`.
 * `docs/SALVAGE_NOTES.md`: Detailed audit of the salvaged conversation, mathematical corrections, and open benchmark roadmap.
 * `docs/FINE_WILF_COMPARISON.md`: Comparison of `WordOverlapProofs/FineWilf.lean` with Mathlib4's `Mathlib/Data/List/PeriodicityLemma.lean`.
 * `docs/G2_THREE_DEGENERATE_ANALYSIS.md`: Structural analysis of `g2_three_degenerate` (Zimin 3-tree sharpness, refuted proof strategies, and three-stage roadmap).
@@ -53,4 +55,5 @@ gcc -O3 -march=native -pthread -Wall -Wextra scripts/stage0_gap_search.c -o scri
 .venv/bin/python scripts/stage1_single_word_g2.py
 gcc -O3 -march=native -pthread -Wall -Wextra scripts/stage1_m2_greedy_probe.c -o scripts/stage1_m2_greedy_probe.out && ./scripts/stage1_m2_greedy_probe.out
 .venv/bin/python scripts/stage1_sat_m2_checks.py
+.venv/bin/python scripts/stage2_unsat_cores.py
 ```
