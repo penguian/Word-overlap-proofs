@@ -70,3 +70,38 @@ With Route A's single-word-lifting payoff formalized in `WordOverlapProofs/Pair/
 * Warm-up and UNSAT-core extraction: Formalize the $1$-word $\le 1$ bound for $G_2(v)$ in `WordOverlapProofs/SingleWord.lean` via `FineWilf.lean`, and extract minimal SAT resolution UNSAT cores for $2$-word `M2_strong` at $m = 6 \dots 8$.
 * Lemma 1 (subset-free `M2_strong`, closing `g2_three_degenerate`): Prove $|\{N \in N_{G_2}(C) : \operatorname{minDist}(N) \le \operatorname{minDist}(C)\}| \le 3$ (verified exact through $m = 15$ across all $q$ and heuristically through $m = 24$, with all $3$-cores through $m = 11$ being simplicial chordal $3$-trees).
 * Lemma 2 (reverse-`M2` greedy $4$-colouring closure, closing `pair_saturation_q4`): Prove that colouring along increasing `minDist` avoids collapsing higher-arity $0$-shift clauses (`0` failures across $56.6\text{M}$ pairs up to $m = 24$, zero `(<=3 -> 4)` chromatic gaps across $m \le 16$, and `D4_lock` `UNSAT` through $m = 12$).
+
+## Phase 2 Strategic Synthesis: From the Rosetta Stone and Conservation Laws to Closure
+
+With the 1-word Rosetta Stone formalized in `WordOverlapProofs/SingleWordG2.lean`, the per-entry conservation sweep completed in `scripts/stage2_unsat_cores.py` ($m = 5 \dots 9$), and the full architecture synthesized in `paper/word_overlap_pair_saturation.tex`, four strategic insights sharpen the exact structure of the remaining proof.
+
+### Semantic vs. Syntactic Quotients Explain Why `XX >= 2` Occurs in Pairs
+
+Juxtaposing `single_word_g2_m2_strong` ($\le 1$ `minDist`-non-increasing neighbour per component in $G_2(v)$) against the `stage2_unsat_cores.py` discovery that `XX >= 2` is already `SAT` at $m = 6$ exposes the key structural difference between single words and coupled pairs:
+
+* Syntactic vs. semantic vertex sets: In `WordOverlapProofs/SingleWordG2.lean`, vertices belong to the *syntactic quotient* `Comp1(autocorrOf w)`, which identifies only positions forced equal by $1$-bits of `XX` itself. In a word pair $(X, Y)$, $\operatorname{autocorr}(\bar{X}) = M_{XX}$ still holds, yet cross-overlaps (`XY`, `YX`) and `YY` merge extra positions inside $\bar{X}$ that `XX` alone left distinct.
+* Explicit $m = 6$ witness mechanism: In the `XX >= 2` witness (`XX=100000 XY=000100 YX=000101 YY=100010`, `v*=5(d*=0)`, `entry_cnts=(2, 1, 1, 1)`), the $1$-bits `XY[3]`, `YX[3]`, `YX[5]`, and `YY[4]` partition $\Sigma_6$ into $a = \{x_0, x_2, x_4, y_1, y_3, y_5\}$, $b = \{x_1, x_3, y_0, y_4\}$, and $c = \{x_5, y_2\}$, giving $\bar{X} = \mathtt{ababac}$ and $\bar{Y} = \mathtt{bacaba}$. Although $M_{XX} = \mathtt{100000}$ is unbordered, the prefix $\bar{X}[0 \dots 4] = \mathtt{ababa}$ acquires a *hidden period* $2$ through $Y$. Component $c$ gains two `XX`-neighbours at $\operatorname{minDist} = 0$: $a$ at shift $s = 5$, and $b$ at shift $s = 2$ (where $\mathtt{aba} = \mathtt{aba}$ cancels). Because those same cross-identifications confine $\bar{Y}$ to $\{a, b, c\}$, $N_{YY}(c) = \{b\} \subseteq \{a, b\} = N_{XX}(c)$ and the diagonal union stays at $|N_{XX}(c) \cup N_{YY}(c)| = 2$.
+* Proof consequence: We cannot derive $|D(v^*)| = |N_{XX}(v^*) \cup N_{YY}(v^*)| \le 2$ by applying `single_word_g2_m2_strong` as a black box to $M_{XX}$ and $M_{YY}$ independently. Instead, we need a *letter-level single-word lemma* valid on any word $w \in \Word(m, q)$ regardless of whether its alphabet equals `Comp1(autocorrOf w)`: every symbol $c$ in $w$ has at most $2$ letter-level $2$-edge neighbours with $\operatorname{minDist}_w(N) \le \operatorname{minDist}_w(c)$, and equality ($2$) forces a Fine--Wilf periodic prefix/suffix template generalizing $\mathtt{ababac}$.
+
+### Arithmetic Splitting Reduces `M2_strong` to Coupled Rigidity Cases
+
+Grouping the four matrix entries into diagonal neighbours $D(v^*) = N_{XX}(v^*) \cup N_{YY}(v^*)$ and cross neighbours $K(v^*) = N_{XY}(v^*) \cup N_{YX}(v^*)$ splits `g2_three_degenerate` (`|D ∪ K| <= 3`) into three sharply focused sub-lemmas:
+
+1. Diagonal union bound $|D(v^*)| \le 2$: Whenever $|N_{XX}(v^*)| \le 1$ and $|N_{YY}(v^*)| \le 1$, $|D(v^*)| \le 2$ holds automatically without any $X$--$Y$ coupling. Thus $|D(v^*)| \ge 3$ can occur only if one diagonal entry reaches multiplicity $2$ (by $\{I, V\}$ symmetry, $|N_{XX}(v^*)| = 2$), locking $\bar{X}$ into the hidden-period template above so that $N_{YY}(v^*)$ must be shown unable to add a third distinct component.
+2. Cross union bound $|K(v^*)| \le 2$: Similarly, $|K(v^*)| \le 2$ holds trivially unless one cross-entry contributes at least $2$ neighbours (by $\{I, T\}$ symmetry, $|N_{XY}(v^*)| = 2$ at shifts $s_1 < s_2$). Those two cross-$G_2$ shifts align $\bar{X}[s_1 \dots]$ and $\bar{X}[s_2 \dots]$ with prefixes of $\bar{Y}$ up to $\{v^*, N_1\}$ and $\{v^*, N_2\}$, inducing an almost-period $s_2 - s_1$ on $\bar{X}$ and $\bar{Y}$ accessible to merged-word Fine--Wilf periodicity.
+3. Exclusion of disjoint $(|D| = 2, |K| = 2)$ configurations (`all4_distinct`): Once equality cases $|D(v^*)| = 2$ and $|K(v^*)| = 2$ are structurally characterized, showing $D(v^*) \cap K(v^*) \neq \emptyset$ reduces to proving that the rigid diagonal and cross templates cannot coexist disjointly over a shared $(\bar{X}, \bar{Y})$.
+
+### Testing Universal 1-Step Extendability for Step B2 (`pair_saturation_q4`)
+
+In `WordOverlapProofs/Pair/Hypergraph.lean`, closing `pair_saturation_q4` via reverse-`M2` greedy $4$-colouring admits two distinct proof architectures depending on how strong the induction invariant is:
+
+* Universal 1-step extendability: For every component $v^*$ and every valid $4$-colouring $c$ of the vertices preceding $v^*$ in non-decreasing $\operatorname{minDist}$ order, at least one colour in $\operatorname{Fin} 4$ avoids both already-coloured $G_2$-neighbours and newly completed monochromatic $0$-shift clauses $D(E, s)$. When $v^*$ has $\le 2$ earlier $G_2$-neighbours, at least two $G_2$-legal colours remain; when $v^*$ has $3$ distinct earlier $G_2$-neighbours, `M2_simplicial` constrains them to form a $K_4$ with $v^*$ while forcing a unique $G_2$-legal colour $c^*$.
+* History-dependent extendability: Some adversarial valid $4$-colourings of earlier components trap $v^*$, so the induction must preserve a stronger invariant (such as tie-breaking rules, Kempe recolouring, or global lookahead).
+
+Crucially, checking whether universal $1$-step extendability holds is a single existential SAT query (not a $\Sigma_2^P$ / 2QBF query): ask PySAT for a realizable matrix $M$, a component $v^*$, and a valid $4$-colouring of $\{u \neq v^* : \operatorname{minDist}(u) \le \operatorname{minDist}(v^*)\}$ that blocks all four colours at $v^*$. An `UNSAT` outcome reduces `pair_saturation_q4` to a purely local quantifier-free extension lemma, whereas a `SAT` witness exposes the exact extra invariant needed before proof writing begins.
+
+### Immediate Next Steps
+
+1. Run two decisive SAT probes across $m = 5 \dots 12$: verify the letter-level (semantic) single-word $\le 2$ bound and classify equality ($= 2$) witnesses, and test universal $1$-step reverse-`M2` $4$-colour extendability across all realizable pair matrices.
+2. Prove the semantic single-word $\le 2$ lemma (extending the merged-word Fine--Wilf tools in `WordOverlapProofs/SingleWordG2.lean`), then derive $|D(v^*)| \le 2$, $|K(v^*)| \le 2$, and `all4_distinct` = `UNSAT` to discharge `g2_three_degenerate` in `WordOverlapProofs/Pair/Hypergraph.lean`.
+3. Formalize the reverse-`M2` $4$-colouring extension lemma validated by the SAT probe to discharge `pair_saturation_q4` with zero `sorry`s.
