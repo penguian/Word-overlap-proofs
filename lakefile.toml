@@ -1,0 +1,6 @@
+name = "WordOverlapProofs"
+version = "0.1.0"
+defaultTargets = ["WordOverlapProofs"]
+
+[[lean_lib]]
+name = "WordOverlapProofs"

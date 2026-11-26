@@ -1,0 +1,14 @@
+# Lean / Lake
+/.lake/
+/build/
+lake-manifest.json
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Compiled binaries / scratch
+*.o
+*.out
+scripts/find_m7
