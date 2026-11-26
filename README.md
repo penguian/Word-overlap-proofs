@@ -31,6 +31,9 @@ Lean 4 formalizations and computational cross-checks for word-overlap correlatio
 * `docs/FINE_WILF_COMPARISON.md`: Comparison of `WordOverlapProofs/FineWilf.lean` with Mathlib4's `Mathlib/Data/List/PeriodicityLemma.lean`.
 * `docs/G2_THREE_DEGENERATE_ANALYSIS.md`: Structural analysis of `g2_three_degenerate` (Zimin 3-tree sharpness, refuted proof strategies, and three-stage roadmap).
 * `docs/PAIR_SATURATION_STRATEGY.md`: Updated proof strategy for `pair_saturation_q4` (Stage 0 SAT/CSP falsification, Route A inductive word construction, and Route B hypergraph colouring).
+* `paper/word_overlap_pair_saturation.tex`: A4 AMS article explaining the correspondence between word pairs, correlation matrices, equality components, hypergraphs, $2$-edge graphs, SAT encodings, a glossary, a table of symbols, and the step-by-step proof strategy.
+* `paper/references.bib`: Registry-verified BibTeX database for combinatorics on words, graph theory, Lean 4, and SAT tooling.
+* `paper/citation_evidence.md`: Semantic entailment ledger recording citation verification status for every reference in the article.
 
 ## Usage
 
@@ -56,4 +59,10 @@ gcc -O3 -march=native -pthread -Wall -Wextra scripts/stage0_gap_search.c -o scri
 gcc -O3 -march=native -pthread -Wall -Wextra scripts/stage1_m2_greedy_probe.c -o scripts/stage1_m2_greedy_probe.out && ./scripts/stage1_m2_greedy_probe.out
 .venv/bin/python scripts/stage1_sat_m2_checks.py
 .venv/bin/python scripts/stage2_unsat_cores.py
+```
+
+Build the A4 AMS article PDF (`paper/word_overlap_pair_saturation.pdf`):
+
+```bash
+cd paper && pdflatex word_overlap_pair_saturation.tex && bibtex word_overlap_pair_saturation && pdflatex word_overlap_pair_saturation.tex && pdflatex word_overlap_pair_saturation.tex
 ```

@@ -12,3 +12,16 @@ __pycache__/
 *.o
 *.out
 scripts/find_m7
+
+# LaTeX & citation audit artifacts
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.toc
+*.synctex.gz
+paper/*.pdf
+paper/.citation_cache.json
+paper/citation_audit.json
