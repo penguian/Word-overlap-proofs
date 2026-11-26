@@ -2,7 +2,10 @@ import WordOverlapProofs.Basic
 import WordOverlapProofs.FineWilf
 import WordOverlapProofs.SingleWord
 import WordOverlapProofs.SingleWordG2
+import WordOverlapProofs.SemanticSingleWordG2
 import WordOverlapProofs.Pair.Defs
+import WordOverlapProofs.Pair.HypergraphDefs
+import WordOverlapProofs.Pair.MinDist
 import WordOverlapProofs.Pair.Hypergraph
 import WordOverlapProofs.Pair.Regimes
 import WordOverlapProofs.Pair.Witnesses
