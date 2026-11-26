@@ -159,7 +159,7 @@ def encode_query(m: int, query: str, symbreak: bool = True):
         )
         add_min_deg_guard(base, opt, k=4, tag="m1g")
 
-    elif query == "M2":
+    elif query in ("M2", "M2_strong"):
         D_max, ge_dist = add_comp_dist_vars(base)
 
         def opt(r: int) -> int:
@@ -169,13 +169,23 @@ def encode_query(m: int, query: str, symbreak: bool = True):
             # rank = D_max - minDist >= t  <->  minDist <= D_max - t  <->  !ge_dist[r][D_max - t + 1]
             return -ge_dist[r][D_max - t + 1]
 
+        opt_fn = opt
         if D_max >= 1:
             add_min_rank_opt(cnf, vpool, N, inS, ge_rank_fn=ge_rank, R_max=D_max, opt_fn=opt, tag="m2")
-            add_min_deg_guard(base, opt, k=4, tag="m2g")
         else:
-            add_min_deg_guard(base, inS, k=4, tag="m2g")
+            opt_fn = inS
+        if query == "M2":
+            add_min_deg_guard(base, opt_fn, k=4, tag="m2g")
+        else:
+            pick = [vpool.id(("m2_pick", r)) for r in range(N)]
+            cnf.append(pick)
+            for r in range(N):
+                cnf.append([-pick[r], opt_fn(r)])
+                for r2 in range(r + 1, N):
+                    cnf.append([-pick[r], -pick[r2]])
+            add_min_deg_guard(base, lambda r: pick[r], k=4, tag="m2sg")
 
-    elif query == "M3":
+    elif query in ("M3", "M3_strong"):
         ge_size = add_comp_size_vars(base)
         rep = base["rep"]
         bdry_slots = sorted({0, m - 1, m, 2 * m - 1})
@@ -211,7 +221,16 @@ def encode_query(m: int, query: str, symbreak: bool = True):
             opt_fn=opt,
             tag="m3_s",
         )
-        add_min_deg_guard(base, opt, k=4, tag="m3g")
+        if query == "M3":
+            add_min_deg_guard(base, opt, k=4, tag="m3g")
+        else:
+            pick = [vpool.id(("m3_pick", r)) for r in range(N)]
+            cnf.append(pick)
+            for r in range(N):
+                cnf.append([-pick[r], opt(r)])
+                for r2 in range(r + 1, N):
+                    cnf.append([-pick[r], -pick[r2]])
+            add_min_deg_guard(base, lambda r: pick[r], k=4, tag="m3sg")
 
     elif query == "M4":
         ge_size = add_comp_size_vars(base)
@@ -300,11 +319,19 @@ def verify_query_model(m: int, query: str, M_bits: dict[tuple[int, int], bool], 
     elif query == "M2":
         best = max(min_dist(c) for c in S)
         return all(degS[c] >= 4 for c in S if min_dist(c) == best)
+    elif query == "M2_strong":
+        best = max(min_dist(c) for c in S)
+        return any(degS[c] >= 4 for c in S if min_dist(c) == best)
     elif query == "M3":
         has_int = any(not is_bdry(c) for c in S)
         pool = [c for c in S if (not is_bdry(c)) == has_int]
         best = min(mult[c] for c in pool)
         return all(degS[c] >= 4 for c in pool if mult[c] == best)
+    elif query == "M3_strong":
+        has_int = any(not is_bdry(c) for c in S)
+        pool = [c for c in S if (not is_bdry(c)) == has_int]
+        best = min(mult[c] for c in pool)
+        return any(degS[c] >= 4 for c in pool if mult[c] == best)
     elif query == "M4":
         best_d = max(min_dist(c) for c in S)
         pool = [c for c in S if min_dist(c) == best_d]
@@ -361,9 +388,15 @@ def main() -> None:
     ap.add_argument("--m-max", type=int, default=11)
     ap.add_argument("--timeout", type=float, default=20.0)
     ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument(
+        "--queries",
+        nargs="+",
+        default=["M1", "M2", "M3", "M4", "S1_6", "S1_7", "S2_K33"],
+        help="Subset of queries to run",
+    )
     args = ap.parse_args()
 
-    queries = ["M1", "M2", "M3", "M4", "S1_6", "S1_7", "S2_K33"]
+    queries = args.queries
     tasks = [(m, q, args.timeout) for m in range(args.m_min, args.m_max + 1) for q in queries]
     print(f"Running {len(tasks)} SAT peeling/structure queries (m={args.m_min}..{args.m_max}, timeout={args.timeout}s, workers={args.workers})", flush=True)
 

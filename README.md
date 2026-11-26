@@ -17,7 +17,9 @@ Lean 4 formalizations and computational cross-checks for word-overlap correlatio
 * `scripts/verify_oeis.py`: Cross-checks OEIS A152959 counts for $m = 1 \dots 5$, confirms via exact hypergraph colouring that the $m = 4, 6, 7$ witnesses require $q = 4$, and verifies the $m = 9$ $K_5$ counterexample.
 * `scripts/parallel_corr_search.py`: RGS-prefix-sharded multiprocessing search under $\{I, T, V, TV\}$, supporting `--check-oeis`, `--diff`, and `--check-g2`.
 * `scripts/stage0a_g2_sat.py`: Exact PySAT/CaDiCaL search (with parallel cube-and-conquer) for $k$-cores in $G_2(M)$ over all realizable matrices (testing `g2_three_degenerate`).
-* `scripts/stage0_peeling_sat.py`: SAT screening of candidate peeling invariants and structural bounds ($e \ge 3n - 5$, $K_{3,3}$) for `g2_three_degenerate`.
+* `scripts/stage0_peeling_sat.py`: SAT screening of candidate peeling invariants (`M1`–`M4`, `M2_strong`/`M3_strong`) and structural bounds ($e \ge 3n - 5$, $K_{3,3}$) for `g2_three_degenerate`.
+* `scripts/stage0_tight_peel_analysis.py`: Enumerates tight degree-$3$ `M2` (`max_minDist`) and `M3` (`interior_min_mult`) $3$-core witnesses across $m = 5 \dots 9$, checking simpliciality and per-entry shift structure.
+* `scripts/stage0_diamond_sat.py`: Exact SAT check for Step B2 diamond-lock obstructions ($K_4 - e$ for $q = 3$, $K_5 - e$ for $q = 4$) across $m = 5 \dots 12$.
 * `scripts/stage0c_search.c`: Zero-dependency $16$-thread C11 heuristic search for $4$-cores in $G_2(M)$, dense $3$-cores, and non-$4$-colourable matrices $\mathcal{H}(M)$.
 * `scripts/stage0_gap_search.c`: Exhaustive ($m \le 6$, all $q$) and $4$-thread heuristic ($m \ge 7$) comparison of $\chi(G_2(M))$ against $\chi(\mathcal{H}(M))$.
 * `docs/SALVAGE_NOTES.md`: Detailed audit of the salvaged conversation, mathematical corrections, and open benchmark roadmap.
@@ -41,6 +43,8 @@ python3 scripts/parallel_corr_search.py --check-oeis
 python3 scripts/parallel_corr_search.py -m 5 -q 4 --check-g2
 .venv/bin/python scripts/stage0a_g2_sat.py --self-test
 .venv/bin/python scripts/stage0_peeling_sat.py --m-min 5 --m-max 10
+.venv/bin/python scripts/stage0_tight_peel_analysis.py --m-min 5 --m-max 9
+.venv/bin/python scripts/stage0_diamond_sat.py --m-min 5 --m-max 8
 gcc -O3 -march=native -pthread -Wall -Wextra scripts/stage0c_search.c -o scripts/stage0c_search.out && ./scripts/stage0c_search.out --self-test
 gcc -O3 -march=native -pthread -Wall -Wextra scripts/stage0_gap_search.c -o scripts/stage0_gap_search.out && ./scripts/stage0_gap_search.out --exhaustive --m-min 2 --m-max 5
 ```
