@@ -1,2 +1,5 @@
+import WordOverlapProofs.Basic
 import WordOverlapProofs.SingleWord
-import WordOverlapProofs.PairCorrelation
+import WordOverlapProofs.Pair.Defs
+import WordOverlapProofs.Pair.Hypergraph
+import WordOverlapProofs.Pair.Witnesses
