@@ -16,6 +16,7 @@ Lean 4 formalizations and computational cross-checks for word-overlap correlatio
 * `scripts/verify_oeis.py`: Cross-checks OEIS A152959 counts for $m = 1 \dots 5$, confirms via exact hypergraph colouring that the $m = 4, 6, 7$ witnesses require $q = 4$, and verifies the $m = 9$ $K_5$ counterexample.
 * `scripts/parallel_corr_search.py`: RGS-prefix-sharded multiprocessing search under $\{I, T, V, TV\}$, supporting `--check-oeis`, `--diff`, and `--check-g2`.
 * `docs/SALVAGE_NOTES.md`: Detailed audit of the salvaged conversation, mathematical corrections, and open benchmark roadmap.
+* `docs/FINE_WILF_COMPARISON.md`: Comparison of `WordOverlapProofs/FineWilf.lean` with Mathlib4's `Mathlib/Data/List/PeriodicityLemma.lean`.
 
 ## Usage
 
