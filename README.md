@@ -17,6 +17,7 @@ Lean 4 formalizations and computational cross-checks for word-overlap correlatio
 * `scripts/parallel_corr_search.py`: RGS-prefix-sharded multiprocessing search under $\{I, T, V, TV\}$, supporting `--check-oeis`, `--diff`, and `--check-g2`.
 * `docs/SALVAGE_NOTES.md`: Detailed audit of the salvaged conversation, mathematical corrections, and open benchmark roadmap.
 * `docs/FINE_WILF_COMPARISON.md`: Comparison of `WordOverlapProofs/FineWilf.lean` with Mathlib4's `Mathlib/Data/List/PeriodicityLemma.lean`.
+* `docs/G2_THREE_DEGENERATE_ANALYSIS.md`: Structural analysis of `g2_three_degenerate` (Zimin 3-tree sharpness, refuted proof strategies, and three-stage roadmap).
 
 ## Usage
 
