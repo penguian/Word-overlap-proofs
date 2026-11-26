@@ -1,8 +1,11 @@
 /-
   Single-word autocorrelation (Guibas–Odlyzko 1981; OEIS A005434).
   Zero external dependencies (Lean 4 core only).
+
+  Proves `autocorr_q2_saturation` (and `realizableAC_iff_binary`) using
+  Fine–Wilf's Periodicity Theorem and binary gap-filling.
 -/
-import WordOverlapProofs.Basic
+import WordOverlapProofs.FineWilf
 
 namespace WordOverlapProofs.SingleWord
 
@@ -79,12 +82,711 @@ theorem check_abracadabra_ac : autocorrOf abracadabra = abracadabraExpectedAC :=
 theorem check_abracadabra_realizable_q5 : RealizableAC 11 5 abracadabraExpectedAC :=
   ⟨abracadabra, check_abracadabra_ac⟩
 
-/-! ### Open Proof Target -/
+/-! ### Guibas–Odlyzko Binary Saturation (`q ≥ 2 → q = 2`) -/
 
-/-- Guibas–Odlyzko (1981) binary saturation: any single-word autocorrelation
-    realizable over `q ≥ 2` symbols is already realizable over `2` symbols. -/
+private def gapWord {L : Nat} (B' : Word L 2) (g : Nat) (b : Fin 2) : Word (2 * L + g) 2 :=
+  fun i =>
+    if h1 : i.val < L then B' ⟨i.val, h1⟩
+    else if _ : i.val < L + g then b
+    else B' ⟨i.val - (L + g), by omega⟩
+
+private theorem gapWord_prefix {L : Nat} (B' : Word L 2) (g : Nat) (b : Fin 2)
+    (i : Nat) (hi : i < L) :
+    gapWord B' g b ⟨i, by omega⟩ = B' ⟨i, hi⟩ := by
+  simp [gapWord, hi]
+
+private theorem gapWord_mid {L : Nat} (B' : Word L 2) (g : Nat) (b : Fin 2)
+    (i : Nat) (h1 : L ≤ i) (h2 : i < L + g) :
+    gapWord B' g b ⟨i, by omega⟩ = b := by
+  have h1' : ¬ i < L := by omega
+  simp [gapWord, h1', h2]
+
+private theorem gapWord_suffix {L : Nat} (B' : Word L 2) (g : Nat) (b : Fin 2)
+    (i : Nat) (hi : L + g ≤ i) (hlt : i < 2 * L + g) :
+    gapWord B' g b ⟨i, hlt⟩ = B' ⟨i - (L + g), by omega⟩ := by
+  have h1' : ¬ i < L := by omega
+  have h2' : ¬ i < L + g := by omega
+  simp [gapWord, h1', h2']
+
+private theorem gapWord_hasPeriod_p {L : Nat} (B' : Word L 2) (g : Nat) (b : Fin 2) :
+    HasPeriod (gapWord B' g b) (L + g) := by
+  intro j hj
+  rw [gapWord_suffix B' g b (L + g + j) (by omega) hj,
+      gapWord_prefix B' g b j (by omega)]
+  congr 1
+  ext
+  dsimp
+  omega
+
+private theorem hasPeriod_prefix_of_gapWord {L : Nat} {B' : Word L 2} {g : Nat} {b : Fin 2}
+    {s : Nat} (hs : HasPeriod (gapWord B' g b) s) : HasPeriod B' s := by
+  intro j hj
+  have h1 := hs j (by omega)
+  rw [gapWord_prefix B' g b (s + j) hj, gapWord_prefix B' g b j (by omega)] at h1
+  exact h1
+
+private theorem const_of_gapWord_hasPeriod_ge_L {L g : Nat} {B' : Word L 2} {b : Fin 2}
+    {s : Nat} (hsL : L ≤ s) (hsp : s < L + g) (hper : HasPeriod (gapWord B' g b) s) :
+    ∀ (j : Nat) (hj : j < L), B' ⟨j, hj⟩ = b := by
+  intro j
+  induction j using Nat.strongRecOn with
+  | ind j ih =>
+    intro hj
+    have h1 := hper j (by omega)
+    rw [gapWord_prefix B' g b j hj] at h1
+    by_cases hmid : s + j < L + g
+    · rw [gapWord_mid B' g b (s + j) (by omega) hmid] at h1
+      exact h1.symm
+    · rw [gapWord_suffix B' g b (s + j) (by omega) (by omega)] at h1
+      have hj' : s + j - (L + g) < j := by omega
+      exact h1.symm.trans (ih (s + j - (L + g)) hj' (by omega))
+
+private theorem const_of_gapWord_hasPeriod_le_g {L g : Nat} {B' : Word L 2} {b : Fin 2}
+    {d : Nat} (hd0 : 0 < d) (hdg : d ≤ g) (hper : HasPeriod (gapWord B' g b) d) :
+    ∀ (j : Nat) (hj : j < L), B' ⟨j, hj⟩ = b := by
+  have hall : ∀ (n i : Nat) (hi : i < L + g), (L + g - i ≤ n) →
+      gapWord B' g b ⟨i, by omega⟩ = b := by
+    intro n
+    induction n with
+    | zero =>
+      intro i hi hn
+      omega
+    | succ n ih =>
+      intro i hi hn
+      by_cases hmid : L ≤ i
+      · exact gapWord_mid B' g b i hmid hi
+      · have hid : i + d < L + g := by omega
+        have h1 := hper i (by omega)
+        have hidx : (⟨d + i, by omega⟩ : Fin (2 * L + g)) = ⟨i + d, by omega⟩ :=
+          Fin.ext (by dsimp; omega)
+        rw [hidx] at h1
+        exact h1.symm.trans (ih (i + d) hid (by omega))
+  intro j hj
+  rw [← gapWord_prefix B' g b j hj]
+  exact hall (L + g) j (by omega) (by omega)
+
+private theorem coprime_div_gcd {d₀ d₁ : Nat} (hd₀ : 0 < d₀) (_hd₁ : 0 < d₁) :
+    Nat.Coprime (d₀ / Nat.gcd d₀ d₁) (d₁ / Nat.gcd d₀ d₁) := by
+  let d := Nat.gcd d₀ d₁
+  have hd_pos : 0 < d := Nat.gcd_pos_of_pos_left d₁ hd₀
+  have hda : d₀ / d * d = d₀ := Nat.div_mul_cancel (Nat.gcd_dvd_left d₀ d₁)
+  have hdb : d₁ / d * d = d₁ := Nat.div_mul_cancel (Nat.gcd_dvd_right d₀ d₁)
+  have ha_pos : 0 < d₀ / d := by
+    cases Nat.eq_zero_or_pos (d₀ / d) with
+    | inl hz => rw [hz, Nat.zero_mul] at hda; omega
+    | inr hp => exact hp
+  change Nat.gcd (d₀ / d) (d₁ / d) = 1
+  let k := Nat.gcd (d₀ / d) (d₁ / d)
+  have hk_pos : 0 < k := Nat.gcd_pos_of_pos_left (d₁ / d) ha_pos
+  have hk_dvd_d0 : k * d ∣ d₀ := by
+    have := Nat.mul_dvd_mul_right (Nat.gcd_dvd_left (d₀ / d) (d₁ / d)) d
+    rwa [hda] at this
+  have hk_dvd_d1 : k * d ∣ d₁ := by
+    have := Nat.mul_dvd_mul_right (Nat.gcd_dvd_right (d₀ / d) (d₁ / d)) d
+    rwa [hdb] at this
+  have hk_dvd_d : k * d ∣ d := Nat.dvd_gcd hk_dvd_d0 hk_dvd_d1
+  have hk_le : k * d ≤ d := Nat.le_of_dvd hd_pos hk_dvd_d
+  have hk1 : k ≤ 1 := by
+    apply Classical.byContradiction
+    intro hgt
+    have : 2 * d ≤ k * d := Nat.mul_le_mul_right d (by omega)
+    omega
+  exact Nat.le_antisymm hk1 hk_pos
+
+private theorem mul_div_gcd_dvd_of_dvd_of_dvd {d₀ d₁ P : Nat}
+    (hd₀ : 0 < d₀) (hd₁ : 0 < d₁) (h0 : d₀ ∣ P) (h1 : d₁ ∣ P) :
+    (d₀ / Nat.gcd d₀ d₁) * (d₁ / Nat.gcd d₀ d₁) * Nat.gcd d₀ d₁ ∣ P := by
+  let d := Nat.gcd d₀ d₁
+  have hd_pos : 0 < d := Nat.gcd_pos_of_pos_left d₁ hd₀
+  have hda : (d₀ / d) * d = d₀ := Nat.div_mul_cancel (Nat.gcd_dvd_left d₀ d₁)
+  have hdb : (d₁ / d) * d = d₁ := Nat.div_mul_cancel (Nat.gcd_dvd_right d₀ d₁)
+  rcases h0 with ⟨m₀, rfl⟩
+  have h1' : (d₁ / d) * d ∣ (d₀ / d) * m₀ * d := by
+    have hmul : d₀ * m₀ = (d₀ / d) * m₀ * d := by
+      calc d₀ * m₀ = ((d₀ / d) * d) * m₀ := by rw [hda]
+      _ = (d₀ / d) * m₀ * d := by ac_rfl
+    rwa [hdb, ← hmul]
+  have h1'' : (d₁ / d) ∣ (d₀ / d) * m₀ := Nat.dvd_of_mul_dvd_mul_right hd_pos h1'
+  have hcop : Nat.Coprime (d₁ / d) (d₀ / d) := (coprime_div_gcd hd₀ hd₁).symm
+  have hm₀ : (d₁ / d) ∣ m₀ := hcop.dvd_of_dvd_mul_left h1''
+  rcases hm₀ with ⟨k, rfl⟩
+  refine ⟨k, ?_⟩
+  calc
+    d₀ * ((d₁ / d) * k) = ((d₀ / d) * d) * ((d₁ / d) * k) := by rw [hda]
+    _ = ((d₀ / d) * (d₁ / d) * d) * k := by ac_rfl
+
+private theorem prod_sub_one_ge_min {a b : Nat} (ha : 2 ≤ a) (hb : 2 ≤ b) (hne : a ≠ b) :
+    min a b ≤ (a - 1) * (b - 1) := by
+  by_cases hlt : a < b
+  · have hmin : min a b = a := Nat.min_eq_left (by omega)
+    have hmul : (a - 1) * 2 ≤ (a - 1) * (b - 1) := Nat.mul_le_mul_left (a - 1) (by omega)
+    rw [hmin]
+    omega
+  · have hmin : min a b = b := Nat.min_eq_right (by omega)
+    have hmul : 2 * (b - 1) ≤ (a - 1) * (b - 1) := Nat.mul_le_mul_right (b - 1) (by omega)
+    rw [hmin]
+    omega
+
+private theorem exists_binary_gap_filler {L g : Nat} (hL : 0 < L) (hg : 0 < g)
+    (B' : Word L 2) :
+    ∃ b : Fin 2, ∀ s : Nat, 1 ≤ s → s < L + g → ¬ HasPeriod (gapWord B' g b) s := by
+  apply Classical.byContradiction
+  intro hno
+  have h0 : ∃ s₀ : Nat, 1 ≤ s₀ ∧ s₀ < L + g ∧ HasPeriod (gapWord B' g 0) s₀ := by
+    apply Classical.byContradiction
+    intro hno0
+    exact hno ⟨0, fun s hs1 hs2 hp => hno0 ⟨s, hs1, hs2, hp⟩⟩
+  have h1 : ∃ s₁ : Nat, 1 ≤ s₁ ∧ s₁ < L + g ∧ HasPeriod (gapWord B' g 1) s₁ := by
+    apply Classical.byContradiction
+    intro hno1
+    exact hno ⟨1, fun s hs1 hs2 hp => hno1 ⟨s, hs1, hs2, hp⟩⟩
+  rcases h0 with ⟨s₀, hs₀1, hs₀p, hp₀⟩
+  rcases h1 with ⟨s₁, hs₁1, hs₁p, hp₁⟩
+  have hnot_const_0 : ¬ (∀ (j : Nat) (hj : j < L), B' ⟨j, hj⟩ = 0) := by
+    intro hconst
+    by_cases hs1L : L ≤ s₁
+    · have h0eq1 : (0 : Fin 2) = 1 :=
+        (hconst 0 hL).symm.trans (const_of_gapWord_hasPeriod_ge_L hs1L hs₁p hp₁ 0 hL)
+      exact absurd h0eq1 (by decide)
+    · have hper := hp₁ (L - s₁) (by omega)
+      have hidx : (⟨s₁ + (L - s₁), by omega⟩ : Fin (2 * L + g)) = ⟨L, by omega⟩ :=
+        Fin.ext (by dsimp; omega)
+      rw [hidx, gapWord_mid B' g 1 L (Nat.le_refl L) (by omega),
+          gapWord_prefix B' g 1 (L - s₁) (by omega), hconst (L - s₁) (by omega)] at hper
+      exact absurd hper (by decide)
+  have hnot_const_1 : ¬ (∀ (j : Nat) (hj : j < L), B' ⟨j, hj⟩ = 1) := by
+    intro hconst
+    by_cases hs0L : L ≤ s₀
+    · have h1eq0 : (1 : Fin 2) = 0 :=
+        (hconst 0 hL).symm.trans (const_of_gapWord_hasPeriod_ge_L hs0L hs₀p hp₀ 0 hL)
+      exact absurd h1eq0 (by decide)
+    · have hper := hp₀ (L - s₀) (by omega)
+      have hidx : (⟨s₀ + (L - s₀), by omega⟩ : Fin (2 * L + g)) = ⟨L, by omega⟩ :=
+        Fin.ext (by dsimp; omega)
+      rw [hidx, gapWord_mid B' g 0 L (Nat.le_refl L) (by omega),
+          gapWord_prefix B' g 0 (L - s₀) (by omega), hconst (L - s₀) (by omega)] at hper
+      exact absurd hper (by decide)
+  have hs₀L : s₀ < L := Classical.byContradiction fun hge =>
+    hnot_const_0 (const_of_gapWord_hasPeriod_ge_L (by omega) hs₀p hp₀)
+  have hs₁L : s₁ < L := Classical.byContradiction fun hge =>
+    hnot_const_1 (const_of_gapWord_hasPeriod_ge_L (by omega) hs₁p hp₁)
+  let p := L + g
+  let d₀ := Nat.gcd p s₀
+  let d₁ := Nat.gcd p s₁
+  have hd₀_pos : 0 < d₀ := Nat.gcd_pos_of_pos_right p hs₀1
+  have hd₁_pos : 0 < d₁ := Nat.gcd_pos_of_pos_right p hs₁1
+  have hd₀_le : d₀ ≤ s₀ := Nat.le_of_dvd hs₀1 (Nat.gcd_dvd_right p s₀)
+  have hd₁_le : d₁ ≤ s₁ := Nat.le_of_dvd hs₁1 (Nat.gcd_dvd_right p s₁)
+  have hd₀_dvd_p : d₀ ∣ p := Nat.gcd_dvd_left p s₀
+  have hd₁_dvd_p : d₁ ∣ p := Nat.gcd_dvd_left p s₁
+  have hB₀_d₀ : HasPeriod (gapWord B' g 0) d₀ :=
+    fine_wilf (gapWord_hasPeriod_p B' g 0) hp₀ (by omega) hs₀1 (by omega)
+  have hB₁_d₁ : HasPeriod (gapWord B' g 1) d₁ :=
+    fine_wilf (gapWord_hasPeriod_p B' g 1) hp₁ (by omega) hs₁1 (by omega)
+  have hB'_d₀ : HasPeriod B' d₀ := hasPeriod_prefix_of_gapWord hB₀_d₀
+  have hB'_d₁ : HasPeriod B' d₁ := hasPeriod_prefix_of_gapWord hB₁_d₁
+  have hval₀ : B' ⟨L - d₀, by omega⟩ = 0 := by
+    have hstep := hB₀_d₀ (L - d₀) (by omega)
+    have hidx : (⟨d₀ + (L - d₀), by omega⟩ : Fin (2 * L + g)) = ⟨L, by omega⟩ :=
+      Fin.ext (by dsimp; omega)
+    rw [hidx, gapWord_mid B' g 0 L (Nat.le_refl L) (by omega),
+        gapWord_prefix B' g 0 (L - d₀) (by omega)] at hstep
+    exact hstep.symm
+  have hval₁ : B' ⟨L - d₁, by omega⟩ = 1 := by
+    have hstep := hB₁_d₁ (L - d₁) (by omega)
+    have hidx : (⟨d₁ + (L - d₁), by omega⟩ : Fin (2 * L + g)) = ⟨L, by omega⟩ :=
+      Fin.ext (by dsimp; omega)
+    rw [hidx, gapWord_mid B' g 1 L (Nat.le_refl L) (by omega),
+        gapWord_prefix B' g 1 (L - d₁) (by omega)] at hstep
+    exact hstep.symm
+  have hg_lt_d₀ : g < d₀ := Classical.byContradiction fun hle =>
+    hnot_const_0 (const_of_gapWord_hasPeriod_le_g hd₀_pos (by omega) hB₀_d₀)
+  have hg_lt_d₁ : g < d₁ := Classical.byContradiction fun hle =>
+    hnot_const_1 (const_of_gapWord_hasPeriod_le_g hd₁_pos (by omega) hB₁_d₁)
+  have hndvd₀ : ¬ d₀ ∣ d₁ := by
+    rintro ⟨k, hk⟩
+    have hk1 : 1 ≤ k := by
+      cases k with
+      | zero => rw [Nat.mul_zero] at hk; omega
+      | succ _ => omega
+    have hkd : (k - 1) * d₀ + d₀ = d₁ := by
+      calc (k - 1) * d₀ + d₀ = (k - 1 + 1) * d₀ := by rw [Nat.add_mul, Nat.one_mul]
+      _ = k * d₀ := by congr 1; omega
+      _ = d₀ * k := Nat.mul_comm k d₀
+      _ = d₁ := hk.symm
+    have hmul := hasPeriod_mul hB'_d₀ (k - 1)
+    have heq := hmul (L - d₁) (by omega)
+    have hidx : (⟨(k - 1) * d₀ + (L - d₁), by omega⟩ : Fin L) = ⟨L - d₀, by omega⟩ := by
+      apply Fin.ext; dsimp; omega
+    rw [hidx, hval₀, hval₁] at heq
+    exact absurd heq (by decide)
+  have hndvd₁ : ¬ d₁ ∣ d₀ := by
+    rintro ⟨k, hk⟩
+    have hk1 : 1 ≤ k := by
+      cases k with
+      | zero => rw [Nat.mul_zero] at hk; omega
+      | succ _ => omega
+    have hkd : (k - 1) * d₁ + d₁ = d₀ := by
+      calc (k - 1) * d₁ + d₁ = (k - 1 + 1) * d₁ := by rw [Nat.add_mul, Nat.one_mul]
+      _ = k * d₁ := by congr 1; omega
+      _ = d₁ * k := Nat.mul_comm k d₁
+      _ = d₀ := hk.symm
+    have hmul := hasPeriod_mul hB'_d₁ (k - 1)
+    have heq := hmul (L - d₀) (by omega)
+    have hidx : (⟨(k - 1) * d₁ + (L - d₀), by omega⟩ : Fin L) = ⟨L - d₁, by omega⟩ := by
+      apply Fin.ext; dsimp; omega
+    rw [hidx, hval₁, hval₀] at heq
+    exact absurd heq (by decide)
+  let d := Nat.gcd d₀ d₁
+  let a := d₀ / d
+  let b := d₁ / d
+  have hd_pos : 0 < d := Nat.gcd_pos_of_pos_left d₁ hd₀_pos
+  have had : a * d = d₀ := Nat.div_mul_cancel (Nat.gcd_dvd_left d₀ d₁)
+  have hbd : b * d = d₁ := Nat.div_mul_cancel (Nat.gcd_dvd_right d₀ d₁)
+  have ha2 : 2 ≤ a := by
+    rcases Nat.lt_trichotomy a 1 with ha0 | ha1 | ha2'
+    · have : a = 0 := Nat.lt_one_iff.mp ha0
+      rw [this, Nat.zero_mul] at had
+      omega
+    · rw [ha1, Nat.one_mul] at had
+      exact absurd ⟨b, by rw [← had, ← hbd, Nat.mul_comm]⟩ hndvd₀
+    · exact ha2'
+  have hb2 : 2 ≤ b := by
+    rcases Nat.lt_trichotomy b 1 with hb0 | hb1 | hb2'
+    · have : b = 0 := Nat.lt_one_iff.mp hb0
+      rw [this, Nat.zero_mul] at hbd
+      omega
+    · rw [hb1, Nat.one_mul] at hbd
+      exact absurd ⟨a, by rw [← hbd, ← had, Nat.mul_comm]⟩ hndvd₁
+    · exact hb2'
+  have hab_ne : a ≠ b := by
+    intro heq
+    have : d₀ = d₁ := by rw [← had, ← hbd, heq]
+    exact hndvd₀ ⟨1, by omega⟩
+  have hmul_dvd : a * b * d ∣ p := mul_div_gcd_dvd_of_dvd_of_dvd hd₀_pos hd₁_pos hd₀_dvd_p hd₁_dvd_p
+  have hmul_le : a * b * d ≤ p := Nat.le_of_dvd (by omega) hmul_dvd
+  have hprod_ge : min a b ≤ (a - 1) * (b - 1) := prod_sub_one_ge_min ha2 hb2 hab_ne
+  have hmin_d : min d₀ d₁ = min a b * d := by
+    by_cases hle : a ≤ b
+    · have : d₀ ≤ d₁ := by rw [← had, ← hbd]; exact Nat.mul_le_mul_right d hle
+      rw [Nat.min_eq_left this, Nat.min_eq_left hle, had]
+    · have hle' : b ≤ a := by omega
+      have : d₁ ≤ d₀ := by rw [← had, ← hbd]; exact Nat.mul_le_mul_right d hle'
+      rw [Nat.min_eq_right this, Nat.min_eq_right hle', hbd]
+  have hgap_lt : g < (a - 1) * (b - 1) * d := by
+    have h1 : g < min d₀ d₁ := by omega
+    have h2 : min a b * d ≤ (a - 1) * (b - 1) * d := Nat.mul_le_mul_right d hprod_ge
+    omega
+  have hid_arith : d₀ + d₁ - d + (a - 1) * (b - 1) * d = a * b * d := by
+    have h1 : (a - 1) * (b - 1) + a + b - 1 = a * b := by
+      have ha1 : 1 ≤ a := by omega
+      have hb1 : 1 ≤ b := by omega
+      calc (a - 1) * (b - 1) + a + b - 1
+          = (a - 1) * b - (a - 1) * 1 + a + b - 1 := by rw [Nat.mul_sub_left_distrib]
+        _ = a * b - 1 * b - (a - 1) + a + b - 1 := by rw [Nat.mul_sub_right_distrib, Nat.mul_one]
+        _ = a * b := by
+            have hab_ge : b ≤ a * b := Nat.le_mul_of_pos_left b (by omega)
+            have hab_ge2 : a + b ≤ a * b + 1 := by
+              have : 2 * b ≤ a * b := Nat.mul_le_mul_right b ha2
+              have : 2 * a ≤ a * b := by rw [Nat.mul_comm 2 a]; exact Nat.mul_le_mul_left a hb2
+              omega
+            omega
+    have h2 : d₀ + d₁ - d = (a + b - 1) * d := by
+      rw [← had, ← hbd, ← Nat.add_mul]
+      calc (a + b) * d - d = (a + b) * d - 1 * d := by rw [Nat.one_mul]
+      _ = (a + b - 1) * d := by rw [← Nat.mul_sub_right_distrib]
+    rw [h2, ← Nat.add_mul, ← h1]
+    have hge1 : 1 ≤ a + b := by omega
+    have : (a + b - 1) + (a - 1) * (b - 1) = (a - 1) * (b - 1) + a + b - 1 := by omega
+    rw [this]
+  have hfw_len : d₀ + d₁ - d ≤ L := by omega
+  have hB'_d : HasPeriod B' d := fine_wilf hB'_d₀ hB'_d₁ hd₀_pos hd₁_pos hfw_len
+  have hd_le_d0 : d ≤ d₀ := Nat.le_of_dvd hd₀_pos (Nat.gcd_dvd_left d₀ d₁)
+  have had_sub : (a - 1) * d + d = d₀ := by
+    calc (a - 1) * d + d = (a - 1 + 1) * d := by rw [Nat.add_mul, Nat.one_mul]
+    _ = a * d := by congr 1; omega
+    _ = d₀ := had
+  have hbd_sub : (b - 1) * d + d = d₁ := by
+    calc (b - 1) * d + d = (b - 1 + 1) * d := by rw [Nat.add_mul, Nat.one_mul]
+    _ = b * d := by congr 1; omega
+    _ = d₁ := hbd
+  have heq₀ : B' ⟨L - d, by omega⟩ = B' ⟨L - d₀, by omega⟩ := by
+    have hstep := hasPeriod_mul hB'_d (a - 1) (L - d₀) (by omega)
+    have hidx : (⟨(a - 1) * d + (L - d₀), by omega⟩ : Fin L) = ⟨L - d, by omega⟩ := by
+      apply Fin.ext; dsimp; omega
+    rw [hidx] at hstep
+    exact hstep
+  have heq₁ : B' ⟨L - d, by omega⟩ = B' ⟨L - d₁, by omega⟩ := by
+    have hstep := hasPeriod_mul hB'_d (b - 1) (L - d₁) (by omega)
+    have hidx : (⟨(b - 1) * d + (L - d₁), by omega⟩ : Fin L) = ⟨L - d, by omega⟩ := by
+      apply Fin.ext; dsimp; omega
+    rw [hidx] at hstep
+    exact hstep
+  have hcontra : (0 : Fin 2) = 1 := hval₀.symm.trans (heq₀.symm.trans (heq₁.trans hval₁))
+  exact absurd hcontra (by decide)
+
+private def findPeriodFrom {m q : Nat} (w : Word m q) (k fuel : Nat) : Option Nat :=
+  match fuel with
+  | 0 => none
+  | fuel' + 1 =>
+    if hk : k < m then
+      if overlapMatch w w ⟨k, hk⟩ then some k
+      else findPeriodFrom w (k + 1) fuel'
+    else none
+
+private theorem findPeriodFrom_none {m q : Nat} (w : Word m q) (k fuel : Nat)
+    (h : findPeriodFrom w k fuel = none) :
+    ∀ s : Fin m, k ≤ s.val → s.val < k + fuel → overlapMatch w w s = false := by
+  induction fuel generalizing k with
+  | zero =>
+    intro s hks hs
+    omega
+  | succ fuel' ih =>
+    intro s hks hs
+    unfold findPeriodFrom at h
+    by_cases hk : k < m
+    · simp only [hk, ↓reduceDIte] at h
+      cases hm : overlapMatch w w ⟨k, hk⟩ with
+      | true => simp [hm] at h
+      | false =>
+        simp only [hm, Bool.false_eq_true, ↓reduceIte] at h
+        by_cases hsk : s.val = k
+        · have : s = ⟨k, hk⟩ := Fin.ext hsk
+          rwa [this]
+        · exact ih (k + 1) h s (by omega) (by omega)
+    · omega
+
+private theorem findPeriodFrom_some {m q : Nat} (w : Word m q) (k fuel p : Nat)
+    (h : findPeriodFrom w k fuel = some p) :
+    k ≤ p ∧ p < m ∧ HasPeriod w p ∧
+      ∀ s : Fin m, k ≤ s.val → s.val < p → overlapMatch w w s = false := by
+  induction fuel generalizing k with
+  | zero => simp [findPeriodFrom] at h
+  | succ fuel' ih =>
+    unfold findPeriodFrom at h
+    by_cases hk : k < m
+    · simp only [hk, ↓reduceDIte] at h
+      cases hm : overlapMatch w w ⟨k, hk⟩ with
+      | true =>
+        simp only [hm, ↓reduceIte, Option.some.injEq] at h
+        subst h
+        refine ⟨Nat.le_refl _, hk, hasPeriod_iff_overlapMatch.mpr hm, ?_⟩
+        intro s h1 h2
+        omega
+      | false =>
+        simp only [hm, Bool.false_eq_true, ↓reduceIte] at h
+        rcases ih (k + 1) h with ⟨hkp, hpm, hper, hmin⟩
+        refine ⟨by omega, hpm, hper, ?_⟩
+        intro s hks hsp
+        by_cases hsk : s.val = k
+        · have : s = ⟨k, hk⟩ := Fin.ext hsk
+          rwa [this]
+        · exact hmin s (by omega) hsp
+    · simp [hk] at h
+
+private theorem autocorr_q2_sat_aux :
+    ∀ (m q : Nat) (w : Word m q), ∃ B : Word m 2, autocorrOf B = autocorrOf w := by
+  intro m
+  induction m using Nat.strongRecOn with
+  | ind m ih =>
+    intro q w
+    cases m with
+    | zero =>
+      refine ⟨fun i => Fin.elim0 i, funext fun s => Fin.elim0 s⟩
+    | succ m' =>
+      cases m' with
+      | zero =>
+        refine ⟨fun _ => 0, funext fun s => ?_⟩
+        have hs0 : s = 0 := Fin.ext (by omega)
+        subst hs0
+        simp [autocorrOf, overlapMatch]
+      | succ m'' =>
+        let m := m'' + 2
+        cases hfp : findPeriodFrom w 1 (m - 1) with
+        | none =>
+          have hnone := findPeriodFrom_none w 1 (m - 1) hfp
+          let B : Word m 2 := fun i => if i.val = 0 then 0 else 1
+          refine ⟨B, funext fun s => ?_⟩
+          by_cases hs0 : s.val = 0
+          · have h1 : overlapMatch B B s = true := overlapMatch_eq_true_iff.mpr fun j hj => by
+              congr 1; ext; dsimp; omega
+            have h2 : overlapMatch w w s = true := overlapMatch_eq_true_iff.mpr fun j hj => by
+              congr 1; ext; dsimp; omega
+            simp [autocorrOf, h1, h2]
+          · have hfalse : overlapMatch w w s = false := hnone s (by omega) (by omega)
+            have hBfalse : overlapMatch B B s = false := by
+              apply overlapMatch_eq_false_iff.mpr
+              refine ⟨0, by omega, ?_⟩
+              have hne0 : (⟨s.val + 0, by omega⟩ : Fin m).val ≠ 0 := by dsimp; omega
+              simp only [B, ↓reduceIte, hne0]
+              decide
+            simp [autocorrOf, hfalse, hBfalse]
+        | some p =>
+          rcases findPeriodFrom_some w 1 (m - 1) p hfp with ⟨hp1, hpm, hwp, hmin⟩
+          by_cases h2p : 2 * p ≤ m
+          · let c := m / p - 1
+            have hc1 : 1 ≤ c := by
+              have : 2 ≤ m / p := Nat.le_div_iff_mul_le (by omega) |>.mpr (by omega)
+              omega
+            have hcp_le : (c + 1) * p ≤ m := by
+              have : c + 1 = m / p := by omega
+              rw [this]
+              exact Nat.div_mul_le_self m p
+            let n' := m - c * p
+            have hn'_lt : n' < m := by
+              have : 0 < c * p := Nat.mul_pos (by omega) (by omega)
+              omega
+            have hp_le_n' : p ≤ n' := by
+              have : (c + 1) * p = c * p + p := by rw [Nat.add_mul, Nat.one_mul]
+              omega
+            let w' : Word n' q := fun i => w ⟨i.val, by omega⟩
+            rcases ih n' hn'_lt q w' with ⟨B', hB'⟩
+            let B : Word m 2 := fun i => B' ⟨i.val % p, Nat.lt_of_lt_of_le (Nat.mod_lt i.val (by omega)) hp_le_n'⟩
+            have hBp : HasPeriod B p := by
+              intro j hj
+              simp only [B]
+              congr 1; ext; dsimp
+              rw [Nat.add_mod, Nat.mod_self, Nat.zero_add, Nat.mod_mod]
+            have hw'p : HasPeriod w' p := by
+              intro j hj
+              exact hwp j (by omega)
+            have hB'p : HasPeriod B' p := by
+              have hp_lt : p < n' ∨ p = n' := Nat.lt_or_eq_of_le hp_le_n'
+              rcases hp_lt with hlt | heq
+              · have heq_ac := congrFun hB' ⟨p, hlt⟩
+                have htrue : overlapMatch w' w' ⟨p, hlt⟩ = true :=
+                  hasPeriod_iff_overlapMatch.mp hw'p
+                rw [autocorrOf, autocorrOf, htrue] at heq_ac
+                exact hasPeriod_iff_overlapMatch.mpr heq_ac
+              · intro j hj; omega
+            have hB_eq_B' : ∀ (i : Nat) (hi : i < n'), B ⟨i, by omega⟩ = B' ⟨i, hi⟩ := by
+              intro i hi
+              have himod : i % p < n' := Nat.lt_of_lt_of_le (Nat.mod_lt i (by omega)) hp_le_n'
+              exact hasPeriod_eq_of_mod_eq hB'p ⟨i % p, himod⟩ ⟨i, hi⟩ (Nat.mod_mod i p)
+            have h_div_period : ∀ (d : Nat), d ∣ p → 0 < d → HasPeriod w' d → HasPeriod w d := by
+              intro d hdvd hd0 hw'd
+              have hper_p : ∀ (i : Nat) (hi : i < m), w ⟨i, hi⟩ = w ⟨i % p, Nat.lt_trans (Nat.mod_lt i (by omega)) hpm⟩ := by
+                intro i hi
+                have hip : i % p < m := Nat.lt_trans (Nat.mod_lt i (by omega)) hpm
+                exact hasPeriod_eq_of_mod_eq hwp ⟨i, hi⟩ ⟨i % p, hip⟩ (Nat.mod_mod i p).symm
+              have hper_d : ∀ (i : Nat) (hi : i < p),
+                  w' ⟨i, Nat.lt_of_lt_of_le hi hp_le_n'⟩ =
+                  w' ⟨i % d, Nat.lt_of_lt_of_le (Nat.lt_of_lt_of_le (Nat.mod_lt i hd0) (Nat.le_of_dvd (by omega) hdvd)) hp_le_n'⟩ := by
+                intro i hi
+                have hid : i % d < n' :=
+                  Nat.lt_of_lt_of_le (Nat.lt_of_lt_of_le (Nat.mod_lt i hd0) (Nat.le_of_dvd (by omega) hdvd)) hp_le_n'
+                exact hasPeriod_eq_of_mod_eq hw'd ⟨i, Nat.lt_of_lt_of_le hi hp_le_n'⟩ ⟨i % d, hid⟩ (Nat.mod_mod i d).symm
+              intro j hj
+              rw [hper_p (d + j) hj, hper_p j (by omega)]
+              have hdj_mod : (d + j) % p < p := Nat.mod_lt _ (by omega)
+              have hj_mod : j % p < p := Nat.mod_lt _ (by omega)
+              have h1 : w ⟨(d + j) % p, Nat.lt_trans hdj_mod hpm⟩ =
+                  w' ⟨(d + j) % p, Nat.lt_of_lt_of_le hdj_mod hp_le_n'⟩ := rfl
+              have h2 : w ⟨j % p, Nat.lt_trans hj_mod hpm⟩ =
+                  w' ⟨j % p, Nat.lt_of_lt_of_le hj_mod hp_le_n'⟩ := rfl
+              rw [h1, h2, hper_d ((d + j) % p) hdj_mod, hper_d (j % p) hj_mod]
+              congr 1; ext; dsimp
+              rw [Nat.mod_mod_of_dvd _ hdvd, Nat.mod_mod_of_dvd _ hdvd, Nat.add_mod, Nat.mod_self,
+                  Nat.zero_add, Nat.mod_mod]
+            refine ⟨B, funext fun s => ?_⟩
+            by_cases hs0 : s.val = 0
+            · have h1 : overlapMatch B B s = true := overlapMatch_eq_true_iff.mpr fun j hj => by
+                congr 1; ext; dsimp; omega
+              have h2 : overlapMatch w w s = true := overlapMatch_eq_true_iff.mpr fun j hj => by
+                congr 1; ext; dsimp; omega
+              simp [autocorrOf, h1, h2]
+            · by_cases hsc : s.val < c * p
+              · have hB_iff_w : overlapMatch B B s = overlapMatch w w s := by
+                  cases hws : overlapMatch w w s with
+                  | true =>
+                    have hws_per : HasPeriod w s.val := hasPeriod_iff_overlapMatch.mpr hws
+                    have hpdvd : p ∣ s.val := by
+                      apply Classical.byContradiction
+                      intro hndvd
+                      let d := Nat.gcd p s.val
+                      have hd_lt_p : d < p := by
+                        have hle : d ≤ p := Nat.le_of_dvd (by omega) (Nat.gcd_dvd_left p s.val)
+                        rcases Nat.lt_or_eq_of_le hle with hlt | heq
+                        · exact hlt
+                        · exact absurd (heq ▸ Nat.gcd_dvd_right p s.val) hndvd
+                      have hd_pos : 0 < d := Nat.gcd_pos_of_pos_left s.val (by omega)
+                      have hwd : HasPeriod w d := fine_wilf hwp hws_per (by omega) (by omega) (by omega)
+                      have hfalse := hmin ⟨d, by omega⟩ hd_pos hd_lt_p
+                      rw [hasPeriod_iff_overlapMatch.mp hwd] at hfalse
+                      exact Bool.noConfusion hfalse
+                    exact hasPeriod_iff_overlapMatch.mp (hasPeriod_of_dvd hBp hpdvd)
+                  | false =>
+                    cases hBs : overlapMatch B B s with
+                    | false => rfl
+                    | true =>
+                      have hBs_per : HasPeriod B s.val := hasPeriod_iff_overlapMatch.mpr hBs
+                      let d := Nat.gcd p s.val
+                      have hd_pos : 0 < d := Nat.gcd_pos_of_pos_left s.val (by omega)
+                      have hd_le_p : d ≤ p := Nat.le_of_dvd (by omega) (Nat.gcd_dvd_left p s.val)
+                      have hBd : HasPeriod B d := fine_wilf hBp hBs_per (by omega) (by omega) (by omega)
+                      have hB'd : HasPeriod B' d := by
+                        intro j hj
+                        have := hBd j (by omega)
+                        rwa [hB_eq_B' (d + j) (by omega), hB_eq_B' j (by omega)] at this
+                      have hw'd : HasPeriod w' d := by
+                        rcases Nat.lt_or_eq_of_le hd_le_p with hlt | heq
+                        · have heq_ac := congrFun hB' ⟨d, by omega⟩
+                          rw [autocorrOf, autocorrOf, hasPeriod_iff_overlapMatch.mp hB'd] at heq_ac
+                          exact hasPeriod_iff_overlapMatch.mpr heq_ac.symm
+                        · rw [heq]; exact hw'p
+                      have hwd : HasPeriod w d := h_div_period d (Nat.gcd_dvd_left p s.val) hd_pos hw'd
+                      have hws' : HasPeriod w s.val := hasPeriod_of_dvd hwd (Nat.gcd_dvd_right p s.val)
+                      rw [hasPeriod_iff_overlapMatch.mp hws'] at hws
+                      exact absurd hws (by decide)
+                simp [autocorrOf, hB_iff_w]
+              · let s' : Fin n' := ⟨s.val - c * p, by omega⟩
+                have hs'val : s'.val = s.val - c * p := rfl
+                have hB_cp : HasPeriod B (c * p) := hasPeriod_mul hBp c
+                have hw_cp : HasPeriod w (c * p) := hasPeriod_mul hwp c
+                have hB_iff_B' : overlapMatch B B s = overlapMatch B' B' s' := by
+                  cases hBs' : overlapMatch B' B' s' with
+                  | true =>
+                    apply overlapMatch_eq_true_iff.mpr
+                    intro j hj
+                    have h1 := overlapMatch_eq_true_iff.mp hBs' j (by omega)
+                    have h2 := hB_cp (s'.val + j) (by omega)
+                    have hidx : (⟨c * p + (s'.val + j), by omega⟩ : Fin m) = ⟨s.val + j, hj⟩ :=
+                      Fin.ext (by dsimp; omega)
+                    rw [hidx] at h2
+                    rw [h2, hB_eq_B' (s'.val + j) (by omega), hB_eq_B' j (by omega)]
+                    exact h1
+                  | false =>
+                    rcases overlapMatch_eq_false_iff.mp hBs' with ⟨j, hj, hne⟩
+                    apply overlapMatch_eq_false_iff.mpr
+                    refine ⟨j, by omega, ?_⟩
+                    have h2 := hB_cp (s'.val + j) (by omega)
+                    have hidx : (⟨c * p + (s'.val + j), by omega⟩ : Fin m) = ⟨s.val + j, by omega⟩ :=
+                      Fin.ext (by dsimp; omega)
+                    rw [hidx] at h2
+                    rw [h2, hB_eq_B' (s'.val + j) (by omega), hB_eq_B' j (by omega)]
+                    exact hne
+                have hw_iff_w' : overlapMatch w w s = overlapMatch w' w' s' := by
+                  cases hws' : overlapMatch w' w' s' with
+                  | true =>
+                    apply overlapMatch_eq_true_iff.mpr
+                    intro j hj
+                    have h1 := overlapMatch_eq_true_iff.mp hws' j (by omega)
+                    have h2 := hw_cp (s'.val + j) (by omega)
+                    have hidx : (⟨c * p + (s'.val + j), by omega⟩ : Fin m) = ⟨s.val + j, hj⟩ :=
+                      Fin.ext (by dsimp; omega)
+                    rw [hidx] at h2
+                    exact h2.trans h1
+                  | false =>
+                    rcases overlapMatch_eq_false_iff.mp hws' with ⟨j, hj, hne⟩
+                    apply overlapMatch_eq_false_iff.mpr
+                    refine ⟨j, by omega, ?_⟩
+                    have h2 := hw_cp (s'.val + j) (by omega)
+                    have hidx : (⟨c * p + (s'.val + j), by omega⟩ : Fin m) = ⟨s.val + j, by omega⟩ :=
+                      Fin.ext (by dsimp; omega)
+                    rw [hidx] at h2
+                    rw [h2]
+                    exact hne
+                have hB's' := congrFun hB' s'
+                simp only [autocorrOf] at hB's'
+                simp only [autocorrOf, hB_iff_B', hw_iff_w', hB's']
+          · let L := m - p
+            let g := 2 * p - m
+            have hL_pos : 0 < L := by omega
+            have hg_pos : 0 < g := by omega
+            have hL_lt : L < m := by omega
+            have hm_eq : 2 * L + g = m := by omega
+            have hp_eq : L + g = p := by omega
+            let w' : Word L q := fun i => w ⟨i.val, by omega⟩
+            rcases ih L hL_lt q w' with ⟨B', hB'⟩
+            rcases exists_binary_gap_filler hL_pos hg_pos B' with ⟨b, hb⟩
+            let B : Word m 2 := fun i => gapWord B' g b ⟨i.val, by omega⟩
+            have hBp : HasPeriod B p := by
+              intro j hj
+              have hgp := gapWord_hasPeriod_p B' g b j (by omega)
+              have hidx : (⟨L + g + j, by omega⟩ : Fin (2 * L + g)) = ⟨p + j, by omega⟩ :=
+                Fin.ext (by dsimp; omega)
+              rw [hidx] at hgp
+              exact hgp
+            have hB_eq_B' : ∀ (i : Nat) (hi : i < L), B ⟨i, by omega⟩ = B' ⟨i, hi⟩ := by
+              intro i hi
+              exact gapWord_prefix B' g b i hi
+            refine ⟨B, funext fun s => ?_⟩
+            by_cases hs0 : s.val = 0
+            · have h1 : overlapMatch B B s = true := overlapMatch_eq_true_iff.mpr fun j hj => by
+                congr 1; ext; dsimp; omega
+              have h2 : overlapMatch w w s = true := overlapMatch_eq_true_iff.mpr fun j hj => by
+                congr 1; ext; dsimp; omega
+              simp [autocorrOf, h1, h2]
+            · by_cases hsp : s.val < p
+              · have hwf : overlapMatch w w s = false := hmin s (by omega) hsp
+                have hBf : overlapMatch B B s = false := by
+                  cases hBs : overlapMatch B B s with
+                  | false => rfl
+                  | true =>
+                    have hperB : HasPeriod (gapWord B' g b) s.val := by
+                      intro j hj
+                      exact hasPeriod_iff_overlapMatch.mpr hBs j (by omega)
+                    exact absurd hperB (hb s.val (by omega) (by omega))
+                simp [autocorrOf, hwf, hBf]
+              · let s' : Fin L := ⟨s.val - p, by omega⟩
+                have hs'val : s'.val = s.val - p := rfl
+                have hB_iff_B' : overlapMatch B B s = overlapMatch B' B' s' := by
+                  cases hBs' : overlapMatch B' B' s' with
+                  | true =>
+                    apply overlapMatch_eq_true_iff.mpr
+                    intro j hj
+                    have h1 := overlapMatch_eq_true_iff.mp hBs' j (by omega)
+                    have h2 := hBp (s'.val + j) (by omega)
+                    have hidx : (⟨p + (s'.val + j), by omega⟩ : Fin m) = ⟨s.val + j, hj⟩ :=
+                      Fin.ext (by dsimp; omega)
+                    rw [hidx] at h2
+                    rw [h2, hB_eq_B' (s'.val + j) (by omega), hB_eq_B' j (by omega)]
+                    exact h1
+                  | false =>
+                    rcases overlapMatch_eq_false_iff.mp hBs' with ⟨j, hj, hne⟩
+                    apply overlapMatch_eq_false_iff.mpr
+                    refine ⟨j, by omega, ?_⟩
+                    have h2 := hBp (s'.val + j) (by omega)
+                    have hidx : (⟨p + (s'.val + j), by omega⟩ : Fin m) = ⟨s.val + j, by omega⟩ :=
+                      Fin.ext (by dsimp; omega)
+                    rw [hidx] at h2
+                    rw [h2, hB_eq_B' (s'.val + j) (by omega), hB_eq_B' j (by omega)]
+                    exact hne
+                have hw_iff_w' : overlapMatch w w s = overlapMatch w' w' s' := by
+                  cases hws' : overlapMatch w' w' s' with
+                  | true =>
+                    apply overlapMatch_eq_true_iff.mpr
+                    intro j hj
+                    have h1 := overlapMatch_eq_true_iff.mp hws' j (by omega)
+                    have h2 := hwp (s'.val + j) (by omega)
+                    have hidx : (⟨p + (s'.val + j), by omega⟩ : Fin m) = ⟨s.val + j, hj⟩ :=
+                      Fin.ext (by dsimp; omega)
+                    rw [hidx] at h2
+                    exact h2.trans h1
+                  | false =>
+                    rcases overlapMatch_eq_false_iff.mp hws' with ⟨j, hj, hne⟩
+                    apply overlapMatch_eq_false_iff.mpr
+                    refine ⟨j, by omega, ?_⟩
+                    have h2 := hwp (s'.val + j) (by omega)
+                    have hidx : (⟨p + (s'.val + j), by omega⟩ : Fin m) = ⟨s.val + j, by omega⟩ :=
+                      Fin.ext (by dsimp; omega)
+                    rw [hidx] at h2
+                    rw [h2]
+                    exact hne
+                have hB's' := congrFun hB' s'
+                simp only [autocorrOf] at hB's'
+                simp only [autocorrOf, hB_iff_B', hw_iff_w', hB's']
+
+/-- **Guibas–Odlyzko (1981) binary saturation**: any single-word autocorrelation
+    realizable over any alphabet `Fin q` is already realizable over `Fin 2`. -/
 theorem autocorr_q2_saturation {m q : Nat} {v : BoolVec m}
-    (hq : 2 ≤ q) (h : RealizableAC m q v) : RealizableAC m 2 v := by
-  sorry
+    (h : RealizableAC m q v) : RealizableAC m 2 v := by
+  rcases h with ⟨w, rfl⟩
+  exact autocorr_q2_sat_aux m q w
+
+/-- Equivalence of autocorrelation realizability across all alphabet sizes `q ≥ 2`. -/
+theorem realizableAC_iff_binary {m q : Nat} {v : BoolVec m} (hq : 2 ≤ q) :
+    RealizableAC m q v ↔ RealizableAC m 2 v :=
+  ⟨autocorr_q2_saturation, realizableAC_mono hq⟩
 
 end WordOverlapProofs.SingleWord

@@ -1,4 +1,5 @@
 import WordOverlapProofs.Basic
+import WordOverlapProofs.FineWilf
 import WordOverlapProofs.SingleWord
 import WordOverlapProofs.Pair.Defs
 import WordOverlapProofs.Pair.Hypergraph

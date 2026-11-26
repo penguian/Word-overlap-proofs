@@ -66,6 +66,30 @@ abbrev Component {m : Nat} (M : CorrMatrix m) := Quotient (compSetoid M)
 def compOf {m : Nat} (M : CorrMatrix m) (p : Slot m) : Component M :=
   Quotient.mk (compSetoid M) p
 
+/-- Evaluate a slot on a pair of words `(X, Y)`. -/
+def evalSlot {m k : Nat} (X Y : Word m k) : Slot m → Fin k
+  | .inl i => X i
+  | .inr i => Y i
+
+theorem evalSlot_eq_of_oneBitStep {m k : Nat} {M : CorrMatrix m} {X Y : Word m k}
+    (hM : corrMatrixOf X Y = M) {p q : Slot m} (hstep : OneBitStep M p q) :
+    evalSlot X Y p = evalSlot X Y q := by
+  rcases hstep with ⟨E, s, j, hj, hbit, hpair⟩
+  have hmatch :
+      evalSlot X Y (alignedSlots E s j hj).1 = evalSlot X Y (alignedSlots E s j hj).2 := by
+    have hget : (corrMatrixOf X Y).get E s = true := by rw [hM]; exact hbit
+    cases E <;> exact overlapMatch_eq_true_iff.mp hget j hj
+  rcases hpair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+  · exact hmatch
+  · exact hmatch.symm
+
+theorem evalSlot_eq_of_sameComp {m k : Nat} {M : CorrMatrix m} {X Y : Word m k}
+    (hM : corrMatrixOf X Y = M) {p q : Slot m} (hsame : SameComp M p q) :
+    evalSlot X Y p = evalSlot X Y q := by
+  induction hsame with
+  | refl _ => rfl
+  | step hs _ ih => exact (evalSlot_eq_of_oneBitStep hM hs).trans ih
+
 /-- A `k`-colouring of `V(H(M))` is valid for `M` iff `X ≠ Y` and every `0`-shift
     has at least one aligned pair receiving distinct colours. -/
 def ValidHypergraphColoring {m k : Nat} (M : CorrMatrix m)
@@ -76,6 +100,63 @@ def ValidHypergraphColoring {m k : Nat} (M : CorrMatrix m)
     ∃ (j : Nat) (hj : s.val + j < m),
       let pair := alignedSlots E s j hj
       c (compOf M pair.1) ≠ c (compOf M pair.2)
+
+/-- Bridge theorem: `M` is realizable over `Fin k` iff `H(M)` admits a valid
+    `k`-colouring. -/
+theorem realizable_iff_validColoring {m k : Nat} (M : CorrMatrix m) :
+    Realizable m k M ↔
+      (∃ c : Component M → Fin k, ValidHypergraphColoring M c) := by
+  constructor
+  · rintro ⟨X, Y, hne, hM⟩
+    let c : Component M → Fin k :=
+      Quotient.lift (evalSlot X Y) fun _ _ h => evalSlot_eq_of_sameComp hM h
+    refine ⟨c, ?_, ?_⟩
+    · apply Classical.byContradiction
+      intro hno
+      apply hne
+      funext i
+      exact Classical.byContradiction fun hdiff => hno ⟨i, hdiff⟩
+    · intro E s hzero
+      have hget : (corrMatrixOf X Y).get E s = false := by rw [hM]; exact hzero
+      cases E
+      · rcases overlapMatch_eq_false_iff.mp hget with ⟨j, hj, hdiff⟩
+        exact ⟨j, hj, hdiff⟩
+      · rcases overlapMatch_eq_false_iff.mp hget with ⟨j, hj, hdiff⟩
+        exact ⟨j, hj, hdiff⟩
+      · rcases overlapMatch_eq_false_iff.mp hget with ⟨j, hj, hdiff⟩
+        exact ⟨j, hj, hdiff⟩
+      · rcases overlapMatch_eq_false_iff.mp hget with ⟨j, hj, hdiff⟩
+        exact ⟨j, hj, hdiff⟩
+  · rintro ⟨c, hne, hzero⟩
+    let X : Word m k := fun i => c (compOf M (.inl i))
+    let Y : Word m k := fun i => c (compOf M (.inr i))
+    refine ⟨X, Y, ?_, ?_⟩
+    · rcases hne with ⟨i, hi⟩
+      intro heq
+      exact hi (congrFun heq i)
+    · have hentry : ∀ (E : Entry) (s : Fin m), (corrMatrixOf X Y).get E s = M.get E s := by
+        intro E s
+        cases hM : M.get E s with
+        | true =>
+          have hstep : ∀ (j : Nat) (hj : s.val + j < m),
+              evalSlot X Y (alignedSlots E s j hj).1 =
+              evalSlot X Y (alignedSlots E s j hj).2 := by
+            intro j hj
+            have heval : ∀ p : Slot m, evalSlot X Y p = c (compOf M p) := by
+              rintro (i | i) <;> rfl
+            rw [heval, heval]
+            apply congrArg c
+            apply Quotient.sound
+            exact SameComp.step ⟨E, s, j, hj, hM, Or.inl ⟨rfl, rfl⟩⟩ (SameComp.refl _)
+          cases E <;> exact overlapMatch_eq_true_iff.mpr hstep
+        | false =>
+          rcases hzero E s hM with ⟨j, hj, hdiff⟩
+          cases E <;> exact overlapMatch_eq_false_iff.mpr ⟨j, hj, hdiff⟩
+      ext s
+      · exact hentry .XX s
+      · exact hentry .XY s
+      · exact hentry .YX s
+      · exact hentry .YY s
 
 /-- An undirected 2-edge `{C₁, C₂}` in `G_2(M)` arises from a `0`-shift whose
     disagreeing component pairs involve only `{C₁, C₂}`. -/
@@ -104,14 +185,10 @@ theorem g2Edge_symm {m : Nat} {M : CorrMatrix m} {C₁ C₂ : Component M}
 
 /-! ### Open Proof Targets -/
 
-/-- Bridge theorem: `M` is realizable over `Fin k` iff `H(M)` admits a valid
-    `k`-colouring. -/
-theorem realizable_iff_validColoring {m k : Nat} (M : CorrMatrix m) :
-    Realizable m k M ↔
-      (∃ c : Component M → Fin k, ValidHypergraphColoring M c) := by
-  sorry
-
-/-- Open structural question: is the 2-edge subgraph `G_2(M)` always 3-degenerate? -/
+/-- Open structural conjecture: is the 2-edge subgraph `G_2(M)` always 3-degenerate?
+    Note: the naive boundary-distance maximality argument is invalid (falsified at
+    `m = 6` Class 2 `abbcbb`/`bbcbbd`, where `C_c = {x_3, y_2}` has `minDist = 2`
+    while all three of its `G_2(M)`-neighbours have `minDist = 0`). -/
 theorem g2_three_degenerate {m q : Nat} {M : CorrMatrix m}
     (hreal : Realizable m q M)
     (S : List (Component M)) (hne : S ≠ []) :

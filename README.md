@@ -7,12 +7,15 @@ Lean 4 formalizations and computational cross-checks for word-overlap correlatio
 
 ## Layout
 
-* `WordOverlapProofs/Basic.lean`: Shared `Word`, `BoolVec`, `DecidableEq (BoolVec m)`, `overlapMatch` with `iff` characterizations, `Word.castLE`, and `Word.reverse` with `overlapMatch_reverse`.
-* `WordOverlapProofs/SingleWord.lean`: Single-word autocorrelation (`autocorrOf`, `RealizableAC`, `realizableAC_mono`, `ACEquiv`, `eq_of_acEquiv`, `exists_mismatch_of_false_bit`), decidable `"abracadabra"` check over `Fin 5`, and the open Guibas–Odlyzko target (`autocorr_q2_saturation`).
-* `WordOverlapProofs/Pair/Defs.lean`: $2 \times 2$ correlation matrices (`CorrMatrix` with `@[ext]` and `DecidableEq`), `corrMatrixOf`, `Realizable`, the Rahmann–Rivals $\{I, T, V, TV\}$ symmetry group, alphabet monotonicity (`realizable_mono`), and symmetry invariance (`corrMatrixOf_reverse`, `realizable_of_sameCorrClass`).
-* `WordOverlapProofs/Pair/Hypergraph.lean`: The $1$-bit equality component hypergraph $\mathcal{H}(M)$ (`SameComp`, `Component`, `ValidHypergraphColoring`), its $2$-edge subgraph $G_2(M)$ (`G2Edge`, `g2Edge_symm`), and open proof targets (`realizable_iff_validColoring`, `g2_three_degenerate`, `pair_saturation_q4`).
-* `WordOverlapProofs/Pair/Witnesses.lean`: Kernel-checked (`by decide`) extremal witnesses in $B(m, 4) \setminus B(m, 3)$ for $m = 4, 6, 7$.
-* `scripts/verify_oeis.py`: Python script verifying OEIS A152959 counts for $m = 1 \dots 5$ and confirming via exact hypergraph colouring that the $m = 4, 6, 7$ witnesses require $q = 4$.
+* `WordOverlapProofs/Basic.lean`: Shared `Word`, `BoolVec`, `DecidableEq` instances, `overlapMatch` with `iff` characterizations, `Word.castLE`, and `Word.reverse` with `overlapMatch_reverse` (zero `sorry`).
+* `WordOverlapProofs/FineWilf.lean`: Pure Lean 4 core proof of Fine and Wilf's Periodicity Theorem (`fine_wilf`) and modular period helpers (zero `sorry`).
+* `WordOverlapProofs/SingleWord.lean`: Complete proof of single-word binary saturation (`autocorr_q2_saturation` and `realizableAC_iff_binary`), equivalence-relation soundness (`eq_of_acEquiv`), mismatch extraction (`exists_mismatch_of_false_bit`), and a decidable `"abracadabra"` check over `Fin 5` (zero `sorry`).
+* `WordOverlapProofs/Pair/Defs.lean`: $2 \times 2$ correlation matrices (`CorrMatrix` with `@[ext]` and `DecidableEq`), `corrMatrixOf`, `Realizable`, the Rahmann–Rivals $\{I, T, V, TV\}$ symmetry group, alphabet monotonicity (`realizable_mono`), and symmetry invariance (`corrMatrixOf_reverse`, `realizable_of_sameCorrClass`) (zero `sorry`).
+* `WordOverlapProofs/Pair/Hypergraph.lean`: The $1$-bit equality component hypergraph $\mathcal{H}(M)$ (`SameComp`, `Component`, `ValidHypergraphColoring`), proved bridge theorem `realizable_iff_validColoring`, $2$-edge subgraph $G_2(M)$ (`G2Edge`, `g2Edge_symm`), and the two open `sorry` targets (`g2_three_degenerate`, `pair_saturation_q4`).
+* `WordOverlapProofs/Pair/Witnesses.lean`: Kernel-checked (`by decide`) extremal witnesses in $B(m, 4) \setminus B(m, 3)$ for $m = 4, 6, 7$, plus the $m = 9$ $K_5$ refutation of naive global symbol merging (`check_m9_k5_blocks_all_merges`, `check_m9_k5_realizable_q2`) (zero `sorry`).
+* `scripts/verify_oeis.py`: Cross-checks OEIS A152959 counts for $m = 1 \dots 5$, confirms via exact hypergraph colouring that the $m = 4, 6, 7$ witnesses require $q = 4$, and verifies the $m = 9$ $K_5$ counterexample.
+* `scripts/parallel_corr_search.py`: RGS-prefix-sharded multiprocessing search under $\{I, T, V, TV\}$, supporting `--check-oeis`, `--diff`, and `--check-g2`.
+* `docs/SALVAGE_NOTES.md`: Detailed audit of the salvaged conversation, mathematical corrections, and open benchmark roadmap.
 
 ## Usage
 
@@ -22,8 +25,10 @@ Build the Lean 4 library (requires Lean `v4.36.0` via `elan`/`lake`, with zero e
 lake build
 ```
 
-Run the Python verification script:
+Run the Python verification and parallel search checks:
 
 ```bash
 python3 scripts/verify_oeis.py
+python3 scripts/parallel_corr_search.py --check-oeis
+python3 scripts/parallel_corr_search.py -m 5 -q 4 --check-g2
 ```

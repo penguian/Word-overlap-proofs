@@ -25,6 +25,19 @@ instance instDecidableEqBoolVec {m : Nat} : DecidableEq (BoolVec m) := fun u v =
       apply h
       exact List.all_eq_true.mpr fun s _ => beq_self_eq_true (u s))
 
+/-- Pointwise decidable equality on `Word m q` (`Fin m → Fin q`). -/
+instance instDecidableEqWord {m q : Nat} : DecidableEq (Word m q) := fun u v =>
+  if h : (List.finRange m).all (fun i => u i == v i) = true then
+    isTrue (by
+      funext i
+      exact beq_iff_eq.mp (List.all_eq_true.mp h i (List.mem_finRange i)))
+  else
+    isFalse (by
+      intro heq
+      subst heq
+      apply h
+      exact List.all_eq_true.mpr fun i _ => beq_self_eq_true (u i))
+
 /-- Construct a `BoolVec m` from a `List Bool` (defaulting to `false` past the list end). -/
 def BoolVec.ofList (m : Nat) (bs : List Bool) : BoolVec m :=
   fun i => bs.getD i.val false

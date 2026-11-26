@@ -72,4 +72,35 @@ def M_m7_2_expected : CorrMatrix 7 where
 theorem check_m7_2_witness : corrMatrixOf X_m7_2 Y_m7_2 = M_m7_2_expected := by
   decide
 
+/-! ### Counterexample to Naive Global Symbol Merging (`m = 9`) -/
+
+/-- Replace every occurrence of `v` with `u` across a word `w`. -/
+def mergeSymbols {m q : Nat} (u v : Fin q) (w : Word m q) : Word m q :=
+  fun i => if w i = v then u else w i
+
+/-- At `m = 9` over `5` symbols, every pair `{u, v}` is blocked from a naive
+    global symbol merge, yet `[M]` is realizable even over a binary alphabet (`q = 2`). -/
+def X_m9_k5 : Word 9 5 := Word.ofList 9 5 [0, 3, 0, 1, 2, 4, 3, 0, 1]
+def Y_m9_k5 : Word 9 5 := Word.ofList 9 5 [2, 4, 3, 0, 4, 3, 4, 2, 3]
+
+theorem check_m9_k5_blocks_all_merges :
+    ∀ u v : Fin 5, u ≠ v →
+      corrMatrixOf (mergeSymbols u v X_m9_k5) (mergeSymbols u v Y_m9_k5) ≠
+        corrMatrixOf X_m9_k5 Y_m9_k5 := by
+  decide
+
+def X_m9_k5_q2 : Word 9 2 := Word.ofList 9 2 [0, 0, 0, 1, 0, 1, 1, 1, 1]
+def Y_m9_k5_q2 : Word 9 2 := Word.ofList 9 2 [0, 0, 0, 0, 1, 1, 1, 0, 1]
+
+theorem check_m9_k5_q2_distinct : X_m9_k5_q2 ≠ Y_m9_k5_q2 := by
+  decide
+
+theorem check_m9_k5_q2_eq :
+    corrMatrixOf X_m9_k5_q2 Y_m9_k5_q2 = corrMatrixOf X_m9_k5 Y_m9_k5 := by
+  decide
+
+theorem check_m9_k5_realizable_q2 :
+    Realizable 9 2 (corrMatrixOf X_m9_k5 Y_m9_k5) :=
+  ⟨X_m9_k5_q2, Y_m9_k5_q2, check_m9_k5_q2_distinct, check_m9_k5_q2_eq⟩
+
 end WordOverlapProofs.Pair.Witnesses

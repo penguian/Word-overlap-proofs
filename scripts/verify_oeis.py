@@ -143,6 +143,20 @@ def main() -> None:
         assert is_k_colorable_hypergraph(mat, 4), f"{name}: unexpectedly not 4-colorable"
         print(f"OK: {name} verified (q=4 required, M={expected_bits})")
 
+    # Verify the m = 9 K_5 counterexample to naive global symbol merging
+    x_m9 = (0, 3, 0, 1, 2, 4, 3, 0, 1)
+    y_m9 = (2, 4, 3, 0, 4, 3, 4, 2, 3)
+    m9_mat = corr_matrix(x_m9, y_m9)
+    for u in range(5):
+        for v in range(u + 1, 5):
+            mx = tuple(u if c == v else c for c in x_m9)
+            my = tuple(u if c == v else c for c in y_m9)
+            assert corr_matrix(mx, my) != m9_mat, f"m=9 K5 merge ({u}, {v}) unexpectedly preserved M"
+    x_m9_q2 = (0, 0, 0, 1, 0, 1, 1, 1, 1)
+    y_m9_q2 = (0, 0, 0, 0, 1, 1, 1, 0, 1)
+    assert corr_matrix(x_m9_q2, y_m9_q2) == m9_mat, "m=9 K5 binary realization mismatch"
+    print(f"OK: m=9 K5 refutation verified (all 10 global merges fail, q=2 witness matches M={fmt_mat(m9_mat)})")
+
 
 if __name__ == "__main__":
     main()
