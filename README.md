@@ -16,6 +16,8 @@ Lean 4 formalizations and computational cross-checks for word-overlap correlatio
 * `WordOverlapProofs/Pair/Witnesses.lean`: Kernel-checked (`by decide`) extremal witnesses in $B(m, 4) \setminus B(m, 3)$ for $m = 4, 6, 7$, plus the $m = 9$ $K_5$ refutation of naive global symbol merging (`check_m9_k5_blocks_all_merges`, `check_m9_k5_realizable_q2`) (zero `sorry`).
 * `scripts/verify_oeis.py`: Cross-checks OEIS A152959 counts for $m = 1 \dots 5$, confirms via exact hypergraph colouring that the $m = 4, 6, 7$ witnesses require $q = 4$, and verifies the $m = 9$ $K_5$ counterexample.
 * `scripts/parallel_corr_search.py`: RGS-prefix-sharded multiprocessing search under $\{I, T, V, TV\}$, supporting `--check-oeis`, `--diff`, and `--check-g2`.
+* `scripts/stage0a_g2_sat.py`: Exact PySAT/CaDiCaL search for $k$-cores in $G_2(M)$ over all realizable matrices (testing `g2_three_degenerate`).
+* `scripts/stage0c_search.c`: Zero-dependency $16$-thread C11 heuristic search for $4$-cores in $G_2(M)$, dense $3$-cores, and non-$4$-colourable matrices $\mathcal{H}(M)$.
 * `docs/SALVAGE_NOTES.md`: Detailed audit of the salvaged conversation, mathematical corrections, and open benchmark roadmap.
 * `docs/FINE_WILF_COMPARISON.md`: Comparison of `WordOverlapProofs/FineWilf.lean` with Mathlib4's `Mathlib/Data/List/PeriodicityLemma.lean`.
 * `docs/G2_THREE_DEGENERATE_ANALYSIS.md`: Structural analysis of `g2_three_degenerate` (Zimin 3-tree sharpness, refuted proof strategies, and three-stage roadmap).
@@ -35,4 +37,6 @@ Run the Python verification and parallel search checks:
 python3 scripts/verify_oeis.py
 python3 scripts/parallel_corr_search.py --check-oeis
 python3 scripts/parallel_corr_search.py -m 5 -q 4 --check-g2
+.venv/bin/python scripts/stage0a_g2_sat.py --self-test
+gcc -O3 -march=native -pthread -Wall -Wextra scripts/stage0c_search.c -o scripts/stage0c_search.out && ./scripts/stage0c_search.out --self-test
 ```
