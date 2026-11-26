@@ -18,6 +18,7 @@ Lean 4 formalizations and computational cross-checks for word-overlap correlatio
 * `docs/SALVAGE_NOTES.md`: Detailed audit of the salvaged conversation, mathematical corrections, and open benchmark roadmap.
 * `docs/FINE_WILF_COMPARISON.md`: Comparison of `WordOverlapProofs/FineWilf.lean` with Mathlib4's `Mathlib/Data/List/PeriodicityLemma.lean`.
 * `docs/G2_THREE_DEGENERATE_ANALYSIS.md`: Structural analysis of `g2_three_degenerate` (Zimin 3-tree sharpness, refuted proof strategies, and three-stage roadmap).
+* `docs/PAIR_SATURATION_STRATEGY.md`: Updated proof strategy for `pair_saturation_q4` (Stage 0 SAT/CSP falsification, Route A inductive word construction, and Route B hypergraph colouring).
 
 ## Usage
 
