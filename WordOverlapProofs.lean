@@ -13,3 +13,4 @@ import WordOverlapProofs.Pair.VisibilityDefs
 import WordOverlapProofs.Pair.OneWord2HMin
 import WordOverlapProofs.Pair.VisibilityHorizon
 import WordOverlapProofs.Pair.UniversalPush
+import WordOverlapProofs.Pair.VisibilityBridge
