@@ -672,13 +672,13 @@ def contractX_ss {m q : Nat} (X : PWord m q) (pV : Nat) : PWord (m - pV) q :=
 def contractY_ss {m q : Nat} (Y : PWord m q) (dstar pV : Nat) : PWord (m - pV) q :=
   fun j => if hj : j.val < m - dstar - 1 - pV then Y ⟨j.val, by omega⟩ else Y ⟨j.val + pV, by omega⟩
 
-private theorem fullMatch1_V_min_exists {L q : Nat} {V : PWord L q}
+theorem fullMatch1_V_min_exists {L q : Nat} {V : PWord L q}
     (h : ∃ p, 0 < p ∧ p < L ∧ FullMatch1 V p) :
     ∃ p₀, 0 < p₀ ∧ p₀ < L ∧ FullMatch1 V p₀ ∧ ∀ p, 0 < p → p < L → FullMatch1 V p → p₀ ≤ p := by
   rcases exists_min_nat h with ⟨p₀, ⟨hp0, hpm, hfm⟩, hmin⟩
   exact ⟨p₀, hp0, hpm, hfm, fun p hp0' hpm' hfm' => hmin p ⟨hp0', hpm', hfm'⟩⟩
 
-private theorem contract_ss_basic {m q dstar pV : Nat} {X Y : PWord m q}
+theorem contract_ss_basic {m q dstar pV : Nat} {X Y : PWord m q}
     {c₀ c₁ c₂ c₃ : Fin q} (hinv : SingleStarInv X Y dstar c₀ c₁ c₂ c₃)
     (hpV_pos : 0 < pV) (hpV_le : pV ≤ m - dstar - 1 - dstar - 1) :
     let m' := m - pV
@@ -732,7 +732,7 @@ private theorem contract_ss_basic {m q dstar pV : Nat} {X Y : PWord m q}
       simp only [hy_lt_L', ↓reduceDIte]
       exact hinv.huvz.2 x (by omega) y (by omega) hrel
 
-private theorem fullMatch1_V_proj_short {L q pV p : Nat} {V : PWord L q}
+theorem fullMatch1_V_proj_short {L q pV p : Nat} {V : PWord L q}
     (_hpV_pos : 0 < pV) (_hpV_lt : pV < L) (hV : FullMatch1 V pV)
     (_hmin_V : ∀ r, 0 < r → r < L → FullMatch1 V r → pV ≤ r)
     (_hp_gt : pV < p) (_hp_lt : p < L) (hfm : FullMatch1 V p) :
@@ -746,7 +746,7 @@ private theorem fullMatch1_V_proj_short {L q pV p : Nat} {V : PWord L q}
   rw [hidx] at h2
   exact h1.trans h2.symm
 
-private theorem contractY_fullMatch1_of_long {m q dstar pV p : Nat} {Y : PWord m q}
+theorem contractY_fullMatch1_of_long {m q dstar pV p : Nat} {Y : PWord m q}
     (hm : dstar + 1 ≤ m) (_hL_le : pV < m - dstar - 1)
     (hV : FullMatch1 (uvzV Y dstar hm) pV)
     (_hp_ge : pV + dstar + 1 ≤ p) (_hpm : p < m) (hY : FullMatch1 Y p) :
@@ -774,10 +774,38 @@ private theorem contractY_fullMatch1_of_long {m q dstar pV p : Nat} {Y : PWord m
     rw [hidx]
     exact hY k (by omega)
 
+theorem contractY_fullMatch1_of_same {m q dstar pV p : Nat} {Y : PWord m q}
+    (hm : dstar + 1 ≤ m) (_hL_le : pV < m - dstar - 1)
+    (hV : FullMatch1 (uvzV Y dstar hm) pV)
+    (_hpm : p < m - pV) (hY : FullMatch1 Y p) :
+    FullMatch1 (contractY_ss Y dstar pV) p := by
+  intro k hk
+  dsimp [contractY_ss]
+  by_cases hk1 : k < m - dstar - 1 - pV
+  · simp only [hk1, ↓reduceDIte]
+    by_cases hk2 : k + p < m - dstar - 1 - pV
+    · simp only [hk2, ↓reduceDIte]
+      exact hY k (by omega)
+    · simp only [hk2, ↓reduceDIte]
+      have h1 := hV k (by omega)
+      dsimp [uvzV] at h1
+      have h2 := hY (k + pV) (by omega)
+      have hidx1 : (⟨k + pV + p, by omega⟩ : Fin m) = ⟨k + p + pV, by omega⟩ :=
+        Fin.ext (by dsimp; omega)
+      rw [hidx1] at h2
+      exact h1.trans h2
+  · have hk2 : ¬ (k + p < m - dstar - 1 - pV) := by omega
+    simp only [hk1, hk2, ↓reduceDIte]
+    have h2 := hY (k + pV) (by omega)
+    have hidx1 : (⟨k + pV + p, by omega⟩ : Fin m) = ⟨k + p + pV, by omega⟩ :=
+      Fin.ext (by dsimp; omega)
+    rw [hidx1] at h2
+    exact h2
+
 /-- `FullMatch1 Y p` descent to `contractY_ss`: either `p ≥ L` (already in `Shell`),
     `p = pV` (when `2*pV + d* ≤ L` or directly `Y' = Y[:m']`), `pV < p ≤ pV + d*`
     (gives `FullMatch1 V' (p - pV)`), or `pV + d* + 1 ≤ p` (gives `FullMatch1 Y' (p - pV)`). -/
-private theorem fullMatch1_V_of_lt_L {m q dstar p : Nat} {Y : PWord m q}
+theorem fullMatch1_V_of_lt_L {m q dstar p : Nat} {Y : PWord m q}
     (hm : dstar + 1 ≤ m) (_hpL : p < m - dstar - 1) (hY : FullMatch1 Y p) :
     FullMatch1 (uvzV Y dstar hm) p := fun k hk => hY k (by omega)
 
@@ -1012,11 +1040,11 @@ private theorem uvz_small_blocks2_descend {m q dstar pV : Nat} {X Y : PWord m q}
           exact ⟨hst, rfl⟩
 
 /-- `inDom2` domain predicate for `Reach2` projection modulo border `pV`. -/
-private def inDom2 (m dstar pV : Nat) : VSlot m m → Prop
+def inDom2 (m dstar pV : Nat) : VSlot m m → Prop
   | .inl i => i.val < m - pV ∨ dstar + 1 + pV ≤ i.val
   | .inr j => j.val < m - dstar - 1 - pV ∨ pV ≤ j.val
 
-private def proj2 (m dstar pV : Nat) (hpm : pV < m) : VSlot m m → VSlot (m - pV) (m - pV)
+def proj2 (m dstar pV : Nat) (hpm : pV < m) : VSlot m m → VSlot (m - pV) (m - pV)
   | .inl i => .inl ⟨if i.val < m - pV then i.val else i.val - pV, by
       split
       · assumption
@@ -1026,7 +1054,7 @@ private def proj2 (m dstar pV : Nat) (hpm : pV < m) : VSlot m m → VSlot (m - p
       · omega
       · have := j.isLt; omega⟩
 
-private theorem pairAt_proj2 {m q dstar pV : Nat} {X Y : PWord m q}
+theorem pairAt_proj2 {m q dstar pV : Nat} {X Y : PWord m q}
     (huvz : FullMatchCross X Y ((dstar : Int) + 1)) (hm : dstar + 1 ≤ m)
     (hV : FullMatch1 (uvzV Y dstar hm) pV) (hpV_lt : pV < m - dstar - 1)
     {u : VSlot m m} (hin : inDom2 m dstar pV u) :
@@ -1144,14 +1172,12 @@ private theorem uvz_proj2_near_Z_reach {m q dstar pV : Nat} {X Y : PWord m q}
     exact hnq (.inr ⟨j, by omega⟩)
   exact Reach2.step _ _ hrX hedge hy_nq
 
-/-- Full `Reach2` projection under `V`-contraction (handles BOTH `2*pV + d* ≤ L` and
-    `L + d* + 2 ≤ 2*pV` uniformly!). -/
-private theorem uvz_reach2_proj {m q dstar pV : Nat} {X Y : PWord m q}
+/-- Full `Reach2` projection under `V`-contraction (unconditional for all `d* + 1 ≤ pV ≤ L - d* - 1`). -/
+theorem uvz_reach2_proj {m q dstar pV : Nat} {X Y : PWord m q}
     {c₀ c₁ c₂ c₃ : Fin q} (hinv : SingleStarInv X Y dstar c₀ c₁ c₂ c₃)
     (hpV_pos : 0 < pV) (hpV_ge : dstar + 1 ≤ pV) (hpV_le : pV ≤ m - dstar - 1 - dstar - 1)
     (hV : FullMatch1 (uvzV Y dstar (by have := hinv.hm; omega)) pV)
-    (hmin_V : ∀ r, 0 < r → r < m - dstar - 1 → FullMatch1 (uvzV Y dstar (by have := hinv.hm; omega)) r → pV ≤ r)
-    (hcase : 2 * pV + dstar ≤ m - dstar - 1 ∨ m - dstar - 1 + dstar + 2 ≤ 2 * pV) :
+    (hmin_V : ∀ r, 0 < r → r < m - dstar - 1 → FullMatch1 (uvzV Y dstar (by have := hinv.hm; omega)) r → pV ≤ r) :
     let _m' := m - pV
     let X' := contractX_ss X pV
     let Y' := contractY_ss Y dstar pV
@@ -1430,42 +1456,24 @@ private theorem uvz_reach2_proj {m q dstar pV : Nat} {X Y : PWord m q}
                   dsimp [proj2] at this
                   rw [← hpi1, this]
                   exact hbnq)
-              · -- `pV ≤ p ≤ pV + d*` and `L ≤ j₂`: split small vs gap!
+              · -- `pV ≤ p ≤ pV + d*` and `L ≤ j₂`: split `j₁ < L'` (near `Z'`) vs `L' ≤ j₁` (`pV ≤ j₁`, `FullMatch1 Y' p`)!
                 have hp_hi : p ≤ pV + dstar := by omega
-                rcases hcase with hsmall | hgap
-                · -- Small-period case: Fine–Wilf forces `p = pV`!
-                  have hV_p := fullMatch1_V_of_lt_L (by omega) hp_lt_L hfmY
-                  have hfw := fullMatch1_fine_wilf hV hV_p hpV_pos hp0 (by dsimp [L] at *; omega)
-                  have hg_pos : 0 < Nat.gcd pV p := Nat.gcd_pos_of_pos_left p hpV_pos
-                  have hg_le : Nat.gcd pV p ≤ pV := Nat.le_of_dvd hpV_pos (Nat.gcd_dvd_left pV p)
-                  have hg_ge : pV ≤ Nat.gcd pV p := hV_min' _ hg_pos (by omega) hfw
-                  have hg_eq : Nat.gcd pV p = pV := by omega
-                  have hdvd : pV ∣ p := by rw [← hg_eq]; exact Nat.gcd_dvd_right pV p
-                  rcases hdvd with ⟨k, hk⟩
-                  have hp_eq_pV : p = pV := by
-                    cases k with
-                    | zero => simp at hk; omega
-                    | succ k' =>
-                      cases k' with
-                      | zero => simp at hk; exact hk
-                      | succ k'' =>
-                        have h2p : 2 * pV ≤ pV * (k'' + 1 + 1) := by
-                          rw [Nat.mul_comm pV (k'' + 1 + 1)]
-                          exact Nat.mul_le_mul_right pV (by omega : 2 ≤ k'' + 1 + 1)
-                        omega
-                  have hY_pV : FullMatch1 Y pV := by rw [← hp_eq_pV]; exact hfmY
-                  have hY'_pV : FullMatch1 Y' pV := by
-                    have hY'_eq : ∀ (y : Nat) (hy : y < m'), Y' ⟨y, hy⟩ = Y ⟨y, by omega⟩ := by
-                      intro y hy
-                      dsimp [Y', contractY_ss]
-                      split
-                      · rfl
-                      · exact (hY_pV y (by omega)).symm
-                    intro k hk
-                    rw [hY'_eq k (by omega), hY'_eq (k + pV) hk]
-                    exact hY_pV k (by omega)
-                  -- In small-period case, `L' ≥ pV + d* ≥ pV`; either `j₁ < L'` (0-shift! impossible since `L ≤ j₁ + pV → L' ≤ j₁`), so `L' ≤ j₁ < L` and `proj2 (.inr j₁) = .inr (j₁ - pV)`!
-                  have hj1_ge : L' ≤ j₁.val := by dsimp [L', m', L]; omega
+                by_cases hj1_lt_L' : j₁.val < L'
+                · have hj1_lo : m - dstar - 1 - pV - dstar ≤ j₁.val := by dsimp [L', m', L] at *; omega
+                  have hpi1 : (⟨if j₁.val < m - dstar - 1 - pV then j₁.val else j₁.val - pV,
+                      by split <;> omega⟩ : Fin m') = ⟨j₁.val, by dsimp [m']; omega⟩ :=
+                    Fin.ext (by simp [show j₁.val < m - dstar - 1 - pV by dsimp [L', m', L] at *; omega])
+                  change Reach2 X' Y' dstar (.inr ⟨if j₁.val < m - dstar - 1 - pV then j₁.val else j₁.val - pV, _⟩)
+                  rw [hpi1]
+                  exact uvz_proj2_near_Z_reach hm hpV_le hinv.hnq hinv.huvz hV hj1_lo
+                    (by dsimp [L', m', L] at *; omega)
+                · have hj1_ge_pV : pV ≤ j₁.val := by
+                    rcases hb_in with h | h
+                    · exact absurd h (by dsimp [L', m', L] at *; omega)
+                    · exact h
+                  have hp_lt_m' : p < m' := by dsimp [m']; omega
+                  have hY'_p : FullMatch1 Y' p :=
+                    contractY_fullMatch1_of_same (by omega) hpV_lt_L hV hp_lt_m' hfmY
                   have hj1_not_lt : ¬ (j₁.val < m - dstar - 1 - pV) := by dsimp [L', m', L] at *; omega
                   have hj2_not_lt : ¬ (j₂.val < m - dstar - 1 - pV) := by dsimp [L', m', L] at *; omega
                   have hpi1 : (⟨if j₁.val < m - dstar - 1 - pV then j₁.val else j₁.val - pV,
@@ -1481,25 +1489,12 @@ private theorem uvz_reach2_proj {m q dstar pV : Nat} {X Y : PWord m q}
                   have he : FullMatchEdge X' Y' (.inr ⟨j₂.val - pV, by omega⟩)
                       (.inr ⟨j₁.val - pV, by omega⟩) :=
                     Or.inr (Or.inl ⟨⟨j₁.val - pV, by omega⟩, ⟨j₂.val - pV, by omega⟩,
-                      pV, hpV_pos, hY'_pV, by dsimp; rw [← hp_eq_pV]; omega, Or.inr ⟨rfl, rfl⟩⟩)
+                      p, hp0, hY'_p, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩)
                   exact Reach2.step _ _ hr_a he (by
                     have := hpair_eq hb_in
                     dsimp [proj2] at this
                     rw [← hpi1, this]
                     exact hbnq)
-                · -- Gap case: `pV ≤ j₁` makes `j₁ + p ≥ 2*pV ≥ L + d* + 2 > m` impossible; so `j₁ < L'`, hence `j₁ ≥ L' - d*`!
-                  have hj1_lt_L' : j₁.val < L' := by
-                    rcases hb_in with h | h
-                    · exact h
-                    · dsimp [L] at *; omega
-                  have hj1_lo : m - dstar - 1 - pV - dstar ≤ j₁.val := by dsimp [L] at *; omega
-                  have hpi1 : (⟨if j₁.val < m - dstar - 1 - pV then j₁.val else j₁.val - pV,
-                      by split <;> omega⟩ : Fin m') = ⟨j₁.val, by dsimp [m']; omega⟩ :=
-                    Fin.ext (by simp [show j₁.val < m - dstar - 1 - pV by dsimp [L', m', L] at *; omega])
-                  change Reach2 X' Y' dstar (.inr ⟨if j₁.val < m - dstar - 1 - pV then j₁.val else j₁.val - pV, _⟩)
-                  rw [hpi1]
-                  exact uvz_proj2_near_Z_reach hm hpV_le hinv.hnq hinv.huvz hV hj1_lo
-                    (by dsimp [L', m', L] at *; omega)
           · -- `L ≤ p`: since `j₂ = j₁ + p < m`, `j₁ ≤ d*` (contradicts `hj1_d`!).
             omega
       · -- `FullMatchCross X Y delta`: `.inl ia → .inr ja`
@@ -1706,15 +1701,16 @@ private theorem gap_neg_bounds {k r : Nat} (hle : r ≤ k) (hk : k < m) :
 
 private theorem gap_neg_contra {k r dstar : Nat} (h : k - r = dstar + 1 + k) : False := by omega
 
-/-- In the gap-isolated case (`L + d* + 2 ≤ 2*pV`, `pV ≤ L - d* - 1`), slot `Y[pV - 1]` is
-    isolated from `Reach2`, forcing all blocking shifts past the contracted gap and preserving
-    all `4` blocked colours. -/
-private theorem uvz_gap_blocks2_descend {m q dstar pV : Nat} {X Y : PWord m q}
+/-- In the gap-isolated / `noY` case (`L + 1 ≤ 2*pV`, `pV ≤ L - d* - 1`, and no `FullMatch1 Y q0`
+    in `[pV, m - pV]`), slot `Y[pV - 1]` is isolated from `Reach2`, forcing all blocking shifts
+    past the contracted gap and preserving all `4` blocked colours. -/
+theorem uvz_gap_blocks2_descend {m q dstar pV : Nat} {X Y : PWord m q}
     {c₀ c₁ c₂ c₃ : Fin q} (hinv : SingleStarInv X Y dstar c₀ c₁ c₂ c₃)
     (hpV_pos : 0 < pV) (hpV_ge : dstar + 1 ≤ pV) (hpV_le : pV ≤ m - dstar - 1 - dstar - 1)
     (hV : FullMatch1 (uvzV Y dstar (by have := hinv.hm; omega)) pV)
     (hmin_V : ∀ r, 0 < r → r < m - dstar - 1 → FullMatch1 (uvzV Y dstar (by have := hinv.hm; omega)) r → pV ≤ r)
-    (hgap : m - dstar - 1 + dstar + 2 ≤ 2 * pV) :
+    (h2pV : m - dstar - 1 + 1 ≤ 2 * pV)
+    (hnoY : ∀ q0, pV ≤ q0 → q0 ≤ m - pV → ¬ FullMatch1 Y q0) :
     ∀ {c : Fin q}, (c = c₀ ∨ c = c₁ ∨ c = c₂ ∨ c = c₃) →
       Blocks2 X Y c → Blocks2 (contractX_ss X pV) (contractY_ss Y dstar pV) c := by
   have hm := hinv.hm
@@ -1743,7 +1739,7 @@ private theorem uvz_gap_blocks2_descend {m q dstar pV : Nat} {X Y : PWord m q}
           · exact hmin_V p hp0 hpL (fullMatch1_V_of_lt_L (by omega) hpL hfmY)
           · dsimp [L] at *; omega
         dsimp [k₀] at hj1
-        omega
+        exact absurd hfmY (hnoY p hp_ge (by omega))
       · have hj2 : j₂.val = k₀ := (congrArg Fin.val (Sum.inr.inj h1)).symm
         have hp_ge : pV ≤ p := by
           by_cases hpL : p < L
@@ -1925,18 +1921,18 @@ private theorem uvz_gap_blocks2_descend {m q dstar pV : Nat} {X Y : PWord m q}
         · exact absurd hst sym_col_ne_star_ss
       · let r := (-delta).toNat
         have hr_eq : -(r : Int) = delta := by
-          clear hinv hbC huv hnr_uY huniq_cg hX_gap_col X' Y' hV hmin_V hc_gap hcg0 hcg1 hcg2 hcg3 hne_cg hlo hhi huY_not_st huY_nq hgap hm hd1 hk₀_lo hk₀_hi hpV_pos hpV_ge hpV_le uX uY hk₀_lt hk₀_eq
+          clear hinv hbC huv hnr_uY huniq_cg hX_gap_col X' Y' hV hmin_V hc_gap hcg0 hcg1 hcg2 hcg3 hne_cg hlo hhi huY_not_st huY_nq h2pV hnoY hm hd1 hk₀_lo hk₀_hi hpV_pos hpV_ge hpV_le uX uY hk₀_lt hk₀_eq
           dsimp [r]; omega
         have hbC' : BlocksCross X Y c (-(r : Int)) := by rw [hr_eq]; exact hbC
         rcases uvz_blocksCross_nonpos_fullMatch_Y hinv (by
-          clear hinv hbC hbC' huv hnr_uY huniq_cg hX_gap_col X' Y' hV hmin_V hc_gap hcg0 hcg1 hcg2 hcg3 hne_cg huY_not_st huY_nq hgap hm hd1 hk₀_lo hk₀_hi hpV_pos hpV_ge hpV_le uX uY hk₀_lt hk₀_eq
+          clear hinv hbC hbC' huv hnr_uY huniq_cg hX_gap_col X' Y' hV hmin_V hc_gap hcg0 hcg1 hcg2 hcg3 hne_cg huY_not_st huY_nq h2pV hnoY hm hd1 hk₀_lo hk₀_hi hpV_pos hpV_ge hpV_le uX uY hk₀_lt hk₀_eq
           dsimp [r]; omega) hbC' with
           ⟨hdr, hYc, _⟩
         have hr_ge : pV ≤ r := by
           apply Classical.byContradiction
           intro hlt
           have hr_le : r ≤ k₀ := by
-            clear hinv hbC hbC' huv hnr_uY huniq_cg hX_gap_col X' Y' hV hmin_V hc_gap hcg0 hcg1 hcg2 hcg3 hne_cg hlo hhi huY_not_st huY_nq hgap hm hd1 hk₀_lo hk₀_hi hpV_ge hpV_le uX uY hk₀_lt hr_eq hdr hYc hpos
+            clear hinv hbC hbC' huv hnr_uY huniq_cg hX_gap_col X' Y' hV hmin_V hc_gap hcg0 hcg1 hcg2 hcg3 hne_cg hlo hhi huY_not_st huY_nq h2pV hnoY hm hd1 hk₀_lo hk₀_hi hpV_ge hpV_le uX uY hk₀_lt hr_eq hdr hYc hpos
             rw [hk₀_eq]; exact Nat.le_sub_one_of_lt (Nat.lt_of_not_le hlt)
           rcases gap_neg_bounds hr_le hk₀_lt with ⟨hkr_lt, hrel_int⟩
           have hrel := (hbC'.1 (k₀ - r) hkr_lt k₀ hk₀_lt hrel_int).2.2
@@ -2140,12 +2136,11 @@ private theorem unreach_colorConn_to_symPath1_V {m q dstar : Nat} {X Y : PWord m
           rw [hidx] at hstep
           exact hstep
 
-private theorem uvz_unreach_colorConn_proj {m q dstar pV : Nat} {X Y : PWord m q}
+theorem uvz_unreach_colorConn_proj {m q dstar pV : Nat} {X Y : PWord m q}
     {c₀ c₁ c₂ c₃ : Fin q} (hinv : SingleStarInv X Y dstar c₀ c₁ c₂ c₃)
     (hpV_pos : 0 < pV) (hpV_ge : dstar + 1 ≤ pV) (hpV_le : pV ≤ m - dstar - 1 - dstar - 1)
     (hV : FullMatch1 (uvzV Y dstar (by have := hinv.hm; omega)) pV)
-    (hmin_V : ∀ r, 0 < r → r < m - dstar - 1 → FullMatch1 (uvzV Y dstar (by have := hinv.hm; omega)) r → pV ≤ r)
-    (hcase : 2 * pV + dstar ≤ m - dstar - 1 ∨ m - dstar - 1 + dstar + 2 ≤ 2 * pV) :
+    (hmin_V : ∀ r, 0 < r → r < m - dstar - 1 → FullMatch1 (uvzV Y dstar (by have := hinv.hm; omega)) r → pV ≤ r) :
     let m' := m - pV
     let X' := contractX_ss X pV
     let Y' := contractY_ss Y dstar pV
@@ -2206,7 +2201,7 @@ private theorem uvz_unreach_colorConn_proj {m q dstar pV : Nat} {X Y : PWord m q
   have hnr_u : ¬ Reach2 X Y dstar (lift2 u') := by
     intro hr_u
     apply hnr'
-    have hpr := uvz_reach2_proj hinv hpV_pos hpV_ge hpV_le hV hmin_V hcase hr_u (hlift_dom u')
+    have hpr := uvz_reach2_proj hinv hpV_pos hpV_ge hpV_le hV hmin_V hr_u (hlift_dom u')
     rwa [hlift_proj u'] at hpr
   have hc_orig := hinv.hunreach c hn0 hn1 hn2 hn3 (lift2 u') hu hnr_u (lift2 v') hv
   have hV_path := unreach_colorConn_to_symPath1_V hinv hnr_u hc_orig
@@ -2477,24 +2472,28 @@ theorem uvz_V_contraction {m q dstar pV : Nat} {X Y : PWord m q}
     have hu_col : pairAt X Y (lift2 u') = .col c₀ ∨ pairAt X Y (lift2 u') = .col c₁ ∨
         pairAt X Y (lift2 u') = .col c₂ ∨ pairAt X Y (lift2 u') = .col c₃ := by
       simpa only [hlift_pair u'] using hu'
-    have hpr := uvz_reach2_proj hinv hpV_pos hpV_ge hpV_le hV hmin_V hcase (hinv.hreach (lift2 u') hu_col) (hlift_dom u')
+    have hpr := uvz_reach2_proj hinv hpV_pos hpV_ge hpV_le hV hmin_V (hinv.hreach (lift2 u') hu_col) (hlift_dom u')
     rwa [hlift_proj u'] at hpr
   have hb0' : Blocks2 X' Y' c₀ := by
     rcases hcase with hsmall | hgap
     · exact uvz_small_blocks2_descend hinv hpV_pos hpV_ge hV hmin_V hsmall hb0
-    · exact uvz_gap_blocks2_descend hinv hpV_pos hpV_ge hpV_le hV hmin_V hgap (Or.inl rfl) hb0
+    · exact uvz_gap_blocks2_descend hinv hpV_pos hpV_ge hpV_le hV hmin_V (by omega)
+        (fun q0 hq1 hq2 _ => by omega) (Or.inl rfl) hb0
   have hb1' : Blocks2 X' Y' c₁ := by
     rcases hcase with hsmall | hgap
     · exact uvz_small_blocks2_descend hinv hpV_pos hpV_ge hV hmin_V hsmall hb1
-    · exact uvz_gap_blocks2_descend hinv hpV_pos hpV_ge hpV_le hV hmin_V hgap (Or.inr (Or.inl rfl)) hb1
+    · exact uvz_gap_blocks2_descend hinv hpV_pos hpV_ge hpV_le hV hmin_V (by omega)
+        (fun q0 hq1 hq2 _ => by omega) (Or.inr (Or.inl rfl)) hb1
   have hb2' : Blocks2 X' Y' c₂ := by
     rcases hcase with hsmall | hgap
     · exact uvz_small_blocks2_descend hinv hpV_pos hpV_ge hV hmin_V hsmall hb2
-    · exact uvz_gap_blocks2_descend hinv hpV_pos hpV_ge hpV_le hV hmin_V hgap (Or.inr (Or.inr (Or.inl rfl))) hb2
+    · exact uvz_gap_blocks2_descend hinv hpV_pos hpV_ge hpV_le hV hmin_V (by omega)
+        (fun q0 hq1 hq2 _ => by omega) (Or.inr (Or.inr (Or.inl rfl))) hb2
   have hb3' : Blocks2 X' Y' c₃ := by
     rcases hcase with hsmall | hgap
     · exact uvz_small_blocks2_descend hinv hpV_pos hpV_ge hV hmin_V hsmall hb3
-    · exact uvz_gap_blocks2_descend hinv hpV_pos hpV_ge hpV_le hV hmin_V hgap (Or.inr (Or.inr (Or.inr rfl))) hb3
+    · exact uvz_gap_blocks2_descend hinv hpV_pos hpV_ge hpV_le hV hmin_V (by omega)
+        (fun q0 hq1 hq2 _ => by omega) (Or.inr (Or.inr (Or.inr rfl))) hb3
   have hm'_ge3 : 2 * dstar + 3 ≤ m' := by
     apply Classical.byContradiction
     intro hnot
@@ -2518,7 +2517,7 @@ theorem uvz_V_contraction {m q dstar pV : Nat} {X Y : PWord m q}
     exact two_word_ccenter_at_most_three hmin' hm'_le hm'_le hvis' hsconn'
       h01 h02 h03 h12 h13 h23 hb0' hb1' hb2' hb3'
   refine ⟨hm'_ge3, ⟨hd1, hm'_ge3, hstar', hnq', huvz', hreach',
-    uvz_unreach_colorConn_proj hinv hpV_pos hpV_ge hpV_le hV hmin_V hcase⟩,
+    uvz_unreach_colorConn_proj hinv hpV_pos hpV_ge hpV_le hV hmin_V⟩,
     hb0', hb1', hb2', hb3'⟩
 
 /-! ### Part 4: Normalization and Master `2H_single` Core Reduction -/

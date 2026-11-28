@@ -17,3 +17,4 @@ import WordOverlapProofs.Pair.VisibilityBridge
 import WordOverlapProofs.Pair.NoCrossF
 import WordOverlapProofs.Pair.CrossOverlap
 import WordOverlapProofs.Pair.SingleStar
+import WordOverlapProofs.Pair.SingleStarClose
