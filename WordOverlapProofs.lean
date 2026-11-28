@@ -9,3 +9,7 @@ import WordOverlapProofs.Pair.MinDist
 import WordOverlapProofs.Pair.Hypergraph
 import WordOverlapProofs.Pair.Regimes
 import WordOverlapProofs.Pair.Witnesses
+import WordOverlapProofs.Pair.VisibilityDefs
+import WordOverlapProofs.Pair.OneWord2HMin
+import WordOverlapProofs.Pair.VisibilityHorizon
+import WordOverlapProofs.Pair.UniversalPush
