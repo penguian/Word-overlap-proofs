@@ -15,3 +15,5 @@ import WordOverlapProofs.Pair.VisibilityHorizon
 import WordOverlapProofs.Pair.UniversalPush
 import WordOverlapProofs.Pair.VisibilityBridge
 import WordOverlapProofs.Pair.NoCrossF
+import WordOverlapProofs.Pair.CrossOverlap
+import WordOverlapProofs.Pair.SingleStar

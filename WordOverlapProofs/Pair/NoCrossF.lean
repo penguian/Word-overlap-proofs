@@ -495,7 +495,7 @@ private theorem symPath1_step_walk_left {m q p₀ : Nat} {B : PWord m q} {sym : 
     rw [hidx]
     exact hstep
 
-private theorem border_proj_symPath1 {m p₀ m' q : Nat} {X : PWord m q}
+theorem border_proj_symPath1 {m p₀ m' q : Nat} {X : PWord m q}
     (hp₀_pos : 0 < p₀) (hp₀_lt : p₀ < m) (hp₀ : FullMatch1 X p₀)
     (hmin_p : ∀ p, 0 < p → p < m → FullMatch1 X p → p₀ ≤ p)
     (hm' : m' = m - p₀) :
