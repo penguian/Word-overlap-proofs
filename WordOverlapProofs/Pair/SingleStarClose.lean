@@ -26,7 +26,7 @@ private theorem sym_col_ne_star_sc {q : Nat} {c : Fin q}
 
 /-! ### Part 1: Pigeonhole, Modular Cycle & Rotation Helpers -/
 
-private theorem pigeonhole_four_2_2 {α : Type} {P₁ P₂ : α → Prop} {c₀ c₁ c₂ c₃ : α}
+theorem pigeonhole_four_2_2 {α : Type} {P₁ P₂ : α → Prop} {c₀ c₁ c₂ c₃ : α}
     (h01 : c₀ ≠ c₁) (h02 : c₀ ≠ c₂) (h03 : c₀ ≠ c₃)
     (h12 : c₁ ≠ c₂) (h13 : c₁ ≠ c₃) (h23 : c₂ ≠ c₃)
     (h1_le2 : ∀ a b c, P₁ a → P₁ b → P₁ c → a = b ∨ a = c ∨ b = c)
@@ -54,7 +54,7 @@ private theorem pigeonhole_four_2_2 {α : Type} {P₁ P₂ : α → Prop} {c₀ 
   · rcases h2_le2 _ _ _ h0 h1 h2 with e | e | e <;> contradiction
   · rcases h2_le2 _ _ _ h0 h1 h2 with e | e | e <;> contradiction
 
-private theorem pigeonhole_three_1_2 {α : Type} {P₁ P₂ : α → Prop} {x y z : α}
+theorem pigeonhole_three_1_2 {α : Type} {P₁ P₂ : α → Prop} {x y z : α}
     (hxy : x ≠ y) (hxz : x ≠ z) (hyz : y ≠ z)
     (h1_le1 : ∀ a b, P₁ a → P₁ b → a = b)
     (h2_le2 : ∀ a b c, P₂ a → P₂ b → P₂ c → a = b ∨ a = c ∨ b = c)
@@ -70,7 +70,7 @@ private theorem pigeonhole_three_1_2 {α : Type} {P₁ P₂ : α → Prop} {x y 
   · exact ⟨z, x, y, hxz.symm, hyz.symm, hxy, hz1, hx2, hy2⟩
   · rcases h2_le2 _ _ _ hx2 hy2 hz2 with e | e | e <;> contradiction
 
-private theorem pigeonhole_four_1_1_2 {α : Type} {P₀ P₁ P₂ : α → Prop} {c₀ c₁ c₂ c₃ : α}
+theorem pigeonhole_four_1_1_2 {α : Type} {P₀ P₁ P₂ : α → Prop} {c₀ c₁ c₂ c₃ : α}
     (h01 : c₀ ≠ c₁) (h02 : c₀ ≠ c₂) (h03 : c₀ ≠ c₃)
     (h12 : c₁ ≠ c₂) (h13 : c₁ ≠ c₃) (h23 : c₂ ≠ c₃)
     (h0_le1 : ∀ a b, P₀ a → P₀ b → a = b)
@@ -95,7 +95,7 @@ private theorem pigeonhole_four_1_1_2 {α : Type} {P₀ P₁ P₂ : α → Prop}
         · exact pigeonhole_three_1_2 h01 h02 h12 h1_le1 h2_le2 h012 h112 h212
         · exact pigeonhole_three_1_2 h01 h02 h12 h1_le1 h2_le2 h012 h112 h212
 
-private theorem pigeonhole_three_two {α : Type} {P₀ P₁ P₂ : α → Prop} {a x y z : α}
+theorem pigeonhole_three_two {α : Type} {P₀ P₁ P₂ : α → Prop} {a x y z : α}
     (hax : a ≠ x) (hay : a ≠ y) (haz : a ≠ z)
     (hxy : x ≠ y) (hxz : x ≠ z) (hyz : y ≠ z)
     (ha0 : P₀ a) (hx : P₁ x ∨ P₂ x) (hy : P₁ y ∨ P₂ y) (hz : P₁ z ∨ P₂ z) :
@@ -110,7 +110,7 @@ private theorem pigeonhole_three_two {α : Type} {P₀ P₁ P₂ : α → Prop} 
   · exact ⟨x, y, hax, hay, hxy, ha0, Or.inr ⟨hx2, hy2⟩⟩
   · exact ⟨x, y, hax, hay, hxy, ha0, Or.inr ⟨hx2, hy2⟩⟩
 
-private theorem pigeonhole_four_1_2_2 {α : Type} {P₀ P₁ P₂ : α → Prop} {c₀ c₁ c₂ c₃ : α}
+theorem pigeonhole_four_1_2_2 {α : Type} {P₀ P₁ P₂ : α → Prop} {c₀ c₁ c₂ c₃ : α}
     (h01 : c₀ ≠ c₁) (h02 : c₀ ≠ c₂) (h03 : c₀ ≠ c₃)
     (h12 : c₁ ≠ c₂) (h13 : c₁ ≠ c₃) (h23 : c₂ ≠ c₃)
     (h0_le1 : ∀ a b, P₀ a → P₀ b → a = b)
@@ -156,7 +156,7 @@ private theorem add_mod_eq_add_mod {a b c n : Nat} (h : a % n = b % n) :
 
 /-- Along a cycle of length `n` where every vertex except `z₀` equals its `+step (mod n)`
     successor, `f ((z₀ + step) % n) = f z₀`. -/
-private theorem pure_rotation_hits_break {n : Nat} {α : Type} (hn : 0 < n)
+theorem pure_rotation_hits_break {n : Nat} {α : Type} (hn : 0 < n)
     (f : Fin n → α) (step z₀ : Nat) (hz₀ : z₀ < n)
     (hrot : ∀ z : Nat, (hz : z < n) → z ≠ z₀ →
       f ⟨z, hz⟩ = f ⟨(z + step) % n, Nat.mod_lt _ hn⟩) :
@@ -205,7 +205,7 @@ private theorem pure_rotation_hits_break {n : Nat} {α : Type} (hn : 0 < n)
   rw [h1, hk] at hfin
   exact hfin
 
-private theorem period_on_fin_eq_mod {n p : Nat} {α : Type} (hp : 0 < p) (hpn : p ≤ n)
+theorem period_on_fin_eq_mod {n p : Nat} {α : Type} (hp : 0 < p) (hpn : p ≤ n)
     (W : Fin n → α)
     (hfm : ∀ k : Nat, (hk : k + p < n) → W ⟨k, by omega⟩ = W ⟨k + p, hk⟩) :
     ∀ (k : Nat) (hk : k < n), W ⟨k, hk⟩ = W ⟨k % p, by have := Nat.mod_lt k hp; omega⟩ := by
@@ -231,7 +231,7 @@ private theorem period_on_fin_eq_mod {n p : Nat} {α : Type} (hp : 0 < p) (hpn :
       rw [hidx2] at hih
       exact hstep.symm.trans hih
 
-private theorem period_on_pos_eq_mod {s a : Nat} {α : Type} (ha : a + 2 ≤ s)
+theorem period_on_pos_eq_mod {s a : Nat} {α : Type} (ha : a + 2 ≤ s)
     (h : Fin s → α)
     (h2 : ∀ k : Nat, (hk1 : 1 ≤ k) → (hka : k ≤ a) → h ⟨k, by omega⟩ = h ⟨k + (s - 1 - a), by omega⟩) :
     ∀ (x y : Nat), 1 ≤ x → (hx : x < s) → 1 ≤ y → (hy : y < s) →
@@ -296,7 +296,7 @@ private theorem period_on_pos_eq_mod {s a : Nat} {α : Type} (ha : a + 2 ≤ s)
 /-- Inductive modular relation `H(s, a, u)`: if `h : Fin s → α` has `h(k) = h((k + u) % s)`
     for `k ∈ [a + 1, s - 1]` and `h(k) = h(k + s - 1 - a)` for `k ∈ [1, a]` (`a + 2 ≤ s`),
     then two of `h(0)`, `h(u)`, `h((u + a + 1) % s)` coincide. -/
-private theorem H_cycle_three_colors :
+theorem H_cycle_three_colors :
     ∀ (s : Nat) {α : Type} (hs : 2 ≤ s) (a u : Nat) (ha : a + 2 ≤ s) (hu : u < s)
       (h : Fin s → α),
       (∀ k : Nat, a + 1 ≤ k → (hk : k < s) →
@@ -679,7 +679,7 @@ private theorem H_cycle_three_colors :
 
 /-- Three-colour cycle lemma arising when comparing Bucket 0 (`v a`) with a close
     `UVZ`-pair `(t, v((a + pV - t) % pV), v(t - 1))` (`t < pV`). -/
-private theorem cycle_eq_three_colors {pV t : Nat} {α : Type}
+theorem cycle_eq_three_colors {pV t : Nat} {α : Type}
     (ht1 : 1 ≤ t) (htp : t < pV) (a : Nat) (ha : a < pV)
     (v : Fin pV → α)
     (hW : ∀ k : Nat, (hk : k + t < pV) →
@@ -1261,7 +1261,7 @@ private structure CloseUVZPair {m q : Nat} (X Y : PWord m q) (dstar p : Nat)
     X ⟨dstar + 1 - p + k, by omega⟩ = Y ⟨k, by omega⟩
   hcb : Y ⟨p - 1, by omega⟩ = .col cb
 
-private theorem pairRel_eq_of_nonstar {q : Nat} {c : Fin q} {x y : Sym q}
+theorem pairRel_eq_of_nonstar {q : Nat} {c : Fin q} {x y : Sym q}
     (hx : x ≠ .star) (hy : y ≠ .star)
     (h : x = y ∨ (x = .star ∧ y = .col c) ∨ (x = .col c ∧ y = .star)) :
     x = y := by
@@ -1584,7 +1584,7 @@ private theorem uvz_xy_pos_close_pair_contra {m q dstar t : Nat} {X Y : PWord m 
 
 /-! ### Part 3: Core 1a (`1 ≤ pV ≤ d*`), `blk0` vs Close Pair, and Core 1c (Case 3) -/
 
-private theorem cross_neg_window_at_most_two {mX mY q dstar lo hi : Nat}
+theorem cross_neg_window_at_most_two {mX mY q dstar lo hi : Nat}
     {X : PWord mX q} {Y : PWord mY q}
     (hYle : mY ≤ mX)
     (hmin : ∀ u : VSlot mX mY, pairAt X Y u = .star → dstar ≤ vslotDist2 mX mY u)

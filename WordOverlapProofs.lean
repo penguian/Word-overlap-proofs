@@ -18,3 +18,6 @@ import WordOverlapProofs.Pair.NoCrossF
 import WordOverlapProofs.Pair.CrossOverlap
 import WordOverlapProofs.Pair.SingleStar
 import WordOverlapProofs.Pair.SingleStarClose
+import WordOverlapProofs.Pair.OneSidedReduce
+import WordOverlapProofs.Pair.OneSidedClose
+import WordOverlapProofs.Pair.OneSidedMain
