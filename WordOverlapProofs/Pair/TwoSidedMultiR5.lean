@@ -1039,4 +1039,557 @@ theorem r5_blocks1_X_direct {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
             rw [← h0L, ← h0R]; exact hw
         · exact Or.inr ⟨hs_lt1, j, hj, by omega, by omega, by omega, hw⟩
 
+theorem r5_blocksCross_d0_plus_s1 {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
+    {d₀ d₁ delta : Int} (hd0_0 : 0 ≤ d₀) (hd01 : d₀ ≤ (mX : Int) - mY) (hd1_M : (mX : Int) - mY < d₁)
+    (hd0star : StarCrossShift X Y d₀) (hd1star : StarCrossShift X Y d₁)
+    {c : Fin q} (hbc : BlocksCross X Y c delta)
+    (hd_gt : d₀ < delta) (hd_lt : delta < d₁)
+    {x : Nat} (hx : x < mX) {y : Nat} (hy : y < mY)
+    (hx_ge1 : d₁.toNat ≤ x) (hrel : (x : Int) - delta = (y : Int))
+    (hw : (X ⟨x, hx⟩ = .star ∧ Y ⟨y, hy⟩ = .col c) ∨ (X ⟨x, hx⟩ = .col c ∧ Y ⟨y, hy⟩ = .star))
+    (hy_lt : y + d₁.toNat < mX) :
+    Blocks2 (r5X' (d₁.toNat - d₀.toNat) X) Y c := by
+  let d0N := d₀.toNat
+  let d1N := d₁.toNat
+  let q0 := d1N - d0N
+  let s1 := (d₁ - delta).toNat
+  refine Or.inr (Or.inr ⟨((d0N + s1 : Nat) : Int), fun i hi j hj hrel' => ?_, ?_⟩)
+  · have hi_lt : i < mX := by omega
+    have hj_d1 : j + d1N < mX := by dsimp [d0N, d1N, s1] at hrel' ⊢; omega
+    have hjs1_lt : j + s1 < mY := by dsimp [d0N, d1N, s1] at hrel' ⊢; omega
+    have h0 := hd0star.1.2 i hi_lt (j + s1) hjs1_lt (by dsimp [d0N, s1] at hrel' ⊢; omega)
+    have h1 := hd1star.1.2 (j + d1N) hj_d1 j hj (by dsimp [d1N]; omega)
+    have h2 := hbc.1 (j + d1N) hj_d1 (j + s1) hjs1_lt (by dsimp [d1N, s1]; omega)
+    dsimp [r5X', r4Y']
+    exact r4y_blockPair_eqL h0 (r4y_blockPair_eqR h1.symm (r4y_blockPair h2))
+  · refine ⟨y + d0N, by dsimp [d0N]; omega,
+      x - d1N, by dsimp [d1N]; omega, by dsimp [d0N, d1N, s1]; omega, ?_⟩
+    have h0 := hd0star.1.2 (y + d0N) (by dsimp [d0N] at *; omega) y hy (by dsimp [d0N]; omega)
+    have h1 := hd1star.1.2 x hx (x - d1N) (by dsimp [d1N] at *; omega) (by dsimp [d1N]; omega)
+    dsimp [r5X', r4Y']
+    rw [h0, ← h1]
+    rcases hw with ⟨h1', h2'⟩ | ⟨h1', h2'⟩
+    · exact Or.inr ⟨h2', h1'⟩
+    · exact Or.inl ⟨h2', h1'⟩
+
+theorem r5_blocksCross_b1Y_of_cover {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
+    {d₀ d₁ delta : Int} (hd0_0 : 0 ≤ d₀) (hd01 : d₀ ≤ (mX : Int) - mY) (hd1_M : (mX : Int) - mY < d₁)
+    (hd0star : StarCrossShift X Y d₀) (hd1star : StarCrossShift X Y d₁)
+    {c : Fin q} (hbc : BlocksCross X Y c delta)
+    (hd_gt : d₀ < delta) (hd_lt : delta < d₁)
+    {x : Nat} (hx : x < mX) {y : Nat} (hy : y < mY)
+    (hx_ge1 : d₁.toNat ≤ x) (hrel : (x : Int) - delta = (y : Int))
+    (hw : (X ⟨x, hx⟩ = .star ∧ Y ⟨y, hy⟩ = .col c) ∨ (X ⟨x, hx⟩ = .col c ∧ Y ⟨y, hy⟩ = .star))
+    (hcov : mY - (d₁ - delta).toNat ≤ mX - d₁.toNat ∨
+            d₁.toNat - d₀.toNat ≤ (mX - d₁.toNat) + (d₁ - delta).toNat) :
+    Blocks2 (r5X' (d₁.toNat - d₀.toNat) X) Y c := by
+  let d0N := d₀.toNat
+  let d1N := d₁.toNat
+  let q0 := d1N - d0N
+  let s1 := (d₁ - delta).toNat
+  have hs1_pos : 0 < s1 := by dsimp [s1]; omega
+  have hs1_lt : s1 < mY := by dsimp [s1, d1N] at *; omega
+  have hfmY := r5_fmY_q0 hd0_0 hd01 hd1_M hd0star.1 hd1star.1
+  refine Or.inr (Or.inl ⟨s1, hs1_pos, hs1_lt, fun j hj => ?_, ?_⟩)
+  · by_cases hj_d1 : j + d1N < mX
+    · have h1 := hd1star.1.2 (j + d1N) hj_d1 j (by omega) (by dsimp [d1N]; omega)
+      have h2 := hbc.1 (j + d1N) hj_d1 (j + s1) hj (by dsimp [d1N, s1]; omega)
+      exact r4y_blockPair_eqL h1.symm h2
+    · have hq0_le : q0 ≤ j + s1 := by dsimp [d0N, d1N, q0, s1] at *; omega
+      let k : Nat := (j + s1) - q0
+      have hk_lt : k < mY := by dsimp [k, q0]; omega
+      have hk_fm := hfmY k (by dsimp [k, q0] at *; omega)
+      have hidx : (⟨k + (d1N - d0N), by dsimp [k, d0N, d1N, q0]; omega⟩ : Fin mY) = ⟨j + s1, hj⟩ :=
+        Fin.ext (by dsimp [k, d0N, d1N, q0]; omega)
+      rw [hidx] at hk_fm
+      have hjd0_lt : j + d0N < mX := by dsimp [d0N] at *; omega
+      have h0 := hd0star.1.2 (j + d0N) hjd0_lt j (by omega) (by dsimp [d0N]; omega)
+      have h2 := hbc.1 (j + d0N) hjd0_lt k hk_lt (by dsimp [k, d0N, d1N, q0, s1]; omega)
+      exact r4y_blockPair_eqL h0.symm (r4y_blockPair_eqR hk_fm.symm h2)
+  · refine ⟨x - d1N, by dsimp [d1N, s1] at *; omega, ?_⟩
+    have h1 := hd1star.1.2 x hx (x - d1N) (by dsimp [d1N] at *; omega) (by dsimp [d1N]; omega)
+    have hidx : (⟨(x - d1N) + s1, by dsimp [d1N, s1] at *; omega⟩ : Fin mY) = ⟨y, hy⟩ :=
+      Fin.ext (by dsimp [d1N, s1]; omega)
+    rw [← h1, hidx]
+    exact hw
+
+theorem r5_blocksCross_b1Y_s0_or_fmY {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
+    {d₀ d₁ delta : Int} (hd0_0 : 0 ≤ d₀) (hd01 : d₀ ≤ (mX : Int) - mY)
+    (_hd1_M : (mX : Int) - mY < d₁)
+    (hd0star : StarCrossShift X Y d₀)
+    {c : Fin q} (hbc : BlocksCross X Y c delta)
+    (hd_gt : d₀ < delta) (_hd_lt : delta < d₁) :
+    Blocks2 (r5X' (d₁.toNat - d₀.toNat) X) Y c ∨ FullMatch1 Y (delta - d₀).toNat := by
+  let d0N := d₀.toNat
+  let s0 := (delta - d₀).toNat
+  have hs0_pos : 0 < s0 := by dsimp [s0]; omega
+  have hbp : ∀ j : Nat, (hj : j + s0 < mY) →
+      Y ⟨j, by omega⟩ ≠ .qmark ∧ Y ⟨j + s0, hj⟩ ≠ .qmark ∧
+        (Y ⟨j, by omega⟩ = Y ⟨j + s0, hj⟩ ∨
+          (Y ⟨j, by omega⟩ = .star ∧ Y ⟨j + s0, hj⟩ = .col c) ∨
+          (Y ⟨j, by omega⟩ = .col c ∧ Y ⟨j + s0, hj⟩ = .star)) := by
+    intro j hj
+    have hi_lt : j + d0N + s0 < mX := by dsimp [d0N, s0] at hj ⊢; omega
+    have h0 := hd0star.1.2 (j + d0N + s0) hi_lt (j + s0) hj (by dsimp [d0N]; omega)
+    have h2 := hbc.1 (j + d0N + s0) hi_lt j (by omega) (by dsimp [d0N, s0]; omega)
+    exact r4y_blockPair_eqR h0.symm (r4y_blockPair h2)
+  by_cases hex : ∃ (j : Nat) (hj : j + s0 < mY), Y ⟨j, by omega⟩ ≠ Y ⟨j + s0, hj⟩
+  · rcases hex with ⟨j, hj, hne⟩
+    refine Or.inl (Or.inr (Or.inl ⟨s0, hs0_pos, by omega, hbp, j, hj, ?_⟩))
+    rcases (hbp j hj).2.2 with heq | ⟨h1, h2⟩ | ⟨h1, h2⟩
+    · exact absurd heq hne
+    · exact Or.inl ⟨h1, h2⟩
+    · exact Or.inr ⟨h1, h2⟩
+  · refine Or.inr fun j hj => Classical.byContradiction fun hne => hex ⟨j, hj, hne⟩
+
+theorem r5_blocksCross_2delta_sub_d1 {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
+    {d₀ d₁ delta : Int} (hd0_0 : 0 ≤ d₀) (hd01 : d₀ ≤ (mX : Int) - mY) (hd1_M : (mX : Int) - mY < d₁)
+    (hd0star : StarCrossShift X Y d₀) (hd1star : StarCrossShift X Y d₁)
+    {c : Fin q} (hbc : BlocksCross X Y c delta)
+    (hd_gt : d₀ < delta) (hd_lt : delta < d₁)
+    (hfmY_s0 : FullMatch1 Y (delta - d₀).toNat)
+    {x : Nat} (hx : x < mX) {y : Nat} (hy : y < mY)
+    (hx_ge1 : d₁.toNat ≤ x) (hrel : (x : Int) - delta = (y : Int))
+    (hw : (X ⟨x, hx⟩ = .star ∧ Y ⟨y, hy⟩ = .col c) ∨ (X ⟨x, hx⟩ = .col c ∧ Y ⟨y, hy⟩ = .star))
+    (hs1_le_s0 : (d₁ - delta).toNat ≤ (delta - d₀).toNat)
+    (hy_ge_s0 : (delta - d₀).toNat ≤ y)
+    (hrem_s1 : (mX - d₁.toNat) + (d₁ - delta).toNat ≤ mY) :
+    Blocks2 (r5X' (d₁.toNat - d₀.toNat) X) Y c := by
+  let d0N := d₀.toNat
+  let d1N := d₁.toNat
+  let q0 := d1N - d0N
+  let s0 := (delta - d₀).toNat
+  let s1 := (d₁ - delta).toNat
+  refine Or.inr (Or.inr ⟨2 * delta - d₁, fun i hi j hj hrel' => ?_, ?_⟩)
+  · have hi_lt : i < mX := by omega
+    have hi_ge : d0N ≤ i := by dsimp [d0N, s0, s1] at hs1_le_s0 hrel' ⊢; omega
+    let k : Nat := i - d0N
+    have hk_d1 : k + d1N < mX := by dsimp [k, d0N, d1N, q0] at hi ⊢; omega
+    have hks1_lt : k + s1 < mY := by dsimp [k, d0N, d1N, q0, s1] at hi hrem_s1 ⊢; omega
+    have hjs0_lt : j + s0 < mY := by dsimp [k, d0N, d1N, s0, s1] at hks1_lt hrel' ⊢; omega
+    have h0 := hd0star.1.2 i hi_lt k (by omega) (by dsimp [k, d0N]; omega)
+    have h1 := hd1star.1.2 (k + d1N) hk_d1 k (by omega) (by dsimp [d1N]; omega)
+    have h2 := hbc.1 (k + d1N) hk_d1 (j + s0) hjs0_lt (by dsimp [k, d0N, d1N, s0] at hrel' ⊢; omega)
+    have h3 := hfmY_s0 j hjs0_lt
+    dsimp [r5X', r4Y']
+    exact r4y_blockPair_eqL (h0.trans h1.symm) (r4y_blockPair_eqR h3 h2)
+  · have hsf := r5_X_suffix_eq hd0_0 hd01 hd1_M hd0star.1 hd1star.1 hx_ge1 hx
+    have hidxX : (⟨x - q0, hsf.1⟩ : Fin (mX - q0)) = ⟨x - q0, by dsimp [d0N, d1N, q0] at *; omega⟩ :=
+      Fin.ext (by dsimp [q0])
+    have heqX : r5X' q0 X ⟨x - q0, by dsimp [d0N, d1N, q0] at *; omega⟩ = X ⟨x, hx⟩ := by
+      rw [← hidxX]; exact hsf.2
+    have hy_fm := hfmY_s0 (y - s0) (by dsimp [s0] at hy_ge_s0 ⊢; omega)
+    have hidxY : (⟨(y - s0) + (delta - d₀).toNat, by dsimp [s0] at hy_ge_s0 ⊢; omega⟩ : Fin mY) = ⟨y, hy⟩ :=
+      Fin.ext (by dsimp [s0] at hy_ge_s0 ⊢; omega)
+    rw [hidxY] at hy_fm
+    refine ⟨x - q0, by dsimp [d0N, d1N, q0] at *; omega,
+      y - s0, by omega, by dsimp [d0N, d1N, q0, s0]; omega, ?_⟩
+    dsimp [r5X', r4Y'] at heqX ⊢
+    rw [heqX, hy_fm]
+    exact hw
+
+theorem r5_blocksCross_neg_delta {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
+    {d₀ d₁ delta delta' : Int}
+    (hd0_0 : 0 ≤ d₀) (hd01 : d₀ ≤ (mX : Int) - mY) (hd1_M : (mX : Int) - mY < d₁)
+    (hd0star : StarCrossShift X Y d₀) (hd1star : StarCrossShift X Y d₁)
+    {c : Fin q} (hbc : BlocksCross X Y c delta)
+    (hd_gt : d₀ < delta) (hd_lt : delta < d₁)
+    {x : Nat} (hx : x < mX) {y : Nat} (hy : y < mY)
+    (hx_ge1 : d₁.toNat ≤ x) (hrel : (x : Int) - delta = (y : Int))
+    (hw : (X ⟨x, hx⟩ = .star ∧ Y ⟨y, hy⟩ = .col c) ∨ (X ⟨x, hx⟩ = .col c ∧ Y ⟨y, hy⟩ = .star))
+    (hrem_s1 : (mX - d₁.toNat) + (d₁ - delta).toNat ≤ mY)
+    (hfc' : FullMatchCross X Y delta')
+    (hd'_le : delta' ≤ -((d₁ - delta).toNat : Int))
+    (hy_hit : 0 ≤ (y : Int) + delta' ∧ (y : Int) + delta' < ((mX - (d₁.toNat - d₀.toNat) : Nat) : Int)) :
+    Blocks2 (r5X' (d₁.toNat - d₀.toNat) X) Y c := by
+  let d0N := d₀.toNat
+  let d1N := d₁.toNat
+  let q0 := d1N - d0N
+  let s1 := (d₁ - delta).toNat
+  let t : Nat := (d₀ - delta').toNat - s1
+  have ht_pos : 0 < t := by
+    apply Classical.byContradiction
+    intro hle
+    have ht0 : t = 0 := by omega
+    have hd0_eq : d0N = 0 := by dsimp [t, d0N, s1] at ht0 ⊢; omega
+    have hsf := r5_X_suffix_eq hd0_0 hd01 hd1_M hd0star.1 hd1star.1 hx_ge1 hx
+    let i0 : Nat := ((y : Int) + delta').toNat
+    have hi0_eq : i0 = x - q0 := by dsimp [i0, t, d0N, d1N, q0, s1] at ht0 ⊢; omega
+    have heqY := hfc'.2 i0 (by dsimp [i0] at hy_hit ⊢; omega) y hy (by dsimp [i0]; omega)
+    have hidx_i0 : (⟨x - q0, hsf.1⟩ : Fin (mX - q0)) = ⟨i0, by dsimp [i0] at hy_hit ⊢; omega⟩ :=
+      Fin.ext hi0_eq.symm
+    have heqX : X ⟨i0, by dsimp [i0] at hy_hit ⊢; omega⟩ = X ⟨x, hx⟩ := by
+      have hs := hsf.2
+      rw [hidx_i0] at hs
+      dsimp [r5X', r4Y'] at hs
+      exact hs
+    have heq_w : X ⟨x, hx⟩ = Y ⟨y, hy⟩ := heqX.symm.trans heqY
+    rcases hw with ⟨h1, h2⟩ | ⟨h1, h2⟩
+    · rw [h1, h2] at heq_w; cases heq_w
+    · rw [h1, h2] at heq_w; cases heq_w
+  have ht_lt : t < mX - q0 := by dsimp [t, d0N, d1N, q0, s1] at *; omega
+  refine Or.inl ⟨t, ht_pos, ht_lt, fun i hi => ?_, ?_⟩
+  · let j1 : Nat := ((i : Int) - delta').toNat
+    have hj1_lt : j1 < mY := by dsimp [j1, t, d0N, d1N, q0, s1] at hi hrem_s1 ⊢; omega
+    have hit_ge : d0N ≤ i + t := by dsimp [t, d0N, s1]; omega
+    let j2 : Nat := i + t - d0N
+    have hj2_lt : j2 < mY := by dsimp [j2, d0N, d1N, q0] at hi ⊢; omega
+    have hj2d1_lt : j2 + d1N < mX := by dsimp [j2, d0N, d1N, q0] at hi ⊢; omega
+    have hA := hfc'.2 i (by omega) j1 hj1_lt (by dsimp [j1]; omega)
+    have hB := hd0star.1.2 (i + t) (by omega) j2 hj2_lt (by dsimp [j2, d0N]; omega)
+    have hC := hd1star.1.2 (j2 + d1N) hj2d1_lt j2 hj2_lt (by dsimp [d1N]; omega)
+    have hD := hbc.1 (j2 + d1N) hj2d1_lt j1 hj1_lt (by dsimp [j1, j2, t, d0N, d1N, s1]; omega)
+    dsimp [r5X', r4Y']
+    exact r4y_blockPair_eqL hA (r4y_blockPair_eqR (hB.trans hC.symm) (r4y_blockPair hD))
+  · let i0 : Nat := ((y : Int) + delta').toNat
+    have hi0t : i0 + t < mX - q0 := by dsimp [i0, t, d0N, d1N, q0, s1] at *; omega
+    refine ⟨i0, hi0t, ?_⟩
+    have hA := hfc'.2 i0 (by omega) y hy (by dsimp [i0]; omega)
+    have hsf := r5_X_suffix_eq hd0_0 hd01 hd1_M hd0star.1 hd1star.1 hx_ge1 hx
+    have hidx : (⟨x - q0, hsf.1⟩ : Fin (mX - q0)) = ⟨i0 + t, hi0t⟩ :=
+      Fin.ext (by dsimp [i0, t, d0N, d1N, q0, s1]; omega)
+    have heqX : r5X' q0 X ⟨i0 + t, hi0t⟩ = X ⟨x, hx⟩ := by
+      rw [← hidx]; exact hsf.2
+    dsimp [r5X', r4Y'] at heqX ⊢
+    rw [hA, heqX]
+    rcases hw with ⟨h1, h2⟩ | ⟨h1, h2⟩
+    · exact Or.inr ⟨h2, h1⟩
+    · exact Or.inl ⟨h2, h1⟩
+
+theorem r5_blocksCross_of_hit_d0_L {mX mY q s : Nat} {X : PWord mX q} {Y : PWord mY q}
+    {c : Fin q} (hbx : Blocks1 X c s)
+    {d₀ : Int} (hd0_0 : 0 ≤ d₀) (hfc0 : FullMatchCross X Y d₀)
+    {j : Nat} (hj : j + s < mX)
+    (hj_hit : d₀.toNat ≤ j ∧ j < d₀.toNat + mY)
+    (hw : (X ⟨j, by omega⟩ = .star ∧ X ⟨j + s, hj⟩ = .col c) ∨
+          (X ⟨j, by omega⟩ = .col c ∧ X ⟨j + s, hj⟩ = .star)) :
+    BlocksCross X Y c (d₀ + (s : Int)) := by
+  refine ⟨fun x hx y hy hrel => ?_, ?_⟩
+  · have hxs_lt : x - s < mX := by omega
+    have hxs_add : (x - s) + s < mX := by omega
+    have heq := hfc0.2 (x - s) hxs_lt y hy (by omega)
+    have hbp := hbx.2.2.1 (x - s) hxs_add
+    have hidx : (⟨(x - s) + s, hxs_add⟩ : Fin mX) = ⟨x, hx⟩ := Fin.ext (by dsimp; omega)
+    rw [hidx] at hbp
+    exact r4y_blockPair_eqR heq.symm (r4y_blockPair hbp)
+  · refine ⟨j + s, hj, j - d₀.toNat, by omega, by omega, ?_⟩
+    have heq := hfc0.2 j (by omega) (j - d₀.toNat) (by omega) (by omega)
+    rw [← heq]
+    rcases hw with ⟨h1, h2⟩ | ⟨h1, h2⟩
+    · exact Or.inr ⟨h2, h1⟩
+    · exact Or.inl ⟨h2, h1⟩
+
+theorem r5_blocksCross_of_hit_d0_R {mX mY q s : Nat} {X : PWord mX q} {Y : PWord mY q}
+    {c : Fin q} (hbx : Blocks1 X c s)
+    {d₀ : Int} (_hd0_0 : 0 ≤ d₀) (hd01 : d₀ ≤ (mX : Int) - mY) (hfc0 : FullMatchCross X Y d₀)
+    {j : Nat} (hj : j + s < mX)
+    (hj_hit : d₀.toNat ≤ j + s ∧ j + s < d₀.toNat + mY)
+    (hw : (X ⟨j, by omega⟩ = .star ∧ X ⟨j + s, hj⟩ = .col c) ∨
+          (X ⟨j, by omega⟩ = .col c ∧ X ⟨j + s, hj⟩ = .star)) :
+    BlocksCross X Y c (d₀ - (s : Int)) := by
+  refine ⟨fun x hx y hy hrel => ?_, ?_⟩
+  · have hxs_lt : x + s < mX := by omega
+    have heq := hfc0.2 (x + s) hxs_lt y hy (by omega)
+    exact r4y_blockPair_eqR heq.symm (hbx.2.2.1 x hxs_lt)
+  · refine ⟨j, by omega, (j + s) - d₀.toNat, by omega, by omega, ?_⟩
+    have heq := hfc0.2 (j + s) hj ((j + s) - d₀.toNat) (by omega) (by omega)
+    rw [← heq]
+    exact hw
+
+theorem r5_blocks1_X_neg_delta {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
+    {d₀ d₁ delta' : Int} (_hd0_0 : 0 ≤ d₀) (_hd01 : d₀ ≤ (mX : Int) - mY)
+    (_hd1_M : (mX : Int) - mY < d₁)
+    (hd1star : StarCrossShift X Y d₁)
+    {c : Fin q} {s : Nat} (hbx : Blocks1 X c s)
+    (hs_lt : s < d₁.toNat)
+    {j : Nat} (hj : j + s < mX) (hjs_ge : d₁.toNat ≤ j + s)
+    (hw : (X ⟨j, by omega⟩ = .star ∧ X ⟨j + s, hj⟩ = .col c) ∨
+          (X ⟨j, by omega⟩ = .col c ∧ X ⟨j + s, hj⟩ = .star))
+    (hd'_neg : delta' < 0) (hfc' : FullMatchCross X Y delta')
+    (hj_hit : (j : Int) - delta' < (mY : Int))
+    (hbnd : (mY : Int) + (s : Int) + delta' ≤ (mX : Int)) :
+    Blocks2 (r5X' (d₁.toNat - d₀.toNat) X) Y c := by
+  let d1N := d₁.toNat
+  let t : Nat := (d₁ - delta').toNat - s
+  have ht_pos : 0 < t := by dsimp [t, d1N]; omega
+  have ht_lt : t < mY := by dsimp [t, d1N] at *; omega
+  refine Or.inr (Or.inl ⟨t, ht_pos, ht_lt, fun k hk => ?_, ?_⟩)
+  · have hkd1_lt : k + d1N < mX := by dsimp [t, d1N] at hk hbnd ⊢; omega
+    have hbase : k + d1N - s + s = k + d1N := by omega
+    have h1 := hd1star.1.2 (k + d1N) hkd1_lt k (by omega) (by dsimp [d1N]; omega)
+    have h2 := hbx.2.2.1 (k + d1N - s) (by omega)
+    have hidx : (⟨(k + d1N - s) + s, by omega⟩ : Fin mX) = ⟨k + d1N, hkd1_lt⟩ :=
+      Fin.ext hbase
+    rw [hidx] at h2
+    have h3 := hfc'.2 (k + d1N - s) (by omega) (k + t) hk (by dsimp [t, d1N]; omega)
+    exact r4y_blockPair_eqL h1.symm (r4y_blockPair_eqR h3.symm (r4y_blockPair h2))
+  · refine ⟨j + s - d1N, by dsimp [t, d1N] at *; omega, ?_⟩
+    have h1 := hd1star.1.2 (j + s) hj (j + s - d1N) (by dsimp [d1N] at *; omega) (by dsimp [d1N]; omega)
+    have h3 := hfc'.2 j (by omega) ((j + s - d1N) + t) (by dsimp [t, d1N] at *; omega)
+      (by dsimp [t, d1N]; omega)
+    rw [← h1, ← h3]
+    rcases hw with ⟨h1', h2'⟩ | ⟨h1', h2'⟩
+    · exact Or.inr ⟨h2', h1'⟩
+    · exact Or.inl ⟨h2', h1'⟩
+
+theorem r5_blocksCross_of_fmY_ge_s1 {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
+    {d₀ d₁ delta : Int} {p : Nat}
+    (hd0_0 : 0 ≤ d₀) (hd01 : d₀ ≤ (mX : Int) - mY) (hd1_M : (mX : Int) - mY < d₁)
+    (hd0star : StarCrossShift X Y d₀) (hd1star : StarCrossShift X Y d₁)
+    {c : Fin q} (hbc : BlocksCross X Y c delta)
+    (hd_gt : d₀ < delta) (hd_lt : delta < d₁)
+    (hfmY_p : FullMatch1 Y p)
+    {x : Nat} (hx : x < mX) {y : Nat} (hy : y < mY)
+    (hx_ge1 : d₁.toNat ≤ x) (hrel : (x : Int) - delta = (y : Int))
+    (hw : (X ⟨x, hx⟩ = .star ∧ Y ⟨y, hy⟩ = .col c) ∨ (X ⟨x, hx⟩ = .col c ∧ Y ⟨y, hy⟩ = .star))
+    (hs1_le_p : (d₁ - delta).toNat ≤ p)
+    (hy_ge_p : p ≤ y)
+    (hrem_s1 : (mX - d₁.toNat) + (d₁ - delta).toNat ≤ mY) :
+    Blocks2 (r5X' (d₁.toNat - d₀.toNat) X) Y c := by
+  let d0N := d₀.toNat
+  let d1N := d₁.toNat
+  let q0 := d1N - d0N
+  let s1 := (d₁ - delta).toNat
+  refine Or.inr (Or.inr ⟨delta + (p : Int) - (q0 : Int), fun i hi j hj hrel' => ?_, ?_⟩)
+  · have hi_lt : i < mX := by omega
+    have hi_ge : d0N ≤ i := by dsimp [d0N, d1N, q0, s1] at hs1_le_p hrel' ⊢; omega
+    let k : Nat := i - d0N
+    have hk_d1 : k + d1N < mX := by dsimp [k, d0N, d1N, q0] at hi ⊢; omega
+    have hks1_lt : k + s1 < mY := by dsimp [k, d0N, d1N, q0, s1] at hi hrem_s1 ⊢; omega
+    have hjp_lt : j + p < mY := by dsimp [k, d0N, d1N, q0, s1] at hks1_lt hrel' ⊢; omega
+    have h0 := hd0star.1.2 i hi_lt k (by omega) (by dsimp [k, d0N]; omega)
+    have h1 := hd1star.1.2 (k + d1N) hk_d1 k (by omega) (by dsimp [d1N]; omega)
+    have h2 := hbc.1 (k + d1N) hk_d1 (j + p) hjp_lt (by dsimp [k, d0N, d1N, q0] at hrel' ⊢; omega)
+    have h3 := hfmY_p j hjp_lt
+    dsimp [r5X', r4Y']
+    exact r4y_blockPair_eqL (h0.trans h1.symm) (r4y_blockPair_eqR h3 h2)
+  · have hsf := r5_X_suffix_eq hd0_0 hd01 hd1_M hd0star.1 hd1star.1 hx_ge1 hx
+    have hidxX : (⟨x - q0, hsf.1⟩ : Fin (mX - q0)) = ⟨x - q0, by dsimp [d0N, d1N, q0] at *; omega⟩ :=
+      Fin.ext (by dsimp [q0])
+    have heqX : r5X' q0 X ⟨x - q0, by dsimp [d0N, d1N, q0] at *; omega⟩ = X ⟨x, hx⟩ := by
+      rw [← hidxX]; exact hsf.2
+    have hy_fm := hfmY_p (y - p) (by omega)
+    have hidxY : (⟨(y - p) + p, by omega⟩ : Fin mY) = ⟨y, hy⟩ := Fin.ext (by dsimp; omega)
+    rw [hidxY] at hy_fm
+    refine ⟨x - q0, by dsimp [d0N, d1N, q0] at *; omega,
+      y - p, by omega, by dsimp [q0]; omega, ?_⟩
+    dsimp [r5X', r4Y'] at heqX ⊢
+    rw [heqX, hy_fm]
+    exact hw
+
+private theorem r5_find_adj_col_star {m q : Nat} {W : PWord m q} {c : Fin q}
+    (hall : ∀ j : Fin m, W j = .star ∨ W j = .col c)
+    (h0 : ∃ hm : 0 < m, W ⟨0, hm⟩ = .col c) :
+    ∀ n : Nat, (hn : n < m) → W ⟨n, hn⟩ = .star →
+      ∃ k : Nat, ∃ hk : k + 1 < m, W ⟨k, by omega⟩ = .col c ∧ W ⟨k + 1, hk⟩ = .star
+  | 0, hn, hst => by
+    rcases h0 with ⟨_, hcol⟩
+    rw [hcol] at hst; cases hst
+  | n + 1, hn, hst => by
+    rcases hall ⟨n, by omega⟩ with hst' | hcol
+    · exact r5_find_adj_col_star hall h0 n (by omega) hst'
+    · exact ⟨n, hn, hcol, hst⟩
+
+theorem r5_blocks1_Y_of_only_c {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
+    {c₀ c₁ c₂ c₃ : Fin q} {d₀ d₁ : Int}
+    (hinv : RectTwoSidedInv X Y dstar c₀ c₁ c₂ c₃)
+    {c : Fin q} (hall : ∀ j : Fin mY, Y j = .star ∨ Y j = .col c)
+    (_hcol : ∃ j : Fin mY, Y j = .col c) :
+    Blocks2 (r5X' (d₁.toNat - d₀.toNat) X) Y c := by
+  have hd1 := hinv.hd1
+  have hmY := hinv.hmY
+  have hmY_pos : 0 < mY := by omega
+  have hy0_ne : Y ⟨0, hmY_pos⟩ ≠ .star := by
+    intro hst
+    have h := hinv.hmin.2 (.inr ⟨0, hmY_pos⟩) hst
+    dsimp [vslotDist2, slotDist] at h
+    omega
+  have hy0 : Y ⟨0, hmY_pos⟩ = .col c := by
+    rcases hall ⟨0, hmY_pos⟩ with hst | hcol
+    · exact absurd hst hy0_ne
+    · exact hcol
+  refine Or.inr (Or.inl ⟨1, by omega, by omega, fun j hj => ?_, ?_⟩)
+  · have hnq1 : Y ⟨j, by omega⟩ ≠ .qmark := hinv.hnq (.inr ⟨j, by omega⟩)
+    have hnq2 : Y ⟨j + 1, hj⟩ ≠ .qmark := hinv.hnq (.inr ⟨j + 1, hj⟩)
+    rcases hall ⟨j, by omega⟩ with h1 | h1 <;> rcases hall ⟨j + 1, hj⟩ with h2 | h2
+    · exact ⟨hnq1, hnq2, Or.inl (h1.trans h2.symm)⟩
+    · exact ⟨hnq1, hnq2, Or.inr (Or.inl ⟨h1, h2⟩)⟩
+    · exact ⟨hnq1, hnq2, Or.inr (Or.inr ⟨h1, h2⟩)⟩
+    · exact ⟨hnq1, hnq2, Or.inl (h1.trans h2.symm)⟩
+  · rcases hinv.hstarY with ⟨j₀, hj₀⟩
+    rcases r5_find_adj_col_star hall ⟨hmY_pos, hy0⟩ j₀.val j₀.isLt hj₀ with ⟨k, hk, hcol', hst⟩
+    exact ⟨k, hk, Or.inr ⟨hcol', hst⟩⟩
+
+theorem r5_fmY_mul {mY q p : Nat} {Y : PWord mY q} (hfm : FullMatch1 Y p) :
+    ∀ k : Nat, FullMatch1 Y (k * p)
+  | 0 => fun j hj => by
+    have hidx : (⟨j + 0 * p, hj⟩ : Fin mY) = ⟨j, by omega⟩ := Fin.ext (by dsimp; omega)
+    rw [hidx]
+  | k + 1 => fun j hj => by
+    have hmul : (k + 1) * p = k * p + p := Nat.succ_mul k p
+    have h1 := r5_fmY_mul hfm k j (by rw [hmul] at hj; omega)
+    have h2 := hfm (j + k * p) (by rw [hmul] at hj; omega)
+    have hidx : (⟨j + k * p + p, by rw [hmul] at hj; omega⟩ : Fin mY) = ⟨j + (k + 1) * p, hj⟩ :=
+      Fin.ext (by dsimp; omega)
+    rw [hidx] at h2
+    exact h1.trans h2
+
+theorem r5_blocksCross_y_add_s0_ge_mY {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
+    {d₀ d₁ delta : Int} (hd0_0 : 0 ≤ d₀) (hd01 : d₀ ≤ (mX : Int) - mY) (hd1_M : (mX : Int) - mY < d₁)
+    (hd0star : StarCrossShift X Y d₀) (hd1star : StarCrossShift X Y d₁)
+    {c : Fin q} (_hd_gt : d₀ < delta) (_hd_lt : delta < d₁)
+    (hfmY_s0 : FullMatch1 Y (delta - d₀).toNat)
+    {x : Nat} (hx : x < mX) {y : Nat} (hy : y < mY)
+    (hx_ge1 : d₁.toNat ≤ x) (hrel : (x : Int) - delta = (y : Int))
+    (hw : (X ⟨x, hx⟩ = .star ∧ Y ⟨y, hy⟩ = .col c) ∨ (X ⟨x, hx⟩ = .col c ∧ Y ⟨y, hy⟩ = .star)) :
+    mY ≤ y + (delta - d₀).toNat := by
+  apply Classical.byContradiction
+  intro hlt
+  have hys0_lt : y + (delta - d₀).toNat < mY := by omega
+  have hfmY_q0 := r5_fmY_q0 hd0_0 hd01 hd1_M hd0star.1 hd1star.1
+  have h1 := hd1star.1.2 x hx (x - d₁.toNat) (by omega) (by omega)
+  have h2 := hfmY_q0 (x - d₁.toNat) (by omega)
+  have h3 := hfmY_s0 y hys0_lt
+  have hidx : (⟨x - d₁.toNat + (d₁.toNat - d₀.toNat), by omega⟩ : Fin mY) =
+      ⟨y + (delta - d₀).toNat, hys0_lt⟩ := Fin.ext (by dsimp; omega)
+  rw [hidx] at h2
+  have heq_w : X ⟨x, hx⟩ = Y ⟨y, hy⟩ := h1.trans (h2.trans h3.symm)
+  rcases hw with ⟨h1', h2'⟩ | ⟨h1', h2'⟩
+  · rw [h1', h2'] at heq_w; cases heq_w
+  · rw [h1', h2'] at heq_w; cases heq_w
+
+theorem r5_blocksCross_d0_plus_s1_sub_ks0 {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
+    {d₀ d₁ delta : Int} (hd0_0 : 0 ≤ d₀) (hd01 : d₀ ≤ (mX : Int) - mY) (hd1_M : (mX : Int) - mY < d₁)
+    (hd0star : StarCrossShift X Y d₀) (hd1star : StarCrossShift X Y d₁)
+    {c : Fin q} (hbc : BlocksCross X Y c delta)
+    (hd_gt : d₀ < delta) (hd_lt : delta < d₁)
+    (hfmY_s0 : FullMatch1 Y (delta - d₀).toNat)
+    {x : Nat} (hx : x < mX) {y : Nat} (hy : y < mY)
+    (hx_ge1 : d₁.toNat ≤ x) (hrel : (x : Int) - delta = (y : Int))
+    (hw : (X ⟨x, hx⟩ = .star ∧ Y ⟨y, hy⟩ = .col c) ∨ (X ⟨x, hx⟩ = .col c ∧ Y ⟨y, hy⟩ = .star))
+    (hrem_s1 : (mX - d₁.toNat) + (d₁ - delta).toNat ≤ mY)
+    {k : Nat} (hks0_le : k * (delta - d₀).toNat ≤ (d₁ - delta).toNat)
+    (hy_sub_lt : y - k * (delta - d₀).toNat < mX - d₁.toNat) :
+    Blocks2 (r5X' (d₁.toNat - d₀.toNat) X) Y c := by
+  let d0N := d₀.toNat
+  let d1N := d₁.toNat
+  let q0 := d1N - d0N
+  let s0 := (delta - d₀).toNat
+  let s1 := (d₁ - delta).toNat
+  let ks0 := k * s0
+  have hks0_eq : ks0 = k * (delta - d₀).toNat := rfl
+  have hs1_ley : s1 ≤ y := by dsimp [s1]; omega
+  have hfmY_ks0 := r5_fmY_mul hfmY_s0 k
+  refine Or.inr (Or.inr ⟨((d0N + (s1 - ks0) : Nat) : Int), fun i hi j hj hrel' => ?_, ?_⟩)
+  · have hi_lt : i < mX := by omega
+    have hi_ge : d0N ≤ i := by omega
+    let r : Nat := i - d0N
+    have hr_lt : r < mX - d1N := by dsimp [r, d0N, d1N, q0] at hi ⊢; omega
+    have hjs1_lt : j + s1 < mY := by dsimp [r, d0N, s1] at hr_lt hrel' hrem_s1 ⊢; omega
+    have hr_add : r + ks0 = j + s1 := by dsimp [r, d0N, s1, ks0] at hrel' hks0_le ⊢; omega
+    have hjd1_lt : j + d1N < mX := by dsimp [r, d0N, d1N, s1] at hr_lt hrel' ⊢; omega
+    have h0 := hd0star.1.2 i hi_lt r (by dsimp [r, d0N] at *; omega) (by dsimp [r, d0N]; omega)
+    have h1 := hfmY_ks0 r (by dsimp [ks0] at *; omega)
+    have hidx : (⟨r + k * s0, by dsimp [ks0] at *; omega⟩ : Fin mY) = ⟨j + s1, hjs1_lt⟩ :=
+      Fin.ext (by dsimp [s0] at hr_add ⊢; exact hr_add)
+    rw [hidx] at h1
+    have h2 := hbc.1 (j + d1N) hjd1_lt (j + s1) hjs1_lt (by dsimp [d1N, s1]; omega)
+    have h3 := hd1star.1.2 (j + d1N) hjd1_lt j hj (by dsimp [d1N]; omega)
+    dsimp [r5X', r4Y']
+    exact r4y_blockPair_eqL (h0.trans h1) (r4y_blockPair (r4y_blockPair_eqL h3.symm h2))
+  · refine ⟨(y - ks0) + d0N, by dsimp [d0N, d1N, q0, ks0] at hy_sub_lt ⊢; omega,
+      x - d1N, by dsimp [d1N] at *; omega,
+      by dsimp [d0N, d1N, s1, ks0] at hks0_le hs1_ley ⊢; omega, ?_⟩
+    have hy0_lt : (y - ks0) + d0N < mX := by dsimp [d0N, d1N, q0, ks0] at hy_sub_lt ⊢; omega
+    have h0 := hd0star.1.2 ((y - ks0) + d0N) hy0_lt (y - ks0) (by omega) (by dsimp [d0N]; omega)
+    have h1 := hfmY_ks0 (y - ks0) (by dsimp [ks0] at hks0_le hs1_ley ⊢; omega)
+    have hidx : (⟨y - ks0 + k * s0, by dsimp [ks0] at hks0_le hs1_ley ⊢; omega⟩ : Fin mY) = ⟨y, hy⟩ :=
+      Fin.ext (by dsimp [s0, ks0] at hks0_le hs1_ley ⊢; omega)
+    rw [hidx] at h1
+    have h2 := hd1star.1.2 x hx (x - d1N) (by dsimp [d1N] at *; omega) (by dsimp [d1N]; omega)
+    dsimp [r5X', r4Y']
+    rw [h0, h1, ← h2]
+    rcases hw with ⟨h1', h2'⟩ | ⟨h1', h2'⟩
+    · exact Or.inr ⟨h2', h1'⟩
+    · exact Or.inl ⟨h2', h1'⟩
+
+theorem r5_blocksCross_fmY_lt_s1 {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
+    {d₀ d₁ delta : Int} (hd0_0 : 0 ≤ d₀) (hd01 : d₀ ≤ (mX : Int) - mY) (hd1_M : (mX : Int) - mY < d₁)
+    (hd0star : StarCrossShift X Y d₀) (hd1star : StarCrossShift X Y d₁)
+    {c : Fin q} (hbc : BlocksCross X Y c delta)
+    (hd_gt : d₀ < delta) (hd_lt : delta < d₁)
+    {x : Nat} (hx : x < mX) {y : Nat} (hy : y < mY)
+    (hx_ge1 : d₁.toNat ≤ x) (hrel : (x : Int) - delta = (y : Int))
+    (hw : (X ⟨x, hx⟩ = .star ∧ Y ⟨y, hy⟩ = .col c) ∨ (X ⟨x, hx⟩ = .col c ∧ Y ⟨y, hy⟩ = .star))
+    (hrem_s1 : (mX - d₁.toNat) + (d₁ - delta).toNat ≤ mY)
+    {p : Nat} (hp0 : 0 < p) (hp_lt_s1 : p < (d₁ - delta).toNat)
+    (hp_le_rem : p ≤ mX - d₁.toNat) (hfmY_p : FullMatch1 Y p) :
+    Blocks2 (r5X' (d₁.toNat - d₀.toNat) X) Y c := by
+  let d1N := d₁.toNat
+  let s1 := (d₁ - delta).toNat
+  let r := s1 % p
+  have hmod_s1 : p * (s1 / p) + r = s1 := Nat.div_add_mod s1 p
+  have hr_eq : (s1 / p) * p + r = s1 := by rw [Nat.mul_comm] at hmod_s1; exact hmod_s1
+  by_cases hr0 : r = 0
+  · have hfmY_s1 : FullMatch1 Y s1 := by
+      have hm := r5_fmY_mul hfmY_p (s1 / p)
+      have heq : (s1 / p) * p = s1 := by omega
+      rwa [heq] at hm
+    exact r5_blocksCross_of_fmY_ge_s1 hd0_0 hd01 hd1_M hd0star hd1star hbc hd_gt hd_lt hfmY_s1
+      hx hy hx_ge1 hrel hw (by omega) (by dsimp [s1]; omega) hrem_s1
+  · have hr_pos : 0 < r := by omega
+    have hr_lt_p : r < p := Nat.mod_lt s1 hp0
+    have hr_lt_mY : r < mY := by omega
+    refine Or.inr (Or.inl ⟨r, hr_pos, hr_lt_mY, fun j hj => ?_, ?_⟩)
+    · let j0 := j % p
+      let qj := j / p
+      let ks := s1 / p
+      have hmod_j : p * qj + j0 = j := Nat.div_add_mod j p
+      have hj_eq : j0 + qj * p = j := by rw [Nat.mul_comm] at hmod_j; omega
+      have hj0_lt_p : j0 < p := Nat.mod_lt j hp0
+      have hj0_rem : j0 < mX - d1N := by omega
+      have hj0_s1 : j0 + s1 < mY := by omega
+      have hj0_d1 : j0 + d1N < mX := by omega
+      have hY_j0_j : Y ⟨j0, by omega⟩ = Y ⟨j, by omega⟩ := by
+        have hm := r5_fmY_mul hfmY_p qj j0 (by rw [hj_eq]; omega)
+        have hidx : (⟨j0 + qj * p, by rw [hj_eq]; omega⟩ : Fin mY) = ⟨j, by omega⟩ :=
+          Fin.ext hj_eq
+        rw [hidx] at hm; exact hm
+      have hY_jr_j0s1 : Y ⟨j + r, hj⟩ = Y ⟨j0 + s1, hj0_s1⟩ := by
+        by_cases hqk : qj ≤ ks
+        · have hdiff : (j + r) + (ks - qj) * p = j0 + s1 := by
+            have hmul : (ks - qj) * p + qj * p = ks * p := by
+              rw [← Nat.add_mul, Nat.sub_add_cancel hqk]
+            have hks : ks * p + r = s1 := hr_eq
+            omega
+          have hm := r5_fmY_mul hfmY_p (ks - qj) (j + r) (by rw [hdiff]; exact hj0_s1)
+          have hidx : (⟨(j + r) + (ks - qj) * p, by rw [hdiff]; exact hj0_s1⟩ : Fin mY) =
+              ⟨j0 + s1, hj0_s1⟩ := Fin.ext hdiff
+          rw [hidx] at hm; exact hm
+        · have hkq : ks ≤ qj := by omega
+          have hdiff : (j0 + s1) + (qj - ks) * p = j + r := by
+            have hmul : (qj - ks) * p + ks * p = qj * p := by
+              rw [← Nat.add_mul, Nat.sub_add_cancel hkq]
+            have hks : ks * p + r = s1 := hr_eq
+            omega
+          have hm := r5_fmY_mul hfmY_p (qj - ks) (j0 + s1) (by rw [hdiff]; exact hj)
+          have hidx : (⟨(j0 + s1) + (qj - ks) * p, by rw [hdiff]; exact hj⟩ : Fin mY) =
+              ⟨j + r, hj⟩ := Fin.ext hdiff
+          rw [hidx] at hm; exact hm.symm
+      have h1 := hd1star.1.2 (j0 + d1N) hj0_d1 j0 (by omega) (by dsimp [d1N]; omega)
+      have h2 := hbc.1 (j0 + d1N) hj0_d1 (j0 + s1) hj0_s1 (by dsimp [d1N, s1]; omega)
+      have hbp := r4y_blockPair_eqL h1.symm h2
+      rw [← hY_j0_j, hY_jr_j0s1]
+      exact hbp
+    · have hxr_lt : (x - d1N) + r < mY := by dsimp [d1N, s1] at *; omega
+      refine ⟨x - d1N, hxr_lt, ?_⟩
+      have h1 := hd1star.1.2 x hx (x - d1N) (by dsimp [d1N] at *; omega) (by dsimp [d1N]; omega)
+      have hdiff : ((x - d1N) + r) + (s1 / p) * p = y := by dsimp [d1N, s1] at *; omega
+      have h2 := r5_fmY_mul hfmY_p (s1 / p) ((x - d1N) + r) (by rw [hdiff]; exact hy)
+      have hidx : (⟨((x - d1N) + r) + (s1 / p) * p, by rw [hdiff]; exact hy⟩ : Fin mY) = ⟨y, hy⟩ :=
+        Fin.ext hdiff
+      rw [hidx] at h2
+      rw [← h1, h2]
+      exact hw
+
 end WordOverlapProofs.Pair
