@@ -14855,4 +14855,334 @@ private theorem r1_hno_k_c3_nondiv_branch1_rem_exit {mX mY q dstar pX : Nat}
           hrty_lo hfm_klo rfl hv_lo_out hv_lo_lt hrty_hi hfm_khi hdiv_hi hv_hi_lt)
       exact ⟨hjhi_R, hjhi_mod_ge, hmY_le_jhi_q0⟩
 
+private theorem r1Seg_sum {R : Nat → Nat → Prop} {mY : Nat}
+    (hR_trans : ∀ {x y z : Nat}, R x y → R y z → R x z)
+    {s₁ s₂ : R1Seg} (h₁ : R1SegOk R mY s₁) (h₂ : R1SegOk R mY s₂)
+    {lo hi : Nat} (hlo1 : s₁.lo ≤ lo) (hlo2 : s₂.lo ≤ lo + s₁.p)
+    (hhi1 : hi ≤ s₁.hi + s₂.p) (hhi2 : hi ≤ s₂.hi)
+    (hlt : lo + (s₁.p + s₂.p) < hi) :
+    R1SegOk R mY ⟨lo, hi, s₁.p + s₂.p⟩ := by
+  have hs1 := h₁.1; have hs1_hi := h₁.2.1; have hs1_p := h₁.2.2.1
+  have hs2 := h₂.1; have hs2_hi := h₂.2.1; have hs2_p := h₂.2.2.1
+  refine ⟨by dsimp; exact hlt, by dsimp; exact Nat.le_trans hhi2 hs2_hi, by dsimp; exact Nat.add_pos_left hs1_p s₂.p, fun u hu => ?_⟩
+  dsimp at hu ⊢
+  have hu1 : (lo - s₁.lo) + u < s₁.hi - s₁.lo - s₁.p := by omega
+  have hu2 : (lo + s₁.p - s₂.lo) + u < s₂.hi - s₂.lo - s₂.p := by omega
+  have hst1 := h₁.2.2.2 ((lo - s₁.lo) + u) hu1
+  have hst2 := h₂.2.2.2 ((lo + s₁.p - s₂.lo) + u) hu2
+  have ha1 : s₁.lo + (lo - s₁.lo + u) = lo + u := by omega
+  have hb1 : s₁.lo + s₁.p + (lo - s₁.lo + u) = lo + s₁.p + u := by omega
+  have ha2 : s₂.lo + (lo + s₁.p - s₂.lo + u) = lo + s₁.p + u := by omega
+  have hb2 : s₂.lo + s₂.p + (lo + s₁.p - s₂.lo + u) = lo + (s₁.p + s₂.p) + u := by omega
+  rw [ha1, hb1] at hst1
+  rw [ha2, hb2] at hst2
+  exact hR_trans hst1 hst2
+
+private structure R1WinEq {mY q : Nat} (Y : PWord mY q) (a b L : Nat) : Prop where
+  ha : a + L ≤ mY
+  hb : b + L ≤ mY
+  eq : ∀ t : Nat, t < L → (h1 : a + t < mY) → (h2 : b + t < mY) → Y ⟨a + t, h1⟩ = Y ⟨b + t, h2⟩
+
+private theorem r1WinEq_symm {mY q a b L : Nat} {Y : PWord mY q}
+    (h : R1WinEq Y a b L) : R1WinEq Y b a L :=
+  ⟨h.hb, h.ha, fun t ht h1 h2 => (h.eq t ht h2 h1).symm⟩
+
+private theorem r1WinEq_ov {mY q s₁ o₁ l₁ s₂ o₂ l₂ : Nat} {Y : PWord mY q}
+    (h₁ : R1WinEq Y s₁ o₁ l₁) (h₂ : R1WinEq Y s₂ o₂ l₂)
+    (hov : max s₁ s₂ ≤ min (s₁ + l₁) (s₂ + l₂)) :
+    R1WinEq Y (o₁ + (max s₁ s₂ - s₁)) (o₂ + (max s₁ s₂ - s₂))
+      (min (s₁ + l₁) (s₂ + l₂) - max s₁ s₂) := by
+  have hs1 := h₁.ha; have ho1 := h₁.hb
+  have hs2 := h₂.ha; have ho2 := h₂.hb
+  let lo := max s₁ s₂
+  have hlo1 : s₁ ≤ lo := Nat.le_max_left s₁ s₂
+  have hlo2 : s₂ ≤ lo := Nat.le_max_right s₁ s₂
+  have hov' : lo ≤ min (s₁ + l₁) (s₂ + l₂) := hov
+  have hmin1 : min (s₁ + l₁) (s₂ + l₂) ≤ s₁ + l₁ := Nat.min_le_left _ _
+  have hmin2 : min (s₁ + l₁) (s₂ + l₂) ≤ s₂ + l₂ := Nat.min_le_right _ _
+  refine ⟨by change o₁ + (lo - s₁) + (min (s₁ + l₁) (s₂ + l₂) - lo) ≤ mY; omega,
+          by change o₂ + (lo - s₂) + (min (s₁ + l₁) (s₂ + l₂) - lo) ≤ mY; omega,
+          fun t ht h1 h2 => ?_⟩
+  have ht1 : (lo - s₁) + t < l₁ := by dsimp [lo] at *; omega
+  have ht2 : (lo - s₂) + t < l₂ := by dsimp [lo] at *; omega
+  have hs_lo_lt : lo + t < mY := by dsimp [lo] at *; omega
+  have heq1 := h₁.eq ((lo - s₁) + t) ht1 (by dsimp [lo] at *; omega) (by omega)
+  have heq2 := h₂.eq ((lo - s₂) + t) ht2 (by dsimp [lo] at *; omega) (by omega)
+  have hs_eq : (⟨s₁ + ((lo - s₁) + t), by dsimp [lo] at *; omega⟩ : Fin mY) =
+      ⟨s₂ + ((lo - s₂) + t), by dsimp [lo] at *; omega⟩ :=
+    Fin.ext (by dsimp [lo]; omega)
+  have h1' : Y ⟨o₁ + (lo - s₁) + t, h1⟩ = Y ⟨s₁ + ((lo - s₁) + t), by dsimp [lo] at *; omega⟩ := by
+    have hidx : (⟨o₁ + ((lo - s₁) + t), by omega⟩ : Fin mY) = ⟨o₁ + (lo - s₁) + t, h1⟩ :=
+      Fin.ext (by dsimp; omega)
+    rw [← hidx]; exact heq1.symm
+  have h2' : Y ⟨s₂ + ((lo - s₂) + t), by dsimp [lo] at *; omega⟩ = Y ⟨o₂ + (lo - s₂) + t, h2⟩ := by
+    have hidx : (⟨o₂ + ((lo - s₂) + t), by omega⟩ : Fin mY) = ⟨o₂ + (lo - s₂) + t, h2⟩ :=
+      Fin.ext (by dsimp; omega)
+    rw [← hidx]; exact heq2
+  exact h1'.trans ((congrArg Y hs_eq).trans h2')
+
+private theorem r1WinEq_to_r1SegOk_Z {mY q a b L : Nat} {Y : PWord mY q} {c : Fin q}
+    (hnqY : ∀ j : Fin mY, Y j ≠ .qmark)
+    (h : R1WinEq Y a b L) (hab : a < b) (hL : b - a < L) :
+    R1SegOk (R1ZRel Y c) mY ⟨a, b + L, b - a⟩ := by
+  have haL := h.ha; have hbL := h.hb
+  refine ⟨by dsimp; omega, by dsimp; exact hbL, by dsimp; omega, fun u hu => ?_⟩
+  dsimp at hu ⊢
+  have heq := h.eq u (by omega) (by omega) (by omega)
+  have hz := r1ZRel_of_r1BlockPair (c := c) hnqY (by omega : a + u < mY) (by omega : b + u < mY)
+    ⟨hnqY _, hnqY _, Or.inl heq⟩
+  have hidx : a + (b - a) + u = b + u := by omega
+  rwa [hidx]
+
+private theorem r1WinEq_of_left_exit {mY q rem j_t j₀ v_ex q_ex : Nat} {Y : PWord mY q}
+    (_hrem_pos : 0 < rem)
+    (hrty : R1TYEq Y rem j_t j₀) (hq_fm : FullMatch1 Y q_ex)
+    (hrel : v_ex + q_ex = j₀) (hv_lt : v_ex < rem)
+    (hjt_lo : rem ≤ j_t) (hjt_hi : j_t + rem ≤ mY) :
+    R1WinEq Y 0 (j_t - v_ex) rem := by
+  have hj0_lo := hrty.lo_le
+  have hj0_hi := hrty.hi_le
+  refine ⟨by omega, by omega, fun t ht h1 h2 => ?_⟩
+  have hq := hq_fm t (by omega)
+  have h0t : (⟨0 + t, h1⟩ : Fin mY) = ⟨t, by omega⟩ := Fin.ext (Nat.zero_add t)
+  rw [h0t]
+  by_cases htv : t ≤ v_ex
+  · have hb := hrty.back (v_ex - t) (by omega) (by omega) (by omega)
+    have hidx1 : (⟨t + q_ex, by omega⟩ : Fin mY) = ⟨j₀ - (v_ex - t), by omega⟩ := Fin.ext (by dsimp; omega)
+    have hidx2 : (⟨j_t - (v_ex - t), by omega⟩ : Fin mY) = ⟨(j_t - v_ex) + t, h2⟩ :=
+      Fin.ext (by dsimp; omega)
+    rw [hidx1] at hq
+    rw [hidx2] at hb
+    exact hq.trans hb
+  · have hf := hrty.fwd (t - v_ex) (by omega) (by omega) (by omega)
+    have hidx1 : (⟨t + q_ex, by omega⟩ : Fin mY) = ⟨j₀ + (t - v_ex), by omega⟩ := Fin.ext (by dsimp; omega)
+    have hidx2 : (⟨j_t + (t - v_ex), by omega⟩ : Fin mY) = ⟨(j_t - v_ex) + t, h2⟩ :=
+      Fin.ext (by dsimp; omega)
+    rw [hidx1] at hq
+    rw [hidx2] at hf
+    exact hq.trans hf
+
+private theorem r1WinEq_of_right_exit {mY q rem j_t j₀ v_ex q_ex : Nat} {Y : PWord mY q}
+    (hrty : R1TYEq Y rem j_t j₀) (hq_fm : FullMatch1 Y q_ex)
+    (hrel : j₀ + q_ex = v_ex) (hv_out : mY - rem < v_ex) (hv_lt : v_ex < mY)
+    (hjt_lo : rem ≤ j_t) (hjt_hi : j_t + rem ≤ mY) :
+    R1WinEq Y (mY - rem) (j_t + mY - rem - v_ex) rem := by
+  have hj0_lo := hrty.lo_le
+  have hj0_hi := hrty.hi_le
+  refine ⟨by omega, by omega, fun t ht h1 h2 => ?_⟩
+  let a := mY - rem + t - q_ex
+  have hq := hq_fm a (by dsimp [a]; omega)
+  have hidx_lhs : (⟨a + q_ex, by dsimp [a]; omega⟩ : Fin mY) = ⟨mY - rem + t, h1⟩ :=
+    Fin.ext (by dsimp [a]; omega)
+  rw [hidx_lhs] at hq
+  by_cases ha_le : a ≤ j₀
+  · have hb := hrty.back (j₀ - a) (by dsimp [a]; omega) (by omega) (by omega)
+    have hidx1 : (⟨j₀ - (j₀ - a), by omega⟩ : Fin mY) = ⟨a, by dsimp [a]; omega⟩ :=
+      Fin.ext (by dsimp [a]; omega)
+    have hidx2 : (⟨j_t - (j₀ - a), by omega⟩ : Fin mY) = ⟨(j_t + mY - rem - v_ex) + t, h2⟩ :=
+      Fin.ext (by dsimp [a]; omega)
+    rw [hidx1] at hb; rw [hidx2] at hb
+    exact hq.symm.trans hb
+  · have hf := hrty.fwd (a - j₀) (by dsimp [a]; omega) (by omega) (by omega)
+    have hidx1 : (⟨j₀ + (a - j₀), by omega⟩ : Fin mY) = ⟨a, by dsimp [a]; omega⟩ :=
+      Fin.ext (by dsimp [a]; omega)
+    have hidx2 : (⟨j_t + (a - j₀), by omega⟩ : Fin mY) = ⟨(j_t + mY - rem - v_ex) + t, h2⟩ :=
+      Fin.ext (by dsimp [a]; omega)
+    rw [hidx1] at hf; rw [hidx2] at hf
+    exact hq.symm.trans hf
+
+private theorem r1_hno_k_c3_nondiv_E1L_absurd {mX mY q dstar pX : Nat}
+    {X : PWord mX q} {Y : PWord mY q} {c₀ c₁ c₂ c₃ c : Fin q}
+    {step bound x j_lo j_hi q₀ j₀' v_hi q_ex' : Nat} {dL : Int}
+    (hinv : RectTwoSidedInv X Y dstar c₀ c₁ c₂ c₃)
+    (hmy : mY ≤ mX) (hpX_le : pX ≤ mX) (hpX_fm : FullMatch1 X pX)
+    (hXX : StarXXShift X dstar pX) (hmX' : 2 * dstar + 1 ≤ mX - pX)
+    (hs_pos : 0 < step) (hbnd_pos : 1 ≤ bound)
+    (hall : ∀ k : Nat, bound ≤ k → ∀ hk : k + step < mY,
+      R1BlockPair (Y ⟨k, by omega⟩) (Y ⟨k + step, hk⟩) c)
+    (hj_hi : j_hi < mY) (hjlo_eq : j_lo = x + bound) (hj_rel : j_lo + step = j_hi)
+    (hbnd_dL : dL = -((bound + step : Nat) : Int)) (hfcL : FullMatchCross X Y dL)
+    (hx_ge : mX - pX ≤ x) (hx_pX : x < pX) (hrem_step : mX - pX ≤ step)
+    (hmin_pref : ∀ (x' : Nat) (_ : x' < x), X ⟨x', by omega⟩ = Y ⟨x' + bound, by omega⟩)
+    (hwY : (Y ⟨j_lo, by omega⟩ = .star ∧ Y ⟨j_hi, hj_hi⟩ = .col c) ∨
+           (Y ⟨j_lo, by omega⟩ = .col c ∧ Y ⟨j_hi, hj_hi⟩ = .star))
+    (hq0_pos : 0 < q₀) (hq0_lt : q₀ < mY) (hq0_fm : FullMatch1 Y q₀)
+    (hrem_lt_q0 : mX - pX ≤ q₀)
+    (hmax_lo : mY - (mX - pX) < j_lo + ((mY - 1 - j_lo) / q₀) * q₀)
+    (hrty_hi : R1TYEq Y (mX - pX) j_hi j₀') (hq_fm' : FullMatch1 Y q_ex')
+    (hrel_hi : v_hi + q_ex' = j₀') (hv_hi : v_hi < mX - pX)
+    (hnb : ¬ Blocks2 (r1X' pX X) Y c) : False := by
+  have ⟨hjhi_R, _, _⟩ :=
+    r1_hno_k_c3_nondiv_branch1_rem_exit hinv hmy hpX_le hpX_fm hXX hmX' hs_pos hbnd_pos hall
+      hj_hi hjlo_eq hj_rel hbnd_dL hfcL hx_ge hx_pX hrem_step hmin_pref hwY hq0_pos hq0_lt
+      hq0_fm hrem_lt_q0 hmax_lo hnb
+  have hrem_pos : 0 < mX - pX := by omega
+  let k_lo := (mY - 1 - j_lo) / q₀
+  let q_ex := k_lo * q₀
+  let v_lo := j_lo + q_ex
+  have hv_lo_lt : v_lo < mY := by
+    have hmul_le : k_lo * q₀ ≤ mY - 1 - j_lo := Nat.div_mul_le_self (mY - 1 - j_lo) q₀
+    dsimp [v_lo, q_ex]; omega
+  have hfm_qex : FullMatch1 Y q_ex := fun a ha => r1_fullMatch1_add_mul hq0_fm k_lo a ha
+  have hrty_lo : R1TYEq Y (mX - pX) j_lo j_lo := r1TYEq_refl hrem_pos (by omega) (by omega)
+  exact hnb (r1_hno_k_c3_RL_blocks1 hs_pos hall hj_hi hjlo_eq hj_rel hwY hx_ge hjhi_R
+    hrty_lo hfm_qex rfl hmax_lo hv_lo_lt hrty_hi hq_fm' hrel_hi hv_hi)
+
+private theorem r1_hno_k_c3_nondiv_E1R_to_RR {mX mY q dstar pX : Nat}
+    {X : PWord mX q} {Y : PWord mY q} {c₀ c₁ c₂ c₃ c : Fin q}
+    {step bound x j_lo j_hi q₀ j₀' v_hi q_ex' : Nat} {dL : Int}
+    (hinv : RectTwoSidedInv X Y dstar c₀ c₁ c₂ c₃)
+    (hmy : mY ≤ mX) (hpX_le : pX ≤ mX) (hpX_fm : FullMatch1 X pX)
+    (hXX : StarXXShift X dstar pX) (hmX' : 2 * dstar + 1 ≤ mX - pX)
+    (hs_pos : 0 < step) (hbnd_pos : 1 ≤ bound)
+    (hall : ∀ k : Nat, bound ≤ k → ∀ hk : k + step < mY,
+      R1BlockPair (Y ⟨k, by omega⟩) (Y ⟨k + step, hk⟩) c)
+    (hj_hi : j_hi < mY) (hjlo_eq : j_lo = x + bound) (hj_rel : j_lo + step = j_hi)
+    (hbnd_dL : dL = -((bound + step : Nat) : Int)) (hfcL : FullMatchCross X Y dL)
+    (hx_ge : mX - pX ≤ x) (hx_pX : x < pX) (hrem_step : mX - pX ≤ step)
+    (hmin_pref : ∀ (x' : Nat) (_ : x' < x), X ⟨x', by omega⟩ = Y ⟨x' + bound, by omega⟩)
+    (hwY : (Y ⟨j_lo, by omega⟩ = .star ∧ Y ⟨j_hi, hj_hi⟩ = .col c) ∨
+           (Y ⟨j_lo, by omega⟩ = .col c ∧ Y ⟨j_hi, hj_hi⟩ = .star))
+    (hq0_pos : 0 < q₀) (hq0_lt : q₀ < mY) (hq0_fm : FullMatch1 Y q₀)
+    (hrem_lt_q0 : mX - pX ≤ q₀)
+    (hmax_lo : mY - (mX - pX) < j_lo + ((mY - 1 - j_lo) / q₀) * q₀)
+    (hrty_hi : R1TYEq Y (mX - pX) j_hi j₀') (hq_fm' : FullMatch1 Y q_ex')
+    (hrel_hi : j₀' + q_ex' = v_hi) (_hv_hi : mY - (mX - pX) < v_hi) (hv_hi_lt : v_hi < mY)
+    (hnb : ¬ Blocks2 (r1X' pX X) Y c) :
+    j_hi + (mX - pX) ≤ mY ∧
+    j_lo + ((mY - 1 - j_lo) / q₀) * q₀ < mY ∧
+    j_lo + ((mY - 1 - j_lo) / q₀) * q₀ ≠ v_hi ∧
+    (q₀ ≤ q_ex' → j₀' ≠ j_hi) := by
+  have ⟨hjhi_R, _, _⟩ :=
+    r1_hno_k_c3_nondiv_branch1_rem_exit hinv hmy hpX_le hpX_fm hXX hmX' hs_pos hbnd_pos hall
+      hj_hi hjlo_eq hj_rel hbnd_dL hfcL hx_ge hx_pX hrem_step hmin_pref hwY hq0_pos hq0_lt
+      hq0_fm hrem_lt_q0 hmax_lo hnb
+  have hrem_pos : 0 < mX - pX := by omega
+  let k_lo := (mY - 1 - j_lo) / q₀
+  let q_ex := k_lo * q₀
+  let v_lo := j_lo + q_ex
+  have hv_lo_lt : v_lo < mY := by
+    have hmul_le : k_lo * q₀ ≤ mY - 1 - j_lo := Nat.div_mul_le_self (mY - 1 - j_lo) q₀
+    dsimp [v_lo, q_ex]; omega
+  have hfm_qex : FullMatch1 Y q_ex := fun a ha => r1_fullMatch1_add_mul hq0_fm k_lo a ha
+  have hrty_lo : R1TYEq Y (mX - pX) j_lo j_lo := r1TYEq_refl hrem_pos (by omega) (by omega)
+  have hne_v : v_lo ≠ v_hi := fun heq =>
+    r1_hno_k_c3_veq_absurd (by omega) hj_hi hrem_pos hwY hrty_lo hfm_qex hv_lo_lt hrty_hi hq_fm'
+      hv_hi_lt (Or.inr rfl) (Or.inr hrel_hi) heq
+  have hne_j0' : q₀ ≤ q_ex' → j₀' ≠ j_hi := by
+    intro hq_ge heq
+    have hLh : bound + step + q₀ ≤ mY := by omega
+    exact hnb (r1_hno_k_c3_Lh_ge_q0_blocks1 hs_pos hall hj_hi hj_rel hwY hq0_pos hq0_fm hLh)
+  exact ⟨hjhi_R, hv_lo_lt, hne_v, hne_j0'⟩
+
+private theorem r1_hno_k_c3_caseB_right_tail_div_absurd {mX mY q pX : Nat}
+    {X : PWord mX q} {Y : PWord mY q} {c : Fin q}
+    {step bound x j_lo j_hi v_lo s' : Nat} {dL : Int}
+    (hnqY : ∀ k : Fin mY, Y k ≠ .qmark)
+    (hpX_le : pX ≤ mX)
+    (hj_hi : j_hi < mY) (hjlo_eq : j_lo = x + bound) (hj_rel : j_lo + step = j_hi)
+    (hbnd_dL : dL = -((bound + step : Nat) : Int)) (hfcL : FullMatchCross X Y dL)
+    (hx_ge : mX - pX ≤ x)
+    (hwY : (Y ⟨j_lo, by omega⟩ = .star ∧ Y ⟨j_hi, hj_hi⟩ = .col c) ∨
+           (Y ⟨j_lo, by omega⟩ = .col c ∧ Y ⟨j_hi, hj_hi⟩ = .star))
+    (hv_lo_lt : v_lo < mY) (hv_lo_eq : Y ⟨v_lo, hv_lo_lt⟩ = Y ⟨j_lo, by omega⟩)
+    (hmin_ge : bound + step ≤ min v_lo j_hi)
+    (hs'_pos : 0 < s') (hs'_lt : s' < mX - pX)
+    (hdvd : s' ∣ (max v_lo j_hi - min v_lo j_hi))
+    (hS : R1SegOk (R1ZRel Y c) mY ⟨bound + step, mY, s'⟩)
+    (hnb : ¬ Blocks2 (r1X' pX X) Y c) : False := by
+  let m₁ := min v_lo j_hi
+  let m₂ := max v_lo j_hi
+  have hm1_lt : m₁ < mY := by dsimp [m₁]; exact Nat.lt_of_le_of_lt (Nat.min_le_right _ _) hj_hi
+  have hm2_lt : m₂ < mY := by
+    dsimp [m₂]
+    by_cases h : v_lo ≤ j_hi
+    · rw [Nat.max_eq_right h]; exact hj_hi
+    · rw [Nat.max_eq_left (by omega)]; exact hv_lo_lt
+  have hdiff_pair : (Y ⟨m₁, hm1_lt⟩ = .star ∧ Y ⟨m₂, hm2_lt⟩ = .col c) ∨
+                    (Y ⟨m₁, hm1_lt⟩ = .col c ∧ Y ⟨m₂, hm2_lt⟩ = .star) := by
+    by_cases h : v_lo ≤ j_hi
+    · have hm1 : (⟨m₁, hm1_lt⟩ : Fin mY) = ⟨v_lo, hv_lo_lt⟩ := Fin.ext (Nat.min_eq_left h)
+      have hm2 : (⟨m₂, hm2_lt⟩ : Fin mY) = ⟨j_hi, hj_hi⟩ := Fin.ext (Nat.max_eq_right h)
+      rw [hm1, hm2, hv_lo_eq]
+      exact hwY
+    · have hm1 : (⟨m₁, hm1_lt⟩ : Fin mY) = ⟨j_hi, hj_hi⟩ := Fin.ext (Nat.min_eq_right (by omega))
+      have hm2 : (⟨m₂, hm2_lt⟩ : Fin mY) = ⟨v_lo, hv_lo_lt⟩ := Fin.ext (Nat.max_eq_left (by omega))
+      rw [hm1, hm2, hv_lo_eq]
+      rcases hwY with ⟨h1, h2⟩ | ⟨h1, h2⟩
+      · exact Or.inr ⟨h2, h1⟩
+      · exact Or.inl ⟨h2, h1⟩
+  let off := m₁ - (bound + step)
+  let q_d := off / s'
+  let u := off % s'
+  have hdiv : q_d * s' + u = off := by
+    have h := Nat.div_add_mod off s'; rw [Nat.mul_comm] at h; exact h
+  have hu_lt_s' : u < s' := Nat.mod_lt off hs'_pos
+  have hu_lt_rem : u < mX - pX := by omega
+  let j₁ := bound + step + q_d * s'
+  have hj1_u : j₁ + u = m₁ := by dsimp [j₁, off] at *; omega
+  have hj1_lt : j₁ < mY := by omega
+  have hj1_ge : bound + step ≤ j₁ := by dsimp [j₁]; omega
+  obtain ⟨q₂, hq2⟩ := hdvd
+  let j₂ := bound + step + (q_d + q₂) * s'
+  have hj2_u : j₂ + u = m₂ := by
+    dsimp [j₂]
+    rw [Nat.add_mul]
+    rw [Nat.mul_comm] at hq2
+    have hm12 : m₁ + q₂ * s' = m₂ := by dsimp [m₁, m₂] at *; omega
+    omega
+  have hj2_lt : j₂ < mY := by omega
+  have hj2_ge : bound + step ≤ j₂ := by dsimp [j₂]; omega
+  have hZ_seg : ∀ (j i : Nat), j < mY → bound + step ≤ j → j + i < mY →
+      (j - (bound + step)) % s' = 0 →
+      R1ZRel Y c (bound + step + i) (j + i) := by
+    intro j i hj hj_ge hji hmod
+    have hbnd_lt : bound + step + i < mY := by omega
+    have hmod_i : (bound + step + i) % s' = (j + i) % s' := by
+      have hj_eq : j = bound + step + (j - (bound + step)) := by omega
+      have hj_div : j - (bound + step) = ((j - (bound + step)) / s') * s' := by
+        have h := Nat.div_add_mod (j - (bound + step)) s'
+        rw [hmod, Nat.add_zero, Nat.mul_comm] at h
+        exact h.symm
+      have h_assoc : bound + (step + i) = bound + step + i := (Nat.add_assoc bound step i).symm
+      rw [hj_eq, hj_div, Nat.add_assoc, Nat.add_right_comm (bound + step),
+        Nat.add_mul_mod_self_right, h_assoc]
+    exact r1Seg_mod (r1ZRel_refl (Y := Y) (c := c)) r1ZRel_symm r1ZRel_trans hS
+      (by dsimp; omega) hbnd_lt (by dsimp; omega) hji hmod_i
+  have hj1_mod : (j₁ - (bound + step)) % s' = 0 := by
+    dsimp [j₁]
+    have hsub : bound + step + q_d * s' - (bound + step) = q_d * s' := by omega
+    rw [hsub, Nat.mul_mod_left]
+  have hj2_mod : (j₂ - (bound + step)) % s' = 0 := by
+    dsimp [j₂]
+    have hsub : bound + step + (q_d + q₂) * s' - (bound + step) = (q_d + q₂) * s' := by omega
+    rw [hsub, Nat.mul_mod_left]
+  have hZ1 : ∀ i : Nat, i < min (mX - pX) (mY - j₁) → R1ZRel Y c (bound + step + i) (j₁ + i) :=
+    fun i hi => hZ_seg j₁ i hj1_lt hj1_ge (by omega) hj1_mod
+  have hZ2 : ∀ i : Nat, i < min (mX - pX) (mY - j₂) → R1ZRel Y c (bound + step + i) (j₂ + i) :=
+    fun i hi => hZ_seg j₂ i hj2_lt hj2_ge (by omega) hj2_mod
+  have hz_u1 : R1ZRel Y c (bound + step + u) m₁ := by
+    have hz := hZ1 u (by omega)
+    have hidx : j₁ + u = m₁ := hj1_u
+    rwa [hidx] at hz
+  have hbp_u1 := r1ZRel_to_r1BlockPair hnqY (by omega) hm1_lt hz_u1
+  by_cases heq : Y ⟨bound + step + u, by omega⟩ = Y ⟨m₁, hm1_lt⟩
+  · have hpair2 : (Y ⟨bound + step + u, by omega⟩ = .star ∧ Y ⟨j₂ + u, by omega⟩ = .col c) ∨
+                  (Y ⟨bound + step + u, by omega⟩ = .col c ∧ Y ⟨j₂ + u, by omega⟩ = .star) := by
+      have hidx : (⟨j₂ + u, by omega⟩ : Fin mY) = ⟨m₂, hm2_lt⟩ := Fin.ext hj2_u
+      rw [hidx, heq]
+      exact hdiff_pair
+    exact hnb (r1_hno_k_c3_zrel_blocksCross_shift hnqY hpX_le hbnd_dL hfcL hj2_lt (by omega)
+      hZ2 (by omega) hpair2)
+  · have hpair1 : (Y ⟨bound + step + u, by omega⟩ = .star ∧ Y ⟨j₁ + u, by omega⟩ = .col c) ∨
+                  (Y ⟨bound + step + u, by omega⟩ = .col c ∧ Y ⟨j₁ + u, by omega⟩ = .star) := by
+      have hidx : (⟨j₁ + u, by omega⟩ : Fin mY) = ⟨m₁, hm1_lt⟩ := Fin.ext hj1_u
+      rw [hidx]
+      rcases hbp_u1 with ⟨_, _, h1 | ⟨hs, hc⟩ | ⟨hc, hs⟩⟩
+      · exact False.elim (heq h1)
+      · exact Or.inl ⟨hs, hc⟩
+      · exact Or.inr ⟨hc, hs⟩
+    exact hnb (r1_hno_k_c3_zrel_blocksCross_shift hnqY hpX_le hbnd_dL hfcL hj1_lt (by omega)
+      hZ1 (by omega) hpair1)
+
 end WordOverlapProofs.Pair
