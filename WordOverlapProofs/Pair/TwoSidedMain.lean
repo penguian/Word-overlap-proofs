@@ -6,8 +6,10 @@
   zero `maxHeartbeats` overrides.
 -/
 import WordOverlapProofs.Pair.TwoSidedMulti
+import WordOverlapProofs.Pair.TwoSidedMultiR1
 import WordOverlapProofs.Pair.TwoSidedMultiR2
 import WordOverlapProofs.Pair.TwoSidedMultiR3
+import WordOverlapProofs.Pair.TwoSidedMultiR3Case2
 import WordOverlapProofs.Pair.TwoSidedMultiR5
 import WordOverlapProofs.Pair.TwoSidedPair11Rect
 import WordOverlapProofs.Pair.OneSidedMain
@@ -154,5 +156,36 @@ theorem pair_saturation_q4_of_r1_r3
     (hreal : Realizable m q M) : Realizable m 4 M :=
   pair_saturation_q4_of_regime2 hreal
     (fun dstar => square_regime2_bound_of_r1_r3 hR1 hR3 m dstar)
+
+private theorem r1Contract_proved : R1Contract :=
+  fun hinv hmy htrig => rect_r1_cx_contract hinv hmy htrig
+
+private theorem r3Contract_proved : R3Contract :=
+  fun hinv hmy htrig => rect_r3_c2_contract_of_r1 (@rect_r1_cx_contract) hinv hmy htrig
+
+/-- Unconditional Phase 1/2 closure: no rectangular two-sided configuration satisfies `RectTwoSidedInv`. -/
+theorem rect_two_sided_false
+    {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q} {c₀ c₁ c₂ c₃ : Fin q}
+    (hinv : RectTwoSidedInv X Y dstar c₀ c₁ c₂ c₃) : False :=
+  rect_two_sided_false_of_r1_r3 r1Contract_proved r3Contract_proved hinv
+
+/-- Unconditional global pure-word square Regime 2 bound. -/
+theorem square_regime2_bound : SquareRegime2Bound :=
+  square_regime2_bound_of_r1_r3 r1Contract_proved r3Contract_proved
+
+/-- Unconditional `3`-degeneracy of `G_2(M)`. -/
+theorem g2_three_degenerate_proved
+    {m q : Nat} {M : CorrMatrix m}
+    (hreal : Realizable m q M)
+    (S : List (Component M)) (hne : S ≠ []) :
+    ∃ C ∈ S, ∃ N₁ N₂ N₃ : Component M,
+      ∀ N ∈ S, G2Edge M C N → N = N₁ ∨ N = N₂ ∨ N = N₃ :=
+  g2_three_degenerate_of_r1_r3 r1Contract_proved r3Contract_proved hreal S hne
+
+/-- Unconditional pair-correlation `4`-saturation. -/
+theorem pair_saturation_q4_proved
+    {m q : Nat} {M : CorrMatrix m}
+    (hreal : Realizable m q M) : Realizable m 4 M :=
+  pair_saturation_q4_of_r1_r3 r1Contract_proved r3Contract_proved hreal
 
 end WordOverlapProofs.Pair

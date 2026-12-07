@@ -21,3 +21,14 @@ import WordOverlapProofs.Pair.SingleStarClose
 import WordOverlapProofs.Pair.OneSidedReduce
 import WordOverlapProofs.Pair.OneSidedClose
 import WordOverlapProofs.Pair.OneSidedMain
+import WordOverlapProofs.Pair.TwoSidedPair11
+import WordOverlapProofs.Pair.TwoSidedPair11Rect
+import WordOverlapProofs.Pair.TwoSidedMultiDefs
+import WordOverlapProofs.Pair.TwoSidedMulti
+import WordOverlapProofs.Pair.TwoSidedMultiR2
+import WordOverlapProofs.Pair.TwoSidedMultiR3
+import WordOverlapProofs.Pair.TwoSidedMultiR5
+import WordOverlapProofs.Pair.TwoSidedMultiR3Case2
+import WordOverlapProofs.Pair.TwoSidedMultiR1Splice
+import WordOverlapProofs.Pair.TwoSidedMultiR1
+import WordOverlapProofs.Pair.TwoSidedMain
