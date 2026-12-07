@@ -1,12 +1,11 @@
 /-
-  Formalization of the three sharp Universal Push Lemmas for Two-Word Regime 2:
-    1. `xx_yy_cross_push`: `XX(t)[c0] + YY(r)[c1] + S(delta)[c2]` with `t, r ≤ d*` and
-       overlap width `crossWidth mX mY delta ≥ t + r` is impossible.
-    2. `xx_2cross_push`: `XX(t)[c0] + S(d1)[c1] + S(d2)[c2]` with `t ≤ d*`, `1 ≤ d2 - d1 ≤ d*`,
-       and `t ≤ mY` is impossible.
-    3. `three_cross_push_staggered` & `three_cross_push_square`: `S(d1)[c1] + S(d2)[c2] + S(d3)[c3]`
-       with `1 ≤ d2 - d1, d3 - d2 ≤ d*` and `S(d2)` staggered (unconditional when `mX = mY`) is impossible.
-  Zero external dependencies (Lean 4 core only).
+  Cross-width bounds and staggered three-cross push lemma for Two-Word Regime 2:
+    1. `crossWidth` & `crossWidth_swap`: signed overlap width between `X` and `Y`.
+    2. `blocksCross_bound_hi`, `blocks1_exists_star`, `blocksCross_other_col`: basic
+       star-witness and blocking-shift separation bounds.
+    3. `three_cross_push_staggered`: `S(d1)[c1] + S(d2)[c2] + S(d3)[c3]` with
+       `1 ≤ d2 - d1, d3 - d2 ≤ d*` and `S(d2)` staggered is impossible.
+  Zero external dependencies (Lean 4 core only), zero `sorry`.
 -/
 import WordOverlapProofs.Pair.VisibilityHorizon
 

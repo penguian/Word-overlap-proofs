@@ -1,7 +1,7 @@
 /-
-  Universal Same-Word `XX`-Push Lemma and complete proof of One-Word `2H_min` (`XX ≤ 1`)
-  by border contraction and Fine–Wilf's theorem.
-  Zero external dependencies (Lean 4 core only).
+  Universal Same-Word `XX`-Push Lemma (`xx_push_lemma`) and short-shift exclusion
+  helpers (`blocks1_le_sub_dstar`, `blocks1_same_shift_eq_col`) for one-word `2H_min`.
+  Zero external dependencies (Lean 4 core only), zero `sorry`.
 -/
 import WordOverlapProofs.Pair.VisibilityDefs
 

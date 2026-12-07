@@ -1,10 +1,11 @@
 /-
-  Rectangular two-sided `R3_C2` contraction (`rect_r3_c2_contract_of_r1`):
+  Rectangular two-sided `R3_C2` contraction (`rect_r3_c2_contract_of_r1`) and
+  exported `r4Y'` contractions (`rect_r4Y_contract_of_no_mid`, `rect_r4Y_contract_empty_gap`):
     Splits via `r3_case_split`:
       - `R3Case1 X Y` and `R3Case1 X.reverse Y.reverse` close via `rect_r3_case1_contract`.
-      - Middle branch `TriggerR1_CX Y X dstar`: if `mX = mY`, apply `hR1` to the swapped
-        pair `(Y, X)`; otherwise `mY < mX`, contract `Y` to `r4Y' pY Y` using `r4Y'`-transfer
-        lemmas that hold unconditionally even when `Y` has stars in `[mY - pY, pY - 1]`.
+      - Middle branch `TriggerR1_CX Y X dstar`: if `mX = mY`, close via swapped `R3Case1`;
+        otherwise contract `Y` to `r4Y' pY Y` using `r4Y'`-transfer lemmas (`rect_r4Y_contract_of_no_mid`),
+        and expose `rect_r4Y_contract_empty_gap` for empty-gap `pY ≤ mY - pY` contractions.
 
   Zero external dependencies (Lean 4 core only), zero `sorry`, zero `axiom`.
 -/

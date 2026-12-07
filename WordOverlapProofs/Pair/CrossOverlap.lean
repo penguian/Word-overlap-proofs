@@ -5,12 +5,8 @@
     2. `starConn_exists_star_cross`: when `S` intersects both `X` and `Y`, `StarConn` forces a
        cross-word full-match shift `S(delta)` aligning a `*` of `X` with a `*` of `Y`
        (hence of overlap width `crossWidth mX mY delta ≥ 2 * d* + 1`).
-    3. `xx_yy_star_cross_short_at_most_one`: along any `*`-aligning cross-word full-match shift
-       `S(delta)`, `XX` and `YY` cannot simultaneously block distinct colours at short shifts
-       `≤ d*` (for arbitrary rectangular shapes `(mX, mY)`).
-    4. `xx2_yy2_structural_constraints`: structural bounds forced whenever `XX` blocks
-       two distinct colours `c₀ ≠ c₁` and `YY` blocks two distinct colours `c₂ ≠ c₃` under
-       `HasMinStarDist2` and `StarConn`.
+    3. `fullMatch1_no_short_period_of_star`: any `*`-containing word under `HasMinStarDist2`
+       has no nonzero self-period `p ≤ d*`.
 
   Zero external dependencies (Lean 4 core only), zero `sorry`.
 -/

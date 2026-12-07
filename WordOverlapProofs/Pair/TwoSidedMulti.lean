@@ -1,10 +1,10 @@
 /-
-  General two-sided rectangular multi-star reduction (`|S| ≥ 3` → `1+1` or `False`):
+  General two-sided rectangular multi-star reduction (`|S| ≥ 3`):
 
-    Part 1: Shared projection, soft-cross, gap-bridge, and `SoftRectInv` helpers.
-    Part 2: The six contractions (`R4_SimSplice`, `R2_EmbSplice`, `R5_StraddlePref`,
-            `R3_C2`, `R1_CX`, `R4_CY_Ov`).
-    Part 3: Strong-induction closure `rect_two_sided_reduce_to_11`.
+    Part 1: Shared projection, soft-cross, gap-bridge, and `SoftRectInv` helpers
+            (`softRectInv_to_inv_or_false`).
+    Part 2: Contractions `R4_SimSplice` (`rect_r4_sim_splice_contract`) and
+            `R4_CY_Ov` (`rect_r4_cy_ov_contract`), plus `r4Y'` transfer infrastructure.
 
   Zero external dependencies (Lean 4 core only), zero `sorry`, zero `axiom`.
 -/

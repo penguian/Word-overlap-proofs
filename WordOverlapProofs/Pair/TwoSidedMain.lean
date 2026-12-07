@@ -1,6 +1,8 @@
 /-
-  Master two-sided rectangular Regime 2 reduction and Phase 3 bridge
-  parameterized on `R1Contract` and `R3Contract`.
+  Master two-sided rectangular Regime 2 reduction and Phase 3 bridge:
+  parameterized on `R1Contract` and `R3Contract`, and unconditionally instantiated
+  (`rect_two_sided_false`, `square_regime2_bound`, `g2_three_degenerate_proved`,
+  `pair_saturation_q4_proved`).
 
   Zero external dependencies (Lean 4 core only), zero `sorry`, zero `axiom`,
   zero `maxHeartbeats` overrides.

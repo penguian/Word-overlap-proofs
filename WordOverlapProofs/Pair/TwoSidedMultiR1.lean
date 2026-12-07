@@ -1,6 +1,9 @@
 /-
-  Two-sided rectangular multi-star contraction `R1_CX`:
-    `X' = r1X' pX X = fun i => X ⟨i.val, _⟩` (prefix of length `mX - pX`), `Y' = Y`.
+  Two-sided rectangular multi-star contraction `R1_CX` (`rect_r1_cx_contract`):
+    - Contracts `X' = r1X' pX X = fun i => X ⟨i.val, _⟩` (prefix of length `mX - pX`), `Y' = Y`
+      whenever all four colours preserve `Blocks2`.
+    - Dispatches failed `c3` / both-gap witnesses via minimal period `q₀` of `Y` to
+      `rect_r1_e1e2_contract` (from `TwoSidedMultiR1Splice`).
 
   Zero external dependencies (Lean 4 core only), zero `sorry`, zero `axiom`.
 -/

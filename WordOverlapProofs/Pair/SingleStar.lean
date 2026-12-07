@@ -7,16 +7,12 @@
        `FullMatchCross X Y (d* + 1)` (`X = U * V`, `Y = V Z` with `V` of length `L = m - d* - 1`).
     2. `SingleStarInv` shift algebra, `uvz_xy_pos_at_most_one` (Fine–Wilf bound on `XY(1..d*)`),
        and `uvz_short_pY_at_most_three` (`1 ≤ pY ≤ d*` excludes `4` blocked colours).
-    3. `V`-contraction engine (`uvz_V_contraction`): for minimal period `pV` of `V` with
-       `d* + 1 ≤ pV ≤ L - d* - 1`, contracting `(X, Y) ↦ (X[:m - pV], Y[:L - pV] ++ Y[L:])`
-       preserves `SingleStarInv` and all `4` blocked colours in both the small-period regime
-       (`2 * pV + d* ≤ L`) and the gap-isolated regime (`L + d* + 2 ≤ 2 * pV`), closing at
-       `m' = 2 * d* + 2` via `two_word_ccenter_at_most_three`.
-    4. `single_star_reduces_to_core`: every hypothetical `SquareRegime2BoundAt m dstar`
-       counterexample with `|S| = 1` reduces to an irreducible core `(X₀, Y₀)` of length
-       `m₀ ≤ m` satisfying `SingleStarInv`, `¬ FullMatch1 Y₀ p` (`1 ≤ p ≤ d*`), and having
-       every period `p` of `V₀` in either `1 ≤ p ≤ d*` or Subcase 2c
-       (`L₀ - d* < 2 * p ≤ L₀ + d* + 1`), or Case 3 (no period `p ≤ L₀ - d* - 1` of `V₀`).
+    3. `V`-contraction helpers (`contractX_ss`, `contractY_ss`, `contract_ss_basic`):
+       for minimal period `pV` of `V` with `d* + 1 ≤ pV ≤ L - d* - 1`, contracting
+       `(X, Y) ↦ (X[:m - pV], Y[:L - pV] ++ Y[L:])` supports visibility reachability projection
+       (`uvz_reach2_proj`), gap-isolated `Blocks2` descent (`uvz_gap_blocks2_descend`), and
+       unreached colour-component projection (`uvz_unreach_colorConn_proj`), together with
+       unique-star normalization (`single_star_normalize`).
 
   Zero external dependencies (Lean 4 core only), zero `sorry`.
 -/

@@ -4,7 +4,7 @@
 
     1. `CloseXPair`, `PseudoXYPos`, short-period bucket collapse (`single_star_short_pV_blocks1_eq`),
        and pairwise exclusion (`two_closeXPair_contra`, `short_pV_blk0_closeXPair_contra`,
-       `pseudoXYPos_closeXPair_contra`, `pseudoXYPos_eq_short_pV_blocks1`).
+       `pseudoXYPos_closeXPair_contra`).
     2. State 2 closure (`rect_shortY_at_most_three`): `RectSingleStarInv` with `L ≤ mY < mX`
        and `∀ p, 0 < p → p ≤ mY - L → ¬ FullMatch1 Y p`.
     3. State 3 closure (`two_prefix_at_most_three` & `rect_longY_sub2_at_most_three`):

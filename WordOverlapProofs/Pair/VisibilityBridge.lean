@@ -9,12 +9,10 @@
     2. Generic slot-level projection (`projX`, `projY`) lifting 1-bit equalities to
        `FullMatchEdge`, `StarConn`, `ColorConn`, and `Reach2`, and lifting `0`-shifts
        to `Blocks2`.
-    3. Unconditional `M2_strong` in the centred regime (`pair_m2_strong_ccenter`).
-    4. Exact reductions of `M2_strong`, `g2_three_degenerate`, and direct greedy
-       `4`-colourability `pair_saturation_q4` (for all hyperedge arities) to the
-       single pure-word square Regime 2 ceiling `SquareRegime2BoundAt m dstar`, plus
-       unconditional closures for `m ≤ 4` (`pair_g2_three_degenerate_le_four` and
-       `pair_saturation_q4_le_four`).
+    3. Exact reductions of `M2_strong`, `g2_three_degenerate`, and direct greedy
+       `4`-colourability `pair_saturation_q4` (for all hyperedge arities) to
+       `SquareRegime2BoundAt m dstar` (`pair_m2_strong_of_regime2`,
+       `pair_g2_three_degenerate_of_regime2`, `pair_saturation_q4_of_regime2`).
 
   Zero external dependencies (Lean 4 core only), zero `sorry`.
 -/
