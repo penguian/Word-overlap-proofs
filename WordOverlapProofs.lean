@@ -21,7 +21,6 @@ import WordOverlapProofs.Pair.SingleStarClose
 import WordOverlapProofs.Pair.OneSidedReduce
 import WordOverlapProofs.Pair.OneSidedClose
 import WordOverlapProofs.Pair.OneSidedMain
-import WordOverlapProofs.Pair.TwoSidedPair11
 import WordOverlapProofs.Pair.TwoSidedPair11Rect
 import WordOverlapProofs.Pair.TwoSidedMultiDefs
 import WordOverlapProofs.Pair.TwoSidedMulti

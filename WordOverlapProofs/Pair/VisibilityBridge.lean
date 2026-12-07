@@ -86,17 +86,6 @@ theorem finToSlot_slotToFin {m : Nat} (p : Slot m) : finToSlot (slotToFin p) = p
     dsimp
     omega
 
-theorem slotToFin_finToSlot {m : Nat} (k : Fin (2 * m)) : slotToFin (finToSlot k) = k := by
-  unfold finToSlot
-  split
-  · next hk =>
-    apply Fin.ext
-    rfl
-  · next hk =>
-    apply Fin.ext
-    dsimp [slotToFin]
-    omega
-
 theorem compNonempty {m : Nat} {M : CorrMatrix m} (C : Component M) :
     ∃ p : Slot m, compOf M p = C :=
   Quotient.ind (motive := fun c => ∃ p : Slot m, compOf M p = c) (fun p => ⟨p, rfl⟩) C
@@ -653,16 +642,6 @@ def SquareRegime2BoundAt (m dstar : Nat) : Prop :=
 def SquareRegime2Bound : Prop :=
   ∀ m dstar : Nat, SquareRegime2BoundAt m dstar
 
-theorem squareRegime2BoundAt_ccenter {m dstar : Nat} (hcenter : m ≤ 2 * dstar + 2) :
-    SquareRegime2BoundAt m dstar := by
-  intro _ _ _ _ hm _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-  omega
-
-theorem squareRegime2BoundAt_le_four {m : Nat} (hm4 : m ≤ 4) (dstar : Nat) :
-    SquareRegime2BoundAt m dstar := by
-  intro _ _ _ hd hm _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-  omega
-
 /-- Complete square visibility-horizon ceiling combining `d* = 0`, `C_center`, and
     `SquareRegime2BoundAt m dstar`. -/
 theorem square_visibility_at_most_three_of_regime2 {m q dstar : Nat}
@@ -838,15 +817,6 @@ theorem pair_m2_strong_of_regime2 {m q₀ : Nat} {M : CorrMatrix m}
   rcases h3 with ⟨N₁, N₂, N₃, hbound⟩
   exact ⟨N₁, N₂, N₃, fun N he hmd => hbound N ⟨he, hmd⟩⟩
 
-/-- Unconditional centred `M2_strong`: whenever `m ≤ 2 * compMinDist M C + 2`,
-    component `C` has at most `3` `G_2`-neighbours `N` with `minDist N ≤ minDist C`. -/
-theorem pair_m2_strong_ccenter {m q₀ : Nat} {M : CorrMatrix m}
-    (hreal : Realizable m q₀ M) (C : Component M)
-    (hcenter : m ≤ 2 * compMinDist M C + 2) :
-    ∃ N₁ N₂ N₃ : Component M, ∀ N : Component M,
-      G2Edge M C N → minDistLeComp M N C → N = N₁ ∨ N = N₂ ∨ N = N₃ :=
-  pair_m2_strong_of_regime2 hreal C (squareRegime2BoundAt_ccenter hcenter)
-
 /-- Reduction of `g2_three_degenerate` at length `m` to `∀ dstar, SquareRegime2BoundAt m dstar`. -/
 theorem pair_g2_three_degenerate_of_regime2 {m q₀ : Nat} {M : CorrMatrix m}
     (hreal : Realizable m q₀ M)
@@ -855,14 +825,6 @@ theorem pair_g2_three_degenerate_of_regime2 {m q₀ : Nat} {M : CorrMatrix m}
     ∃ C ∈ S, ∃ N₁ N₂ N₃ : Component M,
       ∀ N ∈ S, G2Edge M C N → N = N₁ ∨ N = N₂ ∨ N = N₃ :=
   g2_three_degenerate_of_m2_strong (fun C => pair_m2_strong_of_regime2 hreal C (hreg2 _)) S hne
-
-/-- Unconditional `3`-degeneracy of `G_2(M)` for all lengths `m ≤ 4` and all alphabets `q₀`. -/
-theorem pair_g2_three_degenerate_le_four {m q₀ : Nat} {M : CorrMatrix m}
-    (hreal : Realizable m q₀ M) (hm4 : m ≤ 4)
-    (S : List (Component M)) (hne : S ≠ []) :
-    ∃ C ∈ S, ∃ N₁ N₂ N₃ : Component M,
-      ∀ N ∈ S, G2Edge M C N → N = N₁ ∨ N = N₂ ∨ N = N₃ :=
-  pair_g2_three_degenerate_of_regime2 hreal (squareRegime2BoundAt_le_four hm4) S hne
 
 /-! ### Part 5: Direct Greedy `4`-Colouring Reduction for `pair_saturation_q4` -/
 
@@ -1141,21 +1103,6 @@ theorem extend_validPartialColoring_of_regime2 {m q₀ : Nat} {M : CorrMatrix m}
     (hb_of_cv ⟨2, by decide⟩) (hb_of_cv ⟨3, by decide⟩)
 
 open Classical in
-/-- Unconditional greedy `4`-colouring step in the centred or `d* = 0` regime. -/
-theorem extend_validPartialColoring_ccenter_or_zero {m q₀ : Nat} {M : CorrMatrix m}
-    (hreal : Realizable m q₀ M)
-    {P : Component M → Prop} {c : Component M → Fin 4}
-    (hvalid : ValidPartialColoring M P c)
-    {C : Component M} (hnot : ¬ P C)
-    (hle : ∀ D : Component M, P D → compMinDist M D ≤ compMinDist M C)
-    (hcent : compMinDist M C = 0 ∨ m ≤ 2 * compMinDist M C + 2) :
-    ∃ cv : Fin 4,
-      ValidPartialColoring M (fun D => P D ∨ D = C) (fun D => if D = C then cv else c D) := by
-  have hreg_local : SquareRegime2BoundAt m (compMinDist M C) := by
-    intro _ _ _ hd hm _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-    rcases hcent with hd0 | hcenter <;> omega
-  exact extend_validPartialColoring_of_regime2 hreal hvalid hnot hle hreg_local
-
 open Classical in
 private noncomputable def countUncolored {m : Nat} (M : CorrMatrix m) (P : Component M → Prop) :
     Nat → Nat
@@ -1270,10 +1217,5 @@ theorem pair_saturation_q4_of_regime2 {m q₀ : Nat} {M : CorrMatrix m}
   let c₀ : Component M → Fin 4 := fun _ => ⟨0, by decide⟩
   exact pair_saturation_q4_loop hreal hreg2 (countUncolored M P₀ (2 * m)) P₀ c₀
     (Nat.le_refl _) (validPartialColoring_empty hreal c₀) (fun _ _ h => False.elim h)
-
-/-- Unconditional pair-correlation saturation (`Realizable m 4 M`) for all `m ≤ 4` and all `q₀`. -/
-theorem pair_saturation_q4_le_four {m q₀ : Nat} {M : CorrMatrix m}
-    (hreal : Realizable m q₀ M) (hm4 : m ≤ 4) : Realizable m 4 M :=
-  pair_saturation_q4_of_regime2 hreal (squareRegime2BoundAt_le_four hm4)
 
 end WordOverlapProofs.Pair

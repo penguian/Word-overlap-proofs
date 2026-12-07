@@ -316,24 +316,10 @@ private theorem r1SymEq_symm {q : Nat} {c : Fin q} {a b : Sym q}
   · exact Or.inl rfl
   · exact Or.inr ⟨hb, ha⟩
 
-private theorem r1SymEq_trans {q : Nat} {c : Fin q} {a b d : Sym q}
-    (h1 : R1SymEq c a b) (h2 : R1SymEq c b d) : R1SymEq c a d := by
-  rcases h1 with rfl | ⟨ha, _⟩
-  · exact h2
-  · rcases h2 with rfl | ⟨_, hd⟩
-    · exact Or.inr ⟨ha, ‹_›⟩
-    · exact Or.inr ⟨ha, hd⟩
-
 private theorem r1_bp_flip {q : Nat} {c : Fin q} {a b : Sym q}
     (h : a ≠ .qmark ∧ b ≠ .qmark ∧ (a = b ∨ (a = .star ∧ b = .col c) ∨ (a = .col c ∧ b = .star))) :
     b ≠ .qmark ∧ a ≠ .qmark ∧ (b = a ∨ (b = .star ∧ a = .col c) ∨ (b = .col c ∧ a = .star)) :=
   r1SymEq_to_bp h.2.1 h.1 (r1SymEq_symm (r1SymEq_of_bp h))
-
-private theorem r1_bp_trans {q : Nat} {c : Fin q} {a b d : Sym q}
-    (h1 : a ≠ .qmark ∧ b ≠ .qmark ∧ (a = b ∨ (a = .star ∧ b = .col c) ∨ (a = .col c ∧ b = .star)))
-    (h2 : b ≠ .qmark ∧ d ≠ .qmark ∧ (b = d ∨ (b = .star ∧ d = .col c) ∨ (b = .col c ∧ d = .star))) :
-    a ≠ .qmark ∧ d ≠ .qmark ∧ (a = d ∨ (a = .star ∧ d = .col c) ∨ (a = .col c ∧ d = .star)) :=
-  r1SymEq_to_bp h1.1 h2.2.1 (r1SymEq_trans (r1SymEq_of_bp h1) (r1SymEq_of_bp h2))
 
 /-! ### Part 2: Structural Properties P1–P4 and Gap Isolation -/
 

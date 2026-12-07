@@ -1009,46 +1009,6 @@ theorem blocksCross_XV_of_blocks1_oc {mX q dstar s : Nat} {X : PWord mX q}
     rw [hidx]
     exact ⟨hdst, hXc⟩
 
-theorem blocks1_descend_prefX {mX q dstar L₁ p₁ s : Nat} {X : PWord mX q}
-    {c : Fin q}
-    (hL₁ : dstar + 1 + L₁ ≤ mX)
-    (hstar_X : ∀ i : Fin mX, X i = .star ↔ i.val = dstar)
-    (hp1_pos : 0 < p₁) (hLp1 : dstar + 1 ≤ L₁ - p₁)
-    (hV₁ : FullMatch1 (rectV (prefX X dstar L₁ hL₁) dstar (by omega)) p₁)
-    (hs_ge : p₁ + dstar + 1 ≤ s) (hs_le : s ≤ L₁)
-    (hb : Blocks1 (prefX X dstar L₁ hL₁) c s) :
-    Blocks1 (prefX X dstar (L₁ - p₁) (by omega)) c (s - p₁) := by
-  have hstar_1 := prefX_star hL₁ hstar_X
-  rcases rect_blocks1_info (by omega) hstar_1 hb with ⟨_, _, hds, hXc⟩
-  refine ⟨by omega, by omega, ?_, ?_⟩
-  · intro j hj
-    have hrel := hb.2.2.1 j (by omega)
-    have hV_eq : X ⟨j + s, by omega⟩ = X ⟨j + (s - p₁), by omega⟩ := by
-      have hv := hV₁ (j + (s - p₁) - dstar - 1) (by omega)
-      dsimp [rectV, prefX] at hv
-      have hidx1 : (⟨dstar + 1 + (j + (s - p₁) - dstar - 1), by omega⟩ : Fin mX) =
-          ⟨j + (s - p₁), by omega⟩ := Fin.ext (by dsimp; omega)
-      have hidx2 : (⟨dstar + 1 + (j + (s - p₁) - dstar - 1 + p₁), by omega⟩ : Fin mX) =
-          ⟨j + s, by omega⟩ := Fin.ext (by dsimp; omega)
-      rw [hidx1, hidx2] at hv
-      exact hv.symm
-    dsimp [prefX] at hrel ⊢
-    rw [← hV_eq]
-    exact hrel
-  · refine ⟨dstar, by omega, Or.inl ?_⟩
-    have hdst : prefX X dstar (L₁ - p₁) (by omega) ⟨dstar, by omega⟩ = .star :=
-      (prefX_star (by omega) hstar_X ⟨dstar, by omega⟩).mpr rfl
-    have hv := hV₁ (s - 1 - p₁) (by omega)
-    dsimp [rectV, prefX] at hv
-    have hidx1 : (⟨dstar + 1 + (s - 1 - p₁), by omega⟩ : Fin mX) =
-        ⟨dstar + (s - p₁), by omega⟩ := Fin.ext (by dsimp; omega)
-    have hidx2 : (⟨dstar + 1 + (s - 1 - p₁ + p₁), by omega⟩ : Fin mX) =
-        ⟨dstar + s, by omega⟩ := Fin.ext (by dsimp; omega)
-    rw [hidx1, hidx2] at hv
-    have hXc' : X ⟨dstar + s, by omega⟩ = .col c := hXc
-    exact ⟨hdst, hv.trans hXc'⟩
-
-
 /-! ### Part 2: State 2 Closure (`rect_shortY_at_most_three`) -/
 
 theorem single_star_no_xx_short_oc {mX q dstar p : Nat} {X : PWord mX q}

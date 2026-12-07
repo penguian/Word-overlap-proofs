@@ -1775,18 +1775,6 @@ private theorem ccenter_delta_one {mY q dstar : Nat} {X : PWord (2 * dstar + 2) 
     exact atMostThree_absurd uniqU uniqA uniqB h01 h02 h03 h12 h13 h23
       (hmem hb0) (hmem hb1) (hmem hb2) (hmem hb3)
 
-private theorem hasMinStarDist2_swap {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
-    (hmin : HasMinStarDist2 X Y dstar) : HasMinStarDist2 Y X dstar := by
-  constructor
-  · rcases hmin.1 with ⟨v, hvst, hvd⟩
-    cases v with
-    | inl i => exact ⟨.inr i, hvst, hvd⟩
-    | inr j => exact ⟨.inl j, hvst, hvd⟩
-  · intro v hv
-    cases v with
-    | inl j => exact hmin.2 (.inr j) hv
-    | inr i => exact hmin.2 (.inl i) hv
-
 private theorem fullMatchCross_swap {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
     {delta : Int} (hfc : FullMatchCross X Y delta) : FullMatchCross Y X (-delta) := by
   constructor

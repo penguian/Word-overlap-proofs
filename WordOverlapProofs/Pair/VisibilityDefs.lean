@@ -135,10 +135,6 @@ theorem blocks1_not_qmark_left {m q : Nat} {X : PWord m q} {c : Fin q} {s : Nat}
     (hb : Blocks1 X c s) {j : Nat} (hj : j + s < m) : X ⟨j, by omega⟩ ≠ .qmark :=
   (hb.2.2.1 j hj).1
 
-theorem blocks1_not_qmark_right {m q : Nat} {X : PWord m q} {c : Fin q} {s : Nat}
-    (hb : Blocks1 X c s) {j : Nat} (hj : j + s < m) : X ⟨j + s, hj⟩ ≠ .qmark :=
-  (hb.2.2.1 j hj).2.1
-
 theorem blocks1_pair_rel {m q : Nat} {X : PWord m q} {c : Fin q} {s : Nat}
     (hb : Blocks1 X c s) {j : Nat} (hj : j + s < m) :
     X ⟨j, by omega⟩ = X ⟨j + s, hj⟩ ∨

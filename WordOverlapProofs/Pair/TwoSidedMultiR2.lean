@@ -1082,48 +1082,6 @@ theorem r2_blocks1_X_case2 {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY 
           ⟨by omega, by omega⟩ huw
         exact r2_blocksCross_reduce hinv hd1_0 hd12 hd2_M hd1star.1 hd2star.1 hno_bet hp_bnd hc hbc
 
-private theorem find_adj_col_star {m q : Nat} {W : PWord m q} {c : Fin q}
-    (hall : ∀ j : Fin m, W j = .star ∨ W j = .col c)
-    (h0 : ∃ hm : 0 < m, W ⟨0, hm⟩ = .col c) :
-    ∀ n : Nat, (hn : n < m) → W ⟨n, hn⟩ = .star →
-      ∃ k : Nat, ∃ hk : k + 1 < m, W ⟨k, by omega⟩ = .col c ∧ W ⟨k + 1, hk⟩ = .star
-  | 0, hn, hst => by
-    rcases h0 with ⟨_, hcol⟩
-    rw [hcol] at hst; cases hst
-  | n + 1, hn, hst => by
-    rcases hall ⟨n, by omega⟩ with hst' | hcol
-    · exact find_adj_col_star hall h0 n (by omega) hst'
-    · exact ⟨n, hn, hcol, hst⟩
-
-theorem r2_blocks1_Y_of_only_c {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
-    {c₀ c₁ c₂ c₃ : Fin q}
-    (hinv : RectTwoSidedInv X Y dstar c₀ c₁ c₂ c₃)
-    {c : Fin q} (hall : ∀ j : Fin mY, Y j = .star ∨ Y j = .col c) :
-    Blocks1 Y c 1 := by
-  have hd1 := hinv.hd1
-  have hmY := hinv.hmY
-  have hmY_pos : 0 < mY := by omega
-  have hy0_ne : Y ⟨0, hmY_pos⟩ ≠ .star := by
-    intro hst
-    have h := hinv.hmin.2 (.inr ⟨0, hmY_pos⟩) hst
-    dsimp [vslotDist2, slotDist] at h
-    omega
-  have hy0 : Y ⟨0, hmY_pos⟩ = .col c := by
-    rcases hall ⟨0, hmY_pos⟩ with hst | hcol
-    · exact absurd hst hy0_ne
-    · exact hcol
-  refine ⟨by omega, by omega, fun j hj => ?_, ?_⟩
-  · have hnq1 : Y ⟨j, by omega⟩ ≠ .qmark := hinv.hnq (.inr ⟨j, by omega⟩)
-    have hnq2 : Y ⟨j + 1, hj⟩ ≠ .qmark := hinv.hnq (.inr ⟨j + 1, hj⟩)
-    rcases hall ⟨j, by omega⟩ with h1 | h1 <;> rcases hall ⟨j + 1, hj⟩ with h2 | h2
-    · exact ⟨hnq1, hnq2, Or.inl (h1.trans h2.symm)⟩
-    · exact ⟨hnq1, hnq2, Or.inr (Or.inl ⟨h1, h2⟩)⟩
-    · exact ⟨hnq1, hnq2, Or.inr (Or.inr ⟨h1, h2⟩)⟩
-    · exact ⟨hnq1, hnq2, Or.inl (h1.trans h2.symm)⟩
-  · rcases hinv.hstarY with ⟨j₀, hj₀⟩
-    rcases find_adj_col_star hall ⟨hmY_pos, hy0⟩ j₀.val j₀.isLt hj₀ with ⟨k, hk, hcol, hst⟩
-    exact ⟨k, hk, Or.inr ⟨hcol, hst⟩⟩
-
 private theorem r2_blocks1_X_both_p {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
     {c : Fin q} {d₁ d₂ : Int} (hd1_0 : 0 ≤ d₁) (hd12 : d₁ < d₂) (hd2_M : d₂ ≤ (mX : Int) - mY)
     (hfc1 : FullMatchCross X Y d₁) (hfc2 : FullMatchCross X Y d₂)

@@ -34,24 +34,6 @@ private theorem sym_col_ne_star_tm {q : Nat} {c : Fin q}
     (h : (Sym.col c : Sym q) = .star) : False := by
   cases h
 
-private theorem fullMatchEdge_symm_tm {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
-    {u v : VSlot mX mY} (h : FullMatchEdge X Y u v) : FullMatchEdge X Y v u := by
-  rcases h with ⟨i₁, i₂, p, hp0, hfm, hi, hpair⟩ |
-      ⟨j₁, j₂, p, hp0, hfm, hj, hpair⟩ |
-      ⟨i, j, delta, hfc, hrel, hpair⟩
-  · refine Or.inl ⟨i₁, i₂, p, hp0, hfm, hi, ?_⟩
-    rcases hpair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-    · exact Or.inr ⟨rfl, rfl⟩
-    · exact Or.inl ⟨rfl, rfl⟩
-  · refine Or.inr (Or.inl ⟨j₁, j₂, p, hp0, hfm, hj, ?_⟩)
-    rcases hpair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-    · exact Or.inr ⟨rfl, rfl⟩
-    · exact Or.inl ⟨rfl, rfl⟩
-  · refine Or.inr (Or.inr ⟨i, j, delta, hfc, hrel, ?_⟩)
-    rcases hpair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-    · exact Or.inr ⟨rfl, rfl⟩
-    · exact Or.inl ⟨rfl, rfl⟩
-
 theorem fullMatch1_reverse_tm {m q p : Nat} {W : PWord m q}
     (hfm : FullMatch1 W p) : FullMatch1 W.reverse p := fun j hj => by
   dsimp [PWord.reverse]
@@ -260,9 +242,6 @@ theorem reach2_reverseTm {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
   | step u v _ he hnq ih =>
     exact Reach2.step _ _ ih (fullMatchEdge_reverseTm he) (by rw [pairAt_reverseTm]; exact hnq)
 
-theorem pword_reverse_inj {m q : Nat} {X Y : PWord m q} (h : X.reverse = Y.reverse) : X = Y := by
-  rw [← PWord.reverse_reverse X, ← PWord.reverse_reverse Y, h]
-
 theorem rectTwoSidedInv_reverse {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
     {c₀ c₁ c₂ c₃ : Fin q} (hinv : RectTwoSidedInv X Y dstar c₀ c₁ c₂ c₃) :
     RectTwoSidedInv X.reverse Y.reverse dstar c₀ c₁ c₂ c₃ where
@@ -412,25 +391,6 @@ private theorem reach1_gt_dstar_edge_tm {m q dstar : Nat} {W : PWord m q} {u : F
     left; exact ⟨p, hp0, by dsimp; omega, hfm⟩
   | stepLeft v p hp0 hfm hbound _ _ =>
     right; exact ⟨p, hp0, by dsimp; omega, hfm⟩
-
-private theorem sort3_distinct {a b c : Nat}
-    (hab : a ≠ b) (hac : a ≠ c) (hbc : b ≠ c) :
-    ∃ x y z : Nat,
-      (x = a ∨ x = b ∨ x = c) ∧
-      (y = a ∨ y = b ∨ y = c) ∧
-      (z = a ∨ z = b ∨ z = c) ∧
-      x < y ∧ y < z := by
-  by_cases h1 : a < b
-  · by_cases h2 : b < c
-    · exact ⟨a, b, c, Or.inl rfl, Or.inr (Or.inl rfl), Or.inr (Or.inr rfl), h1, h2⟩
-    · by_cases h3 : a < c
-      · exact ⟨a, c, b, Or.inl rfl, Or.inr (Or.inr rfl), Or.inr (Or.inl rfl), h3, by omega⟩
-      · exact ⟨c, a, b, Or.inr (Or.inr rfl), Or.inl rfl, Or.inr (Or.inl rfl), by omega, h1⟩
-  · by_cases h2 : a < c
-    · exact ⟨b, a, c, Or.inr (Or.inl rfl), Or.inl rfl, Or.inr (Or.inr rfl), by omega, h2⟩
-    · by_cases h3 : b < c
-      · exact ⟨b, c, a, Or.inr (Or.inl rfl), Or.inr (Or.inr rfl), Or.inl rfl, h3, by omega⟩
-      · exact ⟨c, b, a, Or.inr (Or.inr rfl), Or.inr (Or.inl rfl), Or.inl rfl, by omega, by omega⟩
 
 private theorem four_distinct_top3 {f : Fin 4 → Nat}
     (hf_inj : ∀ i j : Fin 4, i ≠ j → f i ≠ f j) :
@@ -1522,40 +1482,6 @@ def ThreeStars {mX mY q : Nat} (X : PWord mX q) (Y : PWord mY q) : Prop :=
 def TwoSided11Pair {mX mY q : Nat} (X : PWord mX q) (Y : PWord mY q) : Prop :=
   (∀ i₁ i₂ : Fin mX, X i₁ = .star → X i₂ = .star → i₁ = i₂) ∧
   (∀ j₁ j₂ : Fin mY, Y j₁ = .star → Y j₂ = .star → j₁ = j₂)
-
-theorem threeStars_reverse {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
-    (h3 : ThreeStars X Y) : ThreeStars X.reverse Y.reverse := by
-  rcases h3 with ⟨u₀, u₁, u₂, h01, h02, h12, hs0, hs1, hs2⟩
-  refine ⟨revSlotTm mX mY u₀, revSlotTm mX mY u₁, revSlotTm mX mY u₂, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · intro heq; apply h01
-    have h := congrArg (revSlotTm mX mY) heq
-    simpa [revSlotTm_invol] using h
-  · intro heq; apply h02
-    have h := congrArg (revSlotTm mX mY) heq
-    simpa [revSlotTm_invol] using h
-  · intro heq; apply h12
-    have h := congrArg (revSlotTm mX mY) heq
-    simpa [revSlotTm_invol] using h
-  · simpa [pairAt_reverseTm] using hs0
-  · simpa [pairAt_reverseTm] using hs1
-  · simpa [pairAt_reverseTm] using hs2
-
-theorem threeStars_swap {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
-    (h3 : ThreeStars X Y) : ThreeStars Y X := by
-  rcases h3 with ⟨u₀, u₁, u₂, h01, h02, h12, hs0, hs1, hs2⟩
-  refine ⟨swapSlotTm u₀, swapSlotTm u₁, swapSlotTm u₂, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · intro heq; apply h01
-    have h := congrArg swapSlotTm heq
-    simpa [swapSlotTm_invol] using h
-  · intro heq; apply h02
-    have h := congrArg swapSlotTm heq
-    simpa [swapSlotTm_invol] using h
-  · intro heq; apply h12
-    have h := congrArg swapSlotTm heq
-    simpa [swapSlotTm_invol] using h
-  · rw [pairAt_swapTm]; exact hs0
-  · rw [pairAt_swapTm]; exact hs1
-  · rw [pairAt_swapTm]; exact hs2
 
 theorem not_threeStars_to_11Pair {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
     (hstarX : ∃ i : Fin mX, X i = .star) (hstarY : ∃ j : Fin mY, Y j = .star)

@@ -173,14 +173,4 @@ def G2Edge {m : Nat} (M : CorrMatrix m) (C₁ C₂ : Component M) : Prop :=
       let cv := compOf M pair.2
       cu = cv ∨ (cu = C₁ ∧ cv = C₂) ∨ (cu = C₂ ∧ cv = C₁)
 
-theorem g2Edge_symm {m : Nat} {M : CorrMatrix m} {C₁ C₂ : Component M}
-    (h : G2Edge M C₁ C₂) : G2Edge M C₂ C₁ := by
-  rcases h with ⟨hne, E, s, hzero, hex, hall⟩
-  refine ⟨hne.symm, E, s, hzero, hex, ?_⟩
-  intro j hj
-  rcases hall j hj with heq | ⟨h1, h2⟩ | ⟨h1, h2⟩
-  · exact Or.inl heq
-  · exact Or.inr (Or.inr ⟨h1, h2⟩)
-  · exact Or.inr (Or.inl ⟨h1, h2⟩)
-
 end WordOverlapProofs.Pair

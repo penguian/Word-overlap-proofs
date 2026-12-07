@@ -34,37 +34,6 @@ theorem r3c2_rem_ge {mX mY q dstar pY : Nat}
   dsimp [vslotDist2, slotDist] at h1 h2
   omega
 
-private theorem r3c2_not_hitsGap_d2 {mX mY q dstar pY : Nat}
-    {X : PWord mX q} {Y : PWord mY q}
-    {d₁ d₂ : Int} (hmYX : mY ≤ mX) (hd1 : 1 ≤ dstar)
-    (hd1_R : (mX : Int) - mY < d₁) (hd12 : d₁ < d₂)
-    (hsc1 : StarCrossShift X Y d₁) (hsc2 : StarCrossShift X Y d₂)
-    (hSY : StarYYShift Y dstar pY)
-    (huniq : ∀ a b : Int, a < b → StarCrossShift Y X a → StarCrossShift Y X b →
-      HitsGap mY mX pY a → HitsGap mY mX pY b → ¬ SameRegion mY mX a b) :
-    mX - d₂.toNat ≤ mY - pY ∧ d₂ < (mX : Int) := by
-  have hpY0 : 0 < pY := by have := hSY.1; omega
-  have hsc2_bound : d₂ < (mX : Int) := by
-    rcases hsc2.2 with ⟨i, j, hrel, _, _⟩
-    omega
-  have hsc1_rev : StarCrossShift Y X (-d₁) := r3c2_starCrossShift_swap hsc1
-  have hsc2_rev : StarCrossShift Y X (-d₂) := r3c2_starCrossShift_swap hsc2
-  have hsame : SameRegion mY mX (-d₂) (-d₁) := by
-    left
-    exact ⟨by omega, by omega⟩
-  have hnot_both : ¬ (HitsGap mY mX pY (-d₂) ∧ HitsGap mY mX pY (-d₁)) := by
-    intro ⟨hg2, hg1⟩
-    exact huniq (-d₂) (-d₁) (by omega) hsc2_rev hsc1_rev hg2 hg1 hsame
-  have hg2_left : -d₂ ≤ (pY : Int) - 1 := by omega
-  have hnot_hg2 : ¬ HitsGap mY mX pY (-d₂) := by
-    intro hg2
-    apply hnot_both
-    refine ⟨hg2, ⟨by omega, ?_⟩⟩
-    exact Int.le_trans hg2.2 (by omega)
-  have hnot_right : ¬ ((mY : Int) - pY ≤ -d₂ + mX - 1) := fun hr => hnot_hg2 ⟨hg2_left, hr⟩
-  refine ⟨?_, hsc2_bound⟩
-  omega
-
 private theorem r3c2_no_m_fmc {mX mY q dstar pY : Nat}
     {X : PWord mX q} {Y : PWord mY q}
     (_hmYX : mY ≤ mX) (hSY : StarYYShift Y dstar pY)
@@ -1209,12 +1178,6 @@ private theorem r3c2SymEq_to_blockPair {q : Nat} {c : Fin q} {a b : Sym q}
     · exact Or.inr (Or.inr ⟨rfl, rfl⟩)
     · exact Or.inl rfl
 
-private theorem r3c2_blockPair_trans {q : Nat} {c : Fin q} {a b d : Sym q}
-    (h1 : a ≠ .qmark ∧ b ≠ .qmark ∧ (a = b ∨ (a = .star ∧ b = .col c) ∨ (a = .col c ∧ b = .star)))
-    (h2 : b ≠ .qmark ∧ d ≠ .qmark ∧ (b = d ∨ (b = .star ∧ d = .col c) ∨ (b = .col c ∧ d = .star))) :
-    a ≠ .qmark ∧ d ≠ .qmark ∧ (a = d ∨ (a = .star ∧ d = .col c) ∨ (a = .col c ∧ d = .star)) :=
-  r3c2SymEq_to_blockPair h1.1 h2.2.1 (r3c2SymEq_trans (r3c2SymEq_of_blockPair h1) (r3c2SymEq_of_blockPair h2))
-
 private theorem r3c2_gcd_sub_self_right {p q : Nat} (hle : p ≤ q) :
     Nat.gcd p (q - p) = Nat.gcd p q := by
   have hmod : (q - p) % p = q % p := by
@@ -1353,36 +1316,6 @@ private theorem r3c2_rel_fine_wilf {m : Nat} (R : Nat → Nat → Prop)
     (hp0 : 0 < p) (hq0 : 0 < q) (hlen : p + q - Nat.gcd p q ≤ m) :
     ∀ j, j + Nat.gcd p q < m → R j (j + Nat.gcd p q) :=
   r3c2_rel_fine_wilf_aux (p + q) m R hrefl hsymm htrans p q (Nat.le_refl _) hp hq hp0 hq0 hlen
-
-private theorem r3c2_rel_fine_wilf_mod {m : Nat} (R : Nat → Nat → Prop)
-    (hrefl : ∀ a, a < m → R a a)
-    (hsymm : ∀ a b, R a b → R b a)
-    (htrans : ∀ a b c, R a b → R b c → R a c)
-    {p q : Nat}
-    (hp : ∀ j, j + p < m → R j (j + p))
-    (hq : ∀ j, j + q < m → R j (j + q))
-    (hp0 : 0 < p) (hq0 : 0 < q) (hlen : p + q - Nat.gcd p q ≤ m) :
-    ∀ a b, a < m → b < m → a % Nat.gcd p q = b % Nat.gcd p q → R a b := by
-  let d := Nat.gcd p q
-  have hd_pos : 0 < d := Nat.gcd_pos_of_pos_left q hp0
-  have hd_rel : ∀ j, j + d < m → R j (j + d) :=
-    r3c2_rel_fine_wilf R hrefl hsymm htrans hp hq hp0 hq0 hlen
-  have hle : ∀ a b, a ≤ b → b < m → a % d = b % d → R a b := by
-    intro a b hab hb hmod
-    have ha_div := Nat.div_add_mod a d
-    have hb_div := Nat.div_add_mod b d
-    have hdiff : b - a = (b / d - a / d) * d := by
-      rw [Nat.mul_sub_right_distrib]
-      have h1 : d * (a / d) = (a / d) * d := Nat.mul_comm _ _
-      have h2 : d * (b / d) = (b / d) * d := Nat.mul_comm _ _
-      omega
-    have hmul := r3c2_rel_add_mul R hrefl htrans hd_rel (b / d - a / d) a (by rw [← hdiff]; omega)
-    have heq : a + (b / d - a / d) * d = b := by rw [← hdiff]; omega
-    rwa [heq] at hmul
-  intro a b ha hb hmod
-  by_cases hab : a ≤ b
-  · exact hle a b hab hb hmod
-  · exact hsymm _ _ (hle b a (by omega) ha hmod.symm)
 
 private theorem r3c2_no_dL_dR_gap_deadend {mX mY q dstar pY : Nat}
     {X : PWord mX q} {Y : PWord mY q}

@@ -19,11 +19,6 @@ import WordOverlapProofs.Pair.UniversalPush
 
 namespace WordOverlapProofs.Pair
 
-private theorem sym_col_inj_nc {q : Nat} {c₁ c₂ : Fin q}
-    (h : (Sym.col c₁ : Sym q) = .col c₂) : c₁ = c₂ := by
-  cases h
-  rfl
-
 private theorem sym_star_ne_col_nc {q : Nat} {c : Fin q}
     (h : (Sym.star : Sym q) = .col c) : False := by
   cases h
@@ -77,13 +72,6 @@ theorem symPath1_symm {m q : Nat} {W : PWord m q} {sym : Sym q} {u v : Fin m}
       rw [heq] at hr
       exact hr
     exact symPath1_trans hstep ih
-
-theorem symPath1_src_eq {m q : Nat} {W : PWord m q} {sym : Sym q} {u v : Fin m}
-    (h : SymPath1 W sym u v) : W u = sym := by
-  induction h with
-  | refl hu => exact hu
-  | stepRight _ _ _ _ _ _ ih => exact ih
-  | stepLeft _ _ _ _ _ _ ih => exact ih
 
 theorem symPath1_dst_eq {m q : Nat} {W : PWord m q} {sym : Sym q} {u v : Fin m}
     (h : SymPath1 W sym u v) : W v = sym := by
@@ -2118,28 +2106,6 @@ theorem no_wide_cross_F_at_most_three {m q dstar : Nat} {X Y : PWord m q}
         hnowide_sw)
       h01 h02 h03 h12 h13 h23
       (blocks2_swap hb0) (blocks2_swap hb1) (blocks2_swap hb2) (blocks2_swap hb3)
-
-/-- Specialization when no cross-word full-match shift exists (`F ∩ {XY, YX} = ∅`). -/
-theorem no_cross_F_at_most_three {m q dstar : Nat} {X Y : PWord m q}
-    (hd1 : 1 ≤ dstar)
-    (hmin : HasMinStarDist2 X Y dstar)
-    (hnq : ∀ u : VSlot m m, pairAt X Y u ≠ .qmark)
-    (hsconn : ∀ u v : VSlot m m, pairAt X Y u = .star → pairAt X Y v = .star → StarConn X Y u v)
-    {c₀ c₁ c₂ c₃ : Fin q}
-    (h01 : c₀ ≠ c₁) (h02 : c₀ ≠ c₂) (h03 : c₀ ≠ c₃)
-    (h12 : c₁ ≠ c₂) (h13 : c₁ ≠ c₃) (h23 : c₂ ≠ c₃)
-    (hreach : ∀ u : VSlot m m,
-      (pairAt X Y u = .col c₀ ∨ pairAt X Y u = .col c₁ ∨
-       pairAt X Y u = .col c₂ ∨ pairAt X Y u = .col c₃) →
-      Reach2 X Y dstar u)
-    (hcolconn : ∀ c : Fin q, c ≠ c₀ → c ≠ c₁ → c ≠ c₂ → c ≠ c₃ →
-      ∀ u v : VSlot m m, pairAt X Y u = .col c → pairAt X Y v = .col c →
-        ColorConn X Y c u v)
-    (hnocross : ∀ delta : Int, ¬ FullMatchCross X Y delta)
-    (hb0 : Blocks2 X Y c₀) (hb1 : Blocks2 X Y c₁)
-    (hb2 : Blocks2 X Y c₂) (hb3 : Blocks2 X Y c₃) : False :=
-  no_wide_cross_F_at_most_three hd1 hmin hnq hsconn h01 h02 h03 h12 h13 h23
-    hreach hcolconn (fun delta hfc => absurd hfc (hnocross delta)) hb0 hb1 hb2 hb3
 
 /-- Contrapositive structural theorem for Square Regime 2:
     any hypothetical counterexample to `SquareRegime2BoundAt m dstar` must contain a
