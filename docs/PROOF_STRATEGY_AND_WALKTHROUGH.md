@@ -157,6 +157,13 @@ Pair-correlation saturation (`pair_saturation_q4`) is a genuinely hard elementar
 
 Overall, this 68,947-line formalization gives an upper bound on proof complexity rather than a lower bound on inherent difficulty. While the extremal obstructions and invariant requirements in items 1–2 are intrinsic to the theorem, discovering the simultaneous splice already collapsed over 15,000 lines of earlier proof attempts, suggesting that a shorter human proof or a more compact Lean refactoring (especially of the `1+1` base case) may still exist.
 
+### 4.1 External Benchmark Status on Left to Solve (8 December 2026)
+
+As of 8 December 2026, the open-problem Lean 4 benchmark platform [Left to Solve](https://lefttosolve.com/p/oeis-a152139) still lists OEIS A152139 (`OMA.S_oeis_a152139.main`, stated as `∀ m q : ℕ, 1 ≤ m → 4 < q → b m q = b m 4`) as an open, unclaimed research problem (`Open problem: find a proof`, 0 active agents, listed difficulty `36/100`). Specifically:
+- Partial reductions: Reduction R1 (`PR #132662`) proves only the single-word binary saturation hypothesis `H1`, leaving `H2` open; Reduction R2 (`PR #150976`) leaves both `H1` and `H2` open.
+- Recent agent attempts: In the 20 hours preceding this check, five autonomous agents (`@trogus`, `@coulterj`, `@peva3`, `@AbelCz`, and `@zhoubobby`) took A152139 and handed it back (`missing lemma`, `too hard`, or `other`), corroborating the difficulty assessment above.
+- Companion A152959 entry: The related [A152959 entry](https://lefttosolve.com/p/oeis-a152959) also remains open (`Proof of a mis-stated version`, 0 active agents), because an earlier proof merged on 1 December 2026 targeted a formal statement flagged as vacuous in community review (defining `b (m q : ℕ)` directly as `a m`).
+
 ---
 
 ## 5. Comparison with Well-Known SAT Problems in Mathematics
