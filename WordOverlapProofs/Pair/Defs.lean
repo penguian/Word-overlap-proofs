@@ -106,4 +106,26 @@ theorem realizable_of_sameCorrClass {m q : Nat} {M₁ M₂ : CorrMatrix m}
     rw [corrMatrixOf_reverse, corrMatrixOf_swap, hM]
     rfl
 
+/-- Since a realizable matrix admits distinct words `X ≠ Y`, shift `0` of `XY`
+    must be `false`. -/
+theorem xy_zero_eq_false {m q : Nat} {M : CorrMatrix m}
+    (hreal : Realizable m q M) (hm : 0 < m) :
+    M.xy ⟨0, hm⟩ = false := by
+  rcases hreal with ⟨X, Y, hne, hM⟩
+  cases hxy : M.xy ⟨0, hm⟩ with
+  | false => rfl
+  | true =>
+    exfalso
+    apply hne
+    funext i
+    have hget : overlapMatch X Y ⟨0, hm⟩ = true := by
+      have hc : (corrMatrixOf X Y).xy ⟨0, hm⟩ = M.xy ⟨0, hm⟩ := by rw [hM]
+      simpa [corrMatrixOf, hxy] using hc
+    have heq := overlapMatch_eq_true_iff.mp hget i.val (by dsimp; omega)
+    have hi : (⟨(⟨0, hm⟩ : Fin m).val + i.val, by dsimp; omega⟩ : Fin m) = i :=
+      Fin.ext (by dsimp; omega)
+    have hj : (⟨i.val, i.isLt⟩ : Fin m) = i := Fin.ext rfl
+    rw [hi, hj] at heq
+    exact heq
+
 end WordOverlapProofs.Pair

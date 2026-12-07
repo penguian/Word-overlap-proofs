@@ -1,12 +1,10 @@
 /-
-  Boundary distance, `minDist`-maximal vertex selection, reduction from
-  subset-free `M2_strong` to `g2_three_degenerate`, and zero-distance /
-  unbordered base theorems for `2`-word `G_2(M)`.
+  Boundary distance, `minDist`-maximal vertex selection, and reduction from
+  subset-free `M2_strong` to `g2_three_degenerate`.
 
   Zero external dependencies (Lean 4 core only), zero `sorry`.
 -/
 import WordOverlapProofs.Pair.HypergraphDefs
-import WordOverlapProofs.Pair.Regimes
 
 namespace WordOverlapProofs.Pair
 
