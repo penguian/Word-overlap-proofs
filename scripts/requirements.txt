@@ -1,0 +1,2 @@
+# Exploratory SAT script dependencies (not required for `lake build`).
+python-sat>=1.8

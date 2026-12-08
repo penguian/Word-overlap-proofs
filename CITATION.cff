@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+title: "Word-overlap-proofs: Lean 4 Core Proof of Pair-Correlation Alphabet Saturation at q = 4"
+message: "If you use this Lean 4 formalization or accompanying scripts, please cite it using the metadata from this file."
+type: software
+version: "0.1.0"
+date-released: "2026-12-08"
+license: MIT
+authors:
+  - family-names: Leopardi
+    given-names: Paul
+    affiliation: "Australian National University"
+    orcid: "https://orcid.org/0000-0003-2891-5969"
+keywords:
+  - combinatorics on words
+  - correlation matrix
+  - alphabet saturation
+  - 3-degenerate graph
+  - Lean 4
+  - OEIS A152139
+  - OEIS A152959
+abstract: >-
+  Machine-checked, zero-dependency Lean 4.36.0 core proof that the 2-edge subgraph G_2(M) of any realizable 2x2 pair correlation matrix is 3-degenerate (g2_three_degenerate) and that pair-correlation classes saturate at alphabet size q = 4 for every word length (pair_saturation_q4).

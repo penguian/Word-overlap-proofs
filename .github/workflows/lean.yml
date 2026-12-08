@@ -1,0 +1,108 @@
+name: Lean 4 Proof Verification
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install elan
+        run: |
+          curl -sSfL https://elan.lean-lang.org/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Build Lean 4 core proof
+        run: lake build
+
+      - name: Verify axioms for main theorems
+        run: |
+          output=$(lake env lean --stdin <<'EOF'
+          import WordOverlapProofs
+          #print axioms WordOverlapProofs.Pair.g2_three_degenerate
+          #print axioms WordOverlapProofs.Pair.pair_saturation_q4
+          EOF
+          )
+          echo "$output"
+          python3 - "$output" <<'PY'
+          import re, sys
+
+          text = sys.argv[1]
+          allowed = {"propext", "Classical.choice", "Quot.sound"}
+          targets = [
+              "WordOverlapProofs.Pair.g2_three_degenerate",
+              "WordOverlapProofs.Pair.pair_saturation_q4",
+          ]
+          for thm in targets:
+              m = re.search(rf"'{re.escape(thm)}'\s+depends on axioms:\s*\[([^\]]*)\]", text)
+              assert m, f"Missing #print axioms output for {thm}"
+              axioms = {a.strip() for a in m.group(1).split(",") if a.strip()}
+              assert axioms <= allowed and axioms, f"Unexpected axioms for {thm}: {axioms}"
+          print("AXIOM_AUDIT_PASSED")
+          PY
+
+      - name: Verify zero sorry, custom axiom, or maxHeartbeats overrides
+        run: |
+          python3 - <<'PY'
+          import pathlib, re
+
+          def strip_comments(src: str) -> str:
+              out = []
+              i, n = 0, len(src)
+              block_depth = 0
+              in_string = False
+              while i < n:
+                  if in_string:
+                      if src[i] == "\\" and i + 1 < n:
+                          out.append("  ")
+                          i += 2
+                          continue
+                      if src[i] == '"':
+                          in_string = False
+                      out.append(src[i])
+                      i += 1
+                  elif block_depth > 0:
+                      if src[i:i+2] == "/-":
+                          block_depth += 1
+                          out.append("  ")
+                          i += 2
+                      elif src[i:i+2] == "-/":
+                          block_depth -= 1
+                          out.append("  ")
+                          i += 2
+                      else:
+                          out.append("\n" if src[i] == "\n" else " ")
+                          i += 1
+                  elif src[i:i+2] == "/-":
+                      block_depth = 1
+                      out.append("  ")
+                      i += 2
+                  elif src[i:i+2] == "--":
+                      while i < n and src[i] != "\n":
+                          out.append(" ")
+                          i += 1
+                  else:
+                      if src[i] == '"':
+                          in_string = True
+                      out.append(src[i])
+                      i += 1
+              return "".join(out)
+
+          files = [pathlib.Path("WordOverlapProofs.lean")] + sorted(pathlib.Path("WordOverlapProofs").rglob("*.lean"))
+          pattern = re.compile(r"\b(sorry|axiom|maxHeartbeats)\b")
+          hits = []
+          for p in files:
+              clean = strip_comments(p.read_text(encoding="utf-8"))
+              for lineno, line in enumerate(clean.splitlines(), 1):
+                  if pattern.search(line):
+                      hits.append(f"{p}:{lineno}: {line.strip()}")
+          assert not hits, "Forbidden tokens found outside comments:\n" + "\n".join(hits)
+          print(f"PURITY_CHECK_PASSED ({len(files)} files)")
+          PY
