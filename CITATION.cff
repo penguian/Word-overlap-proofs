@@ -5,6 +5,7 @@ type: software
 version: "0.1.0"
 date-released: "2026-12-08"
 license: MIT
+repository-code: "https://github.com/penguian/Word-overlap-proofs"
 authors:
   - family-names: Leopardi
     given-names: Paul

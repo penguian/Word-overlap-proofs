@@ -99,8 +99,8 @@ Every module below compiles cleanly in Lean 4.36.0 core with zero external depen
 - [SingleStar.lean](../WordOverlapProofs/Pair/SingleStar.lean) (2,481 lines): defines `SingleStarInv` and `uvzV`, and normalizes single-star (`2H_single`, $|S| = 1$) pairs via `single_star_normalize`.
 - [SingleStarClose.lean](../WordOverlapProofs/Pair/SingleStarClose.lean) (2,749 lines): eliminates single-star core subcases via `H_cycle_three_colors` and `cross_neg_window_at_most_two`, proving `single_star_inv_at_most_three` and `single_star_at_most_three`.
 - [OneSidedReduce.lean](../WordOverlapProofs/Pair/OneSidedReduce.lean) (2,053 lines): contracts one-sided multi-star configurations via `one_sided_X_contract_to_single_star` and `rect_Y_contract_to_min` to reduced cores (`rect_state0_at_most_three`, `rect_state1_at_most_three`).
-- [OneSidedClose.lean](../WordOverlapProofs/Pair/OneSidedClose.lean) (3,119 lines): closes the short-$Y$ core (`rect_shortY_at_most_three`).
-- [OneSidedMain.lean](../WordOverlapProofs/Pair/OneSidedMain.lean) (2,759 lines): closes the remaining long-$Y$ case (`rect_longY_sub2_at_most_three`) and proves `one_sided_at_most_three`.
+- [OneSidedClose.lean](../WordOverlapProofs/Pair/OneSidedClose.lean) (3,119 lines): closes the short $Y$ core (`rect_shortY_at_most_three`).
+- [OneSidedMain.lean](../WordOverlapProofs/Pair/OneSidedMain.lean) (2,759 lines): closes the remaining long $Y$ case (`rect_longY_sub2_at_most_three`) and proves `one_sided_at_most_three`.
 
 ### 3.5 Layer 5: Two-Sided Rectangular Multi-Star Reduction and Main Assembly (29,247 lines)
 
