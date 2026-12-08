@@ -195,15 +195,15 @@ Even though no finite SAT run proves `pair_saturation_q4` for all $m$, SAT solve
 
 ```mermaid
 flowchart LR
-  C["Candidate Lemma or Subcase in Lean"] --> SAT["PySAT / CaDiCaL Bounded Check (m <= 16..27)"]
+  C["Candidate Lemma or Subcase in Lean"] --> SAT["PySAT / CaDiCaL Bounded Check (m <= 16..34; tuples to m_Y <= 250)"]
   SAT -->|"Model found"| CE["Counterexample reveals missing hypothesis"]
   CE -->|"Refine invariant"| C
   SAT -->|"Zero models"| PROOF["Extract UNSAT mechanism and prove in Lean 4"]
 ```
 
-- Screening peeling invariants: SAT scripts tested candidate degree bounds on $G_2(M)$, confirming both the sharpness of $3$-degeneracy (dense $3$-cores with $3n - 6$ edges and Zimin $3$-trees [@Zimin1984]) and the non-existence of $4$-cores up to bounded $m$.
-- Finding counterexamples to naive strategies: SAT searches discovered the $m = 4, 6, 7$ four-symbol forcing witnesses and the $m = 9$ $K_5$ counterexample against global letter merging.
-- Debugging contraction hypotheses: Before formalizing hard contraction subcases, fast SAT encodings tested whether candidate disjunctive conclusions left any surviving counterexamples, catching missing hypotheses (such as shell reachability or self-period bounds) immediately. Once identified, every argument was proved purely inside Lean 4 core with no SAT oracle trusted by the kernel.
+- Screening peeling invariants: SAT scripts tested candidate degree bounds on $G_2(M)$, confirming both the sharpness of $3$-degeneracy (dense $3$-cores with $3n - 6$ edges and Zimin $3$-trees [@Zimin1984]) and the non-existence of $4$-cores up to bounded $m \le 16$.
+- Refuting naive strategies alongside small-witness enumeration: While exhaustive Restricted Growth String enumeration (`verify_oeis.py`, `parallel_corr_search.py`) established the $m = 4, 6, 7$ four-symbol forcing witnesses and the $m = 9$ $K_5$ counterexample against global symbol merging, SAT searches refuted naive peeling invariants (`M1`, `M3`, boundary slot counting) and false intermediate lemmas.
+- Resolving contraction bottlenecks: Before formalizing hard contraction subcases, fast SAT encodings checked whether candidate disjunctive conclusions left surviving counterexamples. In the decisive final `R1_CX` bottleneck, structured PySAT checks up to $m_Y \le 250$ ruled out fixed small period tables (counterexample at $m_Y = 111$), Critical Factorisation ($m_Y = 120$), and single-word $Y$-contraction under a middle cross-match, validated zero counterexamples to the simultaneous splice `(r1X', r4Y')`, and surfaced a five-colour counterexample in the $q_0 < s < p_X$ regime that revealed the missing cross-block alternative needed for the acyclic five-level blocking-shift reduction. Once identified, every argument was proved purely inside Lean 4 core with zero SAT oracles or certificates in the finished proof.
 
 ---
 
