@@ -147,26 +147,26 @@ Equality components must not be confused with the \emph{global symbol-merging gr
 \begin{figure}[t]
 \centering
 \begin{tikzpicture}[
-  node distance=0.45cm and 0.45cm,
-  box/.style={draw=black!75, rounded corners=3pt, fill=blue!4, inner sep=4pt, align=left, font=\footnotesize},
+  box/.style={draw=black!75, rounded corners=3pt, fill=blue!4, inner sep=4pt, text width=4.35cm, minimum height=0.95cm, align=left, font=\footnotesize},
   >=Stealth
 ]
-  \node[box] (pair) {Word pair $(X, Y) \in \Word(m, q)^2$\\[-1pt] \scriptsize\id{X, Y : Word m q}};
-  \node[box, right=of pair] (mat) {$2\times 2$ Matrix $M(X, Y)$\\[-1pt] \scriptsize\id{CorrMatrix m} / $\{I, T, V, TV\}$};
-  \node[box, right=of mat] (e1) {$1$-bit graph $E_1(M) \implies \Sigma_m / {\sim_M}$\\[-1pt] \scriptsize\id{SameComp}, \id{Component M}};
-  \node[box, below=0.75cm of pair] (hm) {$0$-shift hypergraph $\mathcal{H}(M)$\\[-1pt] \scriptsize\id{ValidHypergraphColoring}};
-  \node[box, right=of hm] (g2) {$2$-edge subgraph $G_2(M)$\\[-1pt] \scriptsize\id{G2Edge M C1 C2}};
-  \node[box, right=of g2] (sat) {SAT / C / RGS encodings\\[-1pt] \scriptsize\id{rep[p,r]}, \id{edgeS}, \id{minDist}};
+  \node[box] (pair) at (0, 0) {Word pair $(X, Y) \in \Word(m, q)^2$\\[-1pt] \scriptsize\id{X, Y : Word m q}};
+  \node[box] (mat)  at (5.4, 0) {$2\times 2$ Matrix $M(X, Y)$\\[-1pt] \scriptsize\id{CorrMatrix m} / $\{I, T, V, TV\}$};
+  \node[box] (e1)   at (10.8, 0) {$1$-bit graph $E_1(M) \implies \Sigma_m / {\sim_M}$\\[-1pt] \scriptsize\id{SameComp}, \id{Component M}};
+
+  \node[box] (hm)   at (0, -1.85) {$0$-shift hypergraph $\mathcal{H}(M)$\\[-1pt] \scriptsize\id{ValidHypergraphColoring}};
+  \node[box] (g2)   at (5.4, -1.85) {$2$-edge subgraph $G_2(M)$\\[-1pt] \scriptsize\id{G2Edge M C1 C2}};
+  \node[box] (sat)  at (10.8, -1.85) {SAT / C / RGS encodings\\[-1pt] \scriptsize\id{rep[p,r]}, \id{edgeS}, \id{minDist}};
 
   \draw[->, thick] (pair) -- (mat);
   \draw[->, thick] (mat) -- (e1);
-  \draw[->, thick] (e1) -- (sat);
-  \draw[->, thick] (e1.south) |- ([yshift=0.32cm]hm.north) -- (hm.north);
+  \draw[->, thick] (e1.south) -- (sat.north);
+  \draw[->, thick] ([yshift=-0.42cm]e1.south) -| (hm.north);
   \draw[->, thick] (hm) -- (g2);
   \draw[->, thick] (g2) -- (sat);
 
-  \node[draw=black!50, dashed, rounded corners=3pt, fill=gray!5, inner sep=5pt, below=0.55cm of g2, xshift=-0.1cm] (ex) {
-    \begin{minipage}{0.92\textwidth}
+  \node[draw=black!50, dashed, rounded corners=3pt, fill=gray!5, inner sep=5pt, below=0.55cm of g2] (ex) {
+    \begin{minipage}{14.9cm}
     \footnotesize Worked example at $m = 4$ (\id{X\_m4 = abcb}, \id{Y\_m4 = bcbd} in \id{Witnesses.lean}):\\
     $M = \bigl[\begin{smallmatrix} 1000 & 0101 \\ 0000 & 1000 \end{smallmatrix}\bigr]$.
     $1$-bits $M_{XY}(1) = 1$ ($x_1 = y_0,\ x_2 = y_1,\ x_3 = y_2$) and $M_{XY}(3) = 1$ ($x_3 = y_0$) partition $\Sigma_4$ into four components:
@@ -233,7 +233,7 @@ Table~\ref{tab:correspondence} summarizes the dictionary across mathematical, Le
 \caption{Dictionary connecting mathematical objects, Lean~4 declarations, and Python/C code.}\label{tab:correspondence}
 \footnotesize
 \setlength{\tabcolsep}{4pt}
-\begin{tabular}{@{}p{0.28\textwidth}p{0.34\textwidth}p{0.32\textwidth}@{}}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.28\textwidth}>{\raggedright\arraybackslash}p{0.34\textwidth}>{\raggedright\arraybackslash}p{0.32\textwidth}@{}}
 \toprule
 Mathematical object & Lean~4 declaration & Python / C representation \\
 \midrule
@@ -266,32 +266,36 @@ The formalization proves both $3$-degeneracy of the $2$-edge graph (\id{g2\_thre
 \begin{figure}[t]
 \centering
 \begin{tikzpicture}[
-  node distance=0.42cm and 0.45cm,
   box/.style={draw=black!75, rounded corners=3pt, fill=blue!4, inner sep=4pt, align=center, font=\footnotesize},
   leaf/.style={draw=green!45!black, rounded corners=3pt, fill=green!5, inner sep=4pt, align=center, font=\footnotesize},
   >=Stealth
 ]
-  \node[box] (mat) {Realizable $M$ over $[q]$\\ \scriptsize(\id{Realizable m q M})};
-  \node[box, right=of mat] (greed) {Boundary-distance ordering\\ \scriptsize(\id{VisibilityBridge})};
-  \node[box, right=of greed] (vis) {Pattern-word bound\\ \scriptsize(\id{SquareRegime2BoundAt})};
+  \node[box, text width=4.35cm] (mat)   at (0, 0)    {Realizable $M$ over $[q]$\\ \scriptsize(\id{Realizable m q M})};
+  \node[box, text width=4.35cm] (greed) at (5.5, 0)  {Boundary-distance ordering\\ \scriptsize(\id{VisibilityBridge})};
+  \node[box, text width=4.35cm] (vis)   at (11.0, 0) {Pattern-word bound\\ \scriptsize(\id{SquareRegime2BoundAt})};
 
-  \node[leaf, below=0.55cm of mat] (easy) {Shell closures: $d^* = 0$ or $m \le 2d^* + 2$\\ \scriptsize(\id{VisibilityHorizon}, \id{VisibilityBridge})};
-  \node[leaf, below=0.55cm of greed] (nocf) {No wide cross-match\\ \scriptsize(\id{no\_wide\_cross\_F\_at\_most\_three})};
-  \node[leaf, below=0.55cm of vis] (onesided) {One-sided stars\\ \scriptsize(\id{one\_sided\_at\_most\_three})};
+  \node[leaf, text width=4.45cm] (easy)     at (0, -2.15)    {Shell closures ($d^* = 0$ or $m \le 2d^* + 2$)\\ \scriptsize(\id{VisibilityHorizon}, \id{VisibilityBridge})};
+  \node[leaf, text width=4.45cm] (nocf)     at (5.5, -2.15)  {No wide cross-match\\ \scriptsize(\id{no\_wide\_cross\_F\_at\_most\_three})};
+  \node[leaf, text width=4.45cm] (onesided) at (11.0, -2.15) {One-sided stars\\ \scriptsize(\id{one\_sided\_at\_most\_three})};
 
-  \node[box, below=0.6cm of nocf] (rect) {Rectangular multi-star lift ($|S| \ge 3$)\\ \scriptsize(\id{RectTwoSidedInv}, triggers \id{R1}--\id{R5})};
-  \node[box, right=0.55cm of rect] (p11) {Rectangular $1{+}1$ impossibility\\ \scriptsize(\id{TwoSidedPair11Rect})};
-  \node[leaf, below=0.55cm of rect, xshift=1.8cm] (main) {Unconditional closure of Theorem~\ref{thm:main}\\ \scriptsize(\id{TwoSidedMain}, \id{Hypergraph})};
+  \node[box, text width=4.8cm] (rect) at (2.75, -4.35)  {Rectangular multi-star lift ($|S| \ge 3$)\\ \scriptsize(\id{RectTwoSidedInv}, triggers \id{R1}--\id{R5})};
+  \node[box, text width=4.5cm] (p11)  at (10.75, -4.35) {Rectangular $1{+}1$ impossibility\\ \scriptsize(\id{TwoSidedPair11Rect})};
+
+  \node[leaf, text width=5.2cm] (main) at (6.75, -5.95) {Unconditional closure of Theorem~\ref{thm:main}\\ \scriptsize(\id{TwoSidedMain}, \id{Hypergraph})};
 
   \draw[->, thick] (mat) -- (greed);
   \draw[->, thick] (greed) -- (vis);
-  \draw[->, thick] (vis.south) |- ([yshift=0.22cm]easy.north) -- (easy.north);
-  \draw[->, thick] (vis.south) |- ([yshift=0.22cm]nocf.north) -- (nocf.north);
-  \draw[->, thick] (vis) -- (onesided);
-  \draw[->, thick] (nocf.south) -- (rect.north);
-  \draw[->, thick] (rect) -- node[above, font=\scriptsize] {strong ind.\ $m_X{+}m_Y$} (p11);
-  \draw[->, thick] (p11.south) |- (main.east);
+
+  \coordinate (bus) at (11.0, -0.95);
+  \draw[->, thick] (vis.south) -- (onesided.north);
+  \draw[->, thick] (bus) -| (nocf.north);
+  \draw[->, thick] (bus) -| (easy.north);
+  \draw[->, thick] (bus) -| (rect.north);
+  \node[fill=white, inner sep=1.5pt, font=\scriptsize] at (2.75, -3.25) {two-sided, wide cross};
+
+  \draw[->, thick] (rect.east) -- node[above=2pt, font=\scriptsize] {strong ind.\ $m_X + m_Y$} (p11.west);
   \draw[->, thick] (rect.south) |- (main.west);
+  \draw[->, thick] (p11.south) |- (main.east);
 \end{tikzpicture}
 \caption{Five-step reduction architecture settling both parts of Theorem~\ref{thm:main} in Lean~4 core.}\label{fig:proof-arch}
 \end{figure}
@@ -315,7 +319,7 @@ The self-period contraction on $X$ (\id{rect\_r1\_cx\_contract}) requires specia
   \item Long $Y$-period ($m_Y < 2 q_0$) with a middle cross-word full match: splicing $q_0$ out of both $X$ and $Y$ simultaneously decreases $m_X + m_Y$ by $2 q_0$ and preserves all four blocked colours along an acyclic five-level reduction hierarchy (\id{TwoSidedMultiR1Splice}).
 \end{itemize}
 
-\subsection*{Step 5: Minimal Two-Sided $1{+}1$ Base Case and Main Assembly}
+\subsection*{Step 5: Minimal Two-Sided \texorpdfstring{$1{+}1$}{1+1} Base Case and Main Assembly}
 By strong induction on $m_X + m_Y$ (\id{rect\_two\_sided\_false}), repeated rectangular contractions either terminate in a direct contradiction or reduce the total star count to a minimal two-sided $1{+}1$ pair with one star in $X$ and one star in $Y$ over arbitrary (possibly unequal) lengths $(m_X, m_Y)$. Unique stars fix a rigid alignment between $X$ and $Y$ (\id{Rect11Norm}, \id{RectBlocksDisp11}), reducing every blocking shift to boundary displacements that cannot simultaneously accommodate four colours (\id{rect\_two\_sided\_11\_false}). Substituting the unconditional contraction theorems into the master induction establishes the pure-word bound (\id{square\_regime2\_bound}), which discharges both parts of Theorem~\ref{thm:main} in full generality (\id{g2\_three\_degenerate}, \id{pair\_saturation\_q4}).
 
 \section{Lean 4 Core Formalization and Verification Audit}\label{sec:lean-audit}
@@ -327,7 +331,7 @@ At commit \id{f0c93f5}, the Lean~4 library consists of 34 files totalling 68,947
 \caption{Dependency layers and module sizes of the Lean~4 library at commit \id{f0c93f5}.}\label{tab:lean-layers}
 \footnotesize
 \setlength{\tabcolsep}{5pt}
-\begin{tabular}{@{}l p{0.68\textwidth} r@{}}
+\begin{tabular}{@{}l >{\raggedright\arraybackslash}p{0.68\textwidth} r@{}}
 \toprule
 Layer & Modules (line counts) & Total lines \\
 \midrule
@@ -419,7 +423,7 @@ While deciding realizability of a single correlation matrix shares the finite co
 \caption{Comparison between pair-correlation saturation and landmark SAT-assisted results.}\label{tab:sat-compare}
 \footnotesize
 \setlength{\tabcolsep}{4pt}
-\begin{tabular}{@{}p{0.23\textwidth}p{0.22\textwidth}p{0.22\textwidth}p{0.25\textwidth}@{}}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.23\textwidth}>{\raggedright\arraybackslash}p{0.22\textwidth}>{\raggedright\arraybackslash}p{0.22\textwidth}>{\raggedright\arraybackslash}p{0.25\textwidth}@{}}
 \toprule
 Problem & Domain & Finiteness & Verification artifact \\
 \midrule
@@ -451,7 +455,7 @@ Methodologically, the proof of Theorem~\ref{thm:main} lies inside the convex hul
 
 \section{Glossary}\label{sec:glossary}
 
-\begin{longtable}{@{}p{0.27\textwidth}p{0.68\textwidth}@{}}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.27\textwidth}p{0.68\textwidth}@{}}
 \caption{Alphabetical glossary of mathematical, algorithmic, and Lean~4 terms.}\label{tab:glossary}\\
 \toprule
 Term & Meaning in \id{Word-overlap-proofs} \\
@@ -500,7 +504,7 @@ Zimin words & Recursively defined words $Z_1 = bcb$, $Z_k = Z_{k-1} c_k Z_{k-1}$
 
 {\footnotesize
 \setlength{\tabcolsep}{4pt}
-\begin{longtable}{@{}p{0.20\textwidth}p{0.41\textwidth}p{0.33\textwidth}@{}}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.20\textwidth}>{\raggedright\arraybackslash}p{0.41\textwidth}>{\raggedright\arraybackslash}p{0.33\textwidth}@{}}
 \caption{Summary of mathematical symbols and corresponding codebase identifiers.}\label{tab:symbols}\\
 \toprule
 Symbol & Meaning & Code identifier \\
