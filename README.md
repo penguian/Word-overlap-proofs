@@ -4,12 +4,13 @@ Machine-checked Lean 4.36.0 core formalization settling two open combinatorics-o
 
 - `g2_three_degenerate` ([Hypergraph.lean](WordOverlapProofs/Pair/Hypergraph.lean)): For every finite alphabet size $q$, every length $m \ge 1$, and every $q$-realizable $2 \times 2$ pair correlation matrix $M$, the induced $2$-edge subgraph $G_2(M)$ on equality components is $3$-degenerate.
 - `pair_saturation_q4` ([Hypergraph.lean](WordOverlapProofs/Pair/Hypergraph.lean)): Leopardi's $q = 4$ pair-correlation saturation conjecture (OEIS [A152139](https://oeis.org/A152139) / [A152959](https://oeis.org/A152959)) — every realizable $2 \times 2$ correlation matrix over any finite alphabet $[q]$ is already realizable over $[4]$, so $b(m, q) = b(m, 4)$ for all $q > 4$ and all $m \ge 1$.
+- Constructive consequences ([VisibilityBridge.lean](WordOverlapProofs/Pair/VisibilityBridge.lean), [TwoSidedMain.lean](WordOverlapProofs/Pair/TwoSidedMain.lean)): the same boundary-distance visibility proof establishes the uniform elimination bound `pair_m2_strong_of_regime2` (`M2_strong`), proves the unequal-length rectangular pattern-word impossibility `rect_two_sided_false`, and yields a deterministic, backtrack-free $O(m^3)$ greedy $4$-colouring algorithm (`extend_validPartialColoring_of_regime2`) along non-decreasing `compMinDist`.
 
 The repository compiles cleanly (`lake build`, 70 jobs) in Lean `v4.36.0` core across 34 Lean files (68,947 lines) with zero Mathlib dependencies, zero `sorry` placeholders, zero custom `axiom` declarations, zero `maxHeartbeats` overrides, zero compiler warnings, and a 503-line trusted definition base.
 
 ## Reading Map
 
-- [word_overlap_pair_saturation.tex](paper/word_overlap_pair_saturation.tex): Mathematical working draft containing formal definitions, Theorem 1.1, the five-step proof sketch, computational SAT/C tables, comparison with landmark SAT proofs, proof complexity assessment, external benchmark status, glossary, symbol table, and verified bibliography ([references.bib](paper/references.bib), [citation_evidence.md](paper/citation_evidence.md)).
+- [word_overlap_pair_saturation.tex](paper/word_overlap_pair_saturation.tex): Mathematical working draft containing formal definitions, Theorem 1.1, the constructive greedy $4$-colouring corollary, the five-step proof sketch, computational SAT/C tables, comparison with landmark SAT proofs, proof complexity assessment, external benchmark status, open problems, glossary, symbol table, and verified bibliography ([references.bib](paper/references.bib), [citation_evidence.md](paper/citation_evidence.md)).
 - [CODEBASE_WALKTHROUGH.md](docs/CODEBASE_WALKTHROUGH.md): Lean developer guide containing GitHub-rendered Mermaid architecture diagrams, clickable 34-file module index with exported declarations, verification audit, six-phase git history, and SAT-oracle diagnostic workflow.
 
 ## Lean 4 Library Architecture
