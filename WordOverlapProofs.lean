@@ -24,6 +24,7 @@ import WordOverlapProofs.Pair.OneSidedMain
 import WordOverlapProofs.Pair.TwoSidedPair11Rect
 import WordOverlapProofs.Pair.TwoSidedMultiDefs
 import WordOverlapProofs.Pair.TwoSidedMulti
+import WordOverlapProofs.Pair.SegmentTransfer
 import WordOverlapProofs.Pair.TwoSidedMultiR2
 import WordOverlapProofs.Pair.TwoSidedMultiR3
 import WordOverlapProofs.Pair.TwoSidedMultiR5
