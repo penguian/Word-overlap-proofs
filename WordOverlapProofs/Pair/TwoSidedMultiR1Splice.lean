@@ -91,8 +91,8 @@ private theorem r1_huniq_YX {mX mY q dstar pX q₀ : Nat}
   intro a b hab hsca hscb hga hgb hsame
   have hq0_ge : 2 ≤ q₀ := by have := hSY.1; omega
   have hpX_le : pX ≤ mX := by have := hXX.2.1; omega
-  have hsc_a : StarCrossShift X Y (-a) := r3c2_starCrossShift_swap hsca
-  have hsc_b : StarCrossShift X Y (-b) := r3c2_starCrossShift_swap hscb
+  have hsc_a : StarCrossShift X Y (-a) := starCrossShift_swap hsca
+  have hsc_b : StarCrossShift X Y (-b) := starCrossShift_swap hscb
   have hg_a : HitsGap mX mY pX (-a) := ⟨by dsimp [HitsGap] at hga ⊢; omega,
     by dsimp [HitsGap] at hga ⊢; omega⟩
   have hg_b : HitsGap mX mY pX (-b) := ⟨by dsimp [HitsGap] at hgb ⊢; omega,
@@ -164,7 +164,7 @@ private theorem r1_min_new {mX mY q dstar dM q₀ : Nat}
     (hmin : HasMinStarDist2 X Y dstar) (hSY : StarYYShift Y dstar q₀)
     (hfcM : FullMatchCross X Y (dM : Int)) :
     HasMinStarDist2 (r1X' dM q₀ hdM_M hq0_le X) (r4Y' q₀ Y) dstar := by
-  have hrem := r3c2_rem_ge hmin hSY
+  have hrem := starYYShift_rem_ge hmin hSY
   have hSY' := hSY
   rcases hSY' with ⟨_, _, hq0_fm, j_st, hj_st_bnd, hst_j⟩
   have hjd_st : dstar ≤ j_st := by
@@ -501,7 +501,7 @@ private theorem r1_P4_GY_exit {mX mY q dstar pX q₀ dM : Nat}
     ∃ d : Int, d ≠ (dM : Int) ∧ FullMatchCross X Y d ∧
       0 ≤ (g : Int) + d ∧ (g : Int) + d < mX ∧
       ((d < 0 ∧ d ≤ (dM : Int) - q₀) ∨ ((mX : Int) - mY < d ∧ (dM : Int) + q₀ ≤ d)) := by
-  have hrem := r3c2_rem_ge hinv.hmin hSY
+  have hrem := starYYShift_rem_ge hinv.hmin hSY
   have hSY' := hSY
   rcases hSY' with ⟨_, _, _, j_st, hj_st_bnd, hst_j⟩
   have hdj_st : dstar ≤ j_st := by
@@ -634,7 +634,7 @@ private theorem r1_gap_trio_isolated {mX mY q dstar pX q₀ dM : Nat}
     {dL : Int} (hdL_neg : dL < 0) (hfcL : FullMatchCross X Y dL)
     (hxd_lo : mY - q₀ ≤ (g : Int) + dL) (hxd_hi : (g : Int) + dL < mX) :
     False := by
-  have hrem := r3c2_rem_ge hinv.hmin hSY
+  have hrem := starYYShift_rem_ge hinv.hmin hSY
   have hSY' := hSY
   rcases hSY' with ⟨_, _, _, j_st, hj_st_bnd, hst_j⟩
   have hdj_st : dstar ≤ j_st := by
@@ -780,7 +780,7 @@ private theorem r1_midX_deg0_isolated {mX mY q dstar pX q₀ dM : Nat}
     (hx_sc : X ⟨x, hx_mX⟩ = .star ∨ X ⟨x, hx_mX⟩ = .col c)
     (hno_cross : ∀ d : Int, d < 0 → FullMatchCross X Y d → ¬ (0 ≤ (x : Int) - d ∧ (x : Int) - d < mY)) :
     False := by
-  have hrem := r3c2_rem_ge hinv.hmin hSY
+  have hrem := starYYShift_rem_ge hinv.hmin hSY
   have hSY' := hSY
   rcases hSY' with ⟨_, _, _, j_st, hj_st_bnd, hst_j⟩
   have hstep_out : ∀ a b : VSlot mX mY, FullMatchEdge X Y a b →
@@ -1072,7 +1072,7 @@ private theorem r1_reach2_transfer {mX mY q dstar pX q₀ dM : Nat}
       HitsGap mX mY pX d₁ → HitsGap mX mY pX d₂ → ¬ SameRegion mX mY d₁ d₂)
     {v : VSlot mX mY} (hr : Reach2 X Y dstar v) :
     R1ReachProp dstar dM q₀ hdM_M hq0_le X Y v := by
-  have hrem := r3c2_rem_ge hinv.hmin hSY
+  have hrem := starYYShift_rem_ge hinv.hmin hSY
   have hq0_fm : FullMatch1 Y q₀ := hSY.2.2.1
   have hnq_new := r1_hnq_new hdM_M hq0_le hinv.hnq
   induction hr with
@@ -1415,7 +1415,7 @@ private theorem r1_starConn_transfer {mX mY q dstar pX q₀ dM : Nat}
       pairAt (r1X' dM q₀ hdM_M hq0_le X) (r4Y' q₀ Y) u = .star →
       pairAt (r1X' dM q₀ hdM_M hq0_le X) (r4Y' q₀ Y) v = .star →
       SoftStarConn (r1X' dM q₀ hdM_M hq0_le X) (r4Y' q₀ Y) u v := by
-  have hrem := r3c2_rem_ge hinv.hmin hSY
+  have hrem := starYYShift_rem_ge hinv.hmin hSY
   have hq0_fm : FullMatch1 Y q₀ := hSY.2.2.1
   have hstar_at : ∀ {a b : VSlot mX mY}, StarConn X Y a b → pairAt X Y b = .star := by
     intro a b hc; induction hc with | refl h => exact h | step _ _ h => exact h
@@ -1734,7 +1734,7 @@ private theorem r1_blocksCross_sub2_pair_chain {mX mY q dM q₀ : Nat}
   have hdel_eq : (delta.toNat : Int) = delta := by omega
   have hs_eq : (s : Int) = delta - dR := by dsimp [s]; omega
   obtain ⟨k, hk1, hk_le, hk_lt, hprev, hkmul⟩ :=
-    r3c2_min_step_back (x := y₀) (r := s) (l := mY - q₀) hs0 hy0_lo hk_ex
+    min_step_back (x := y₀) (r := s) (l := mY - q₀) hs0 hy0_lo hk_ex
   have hkm1_le : (k - 1) * s ≤ k * s := Nat.mul_le_mul_right s (by omega)
   have hk_m1 : k * s = (k - 1) * s + s := hkmul.symm
   have hchain : ∀ (t a : Nat) (_ : a + t * s < y₀),
@@ -1812,7 +1812,7 @@ private theorem r1_blocksCross_sub3_pair_chain {mX mY q dM q₀ : Nat}
   have hdR_eq : (dR.toNat : Int) = dR := by omega
   have hs_eq : (s : Int) = dR - delta := by dsimp [s]; omega
   obtain ⟨k, hk1, hk_le, hk_lt, hprev, hkmul⟩ :=
-    r3c2_min_step_back (x := y₀) (r := s) (l := mY - q₀) hs0 hy0_lo hk_ex
+    min_step_back (x := y₀) (r := s) (l := mY - q₀) hs0 hy0_lo hk_ex
   have hkm1_le : (k - 1) * s ≤ k * s := Nat.mul_le_mul_right s (by omega)
   have hk_m1 : k * s = (k - 1) * s + s := hkmul.symm
   have hchain : ∀ (t a : Nat) (_ : a + t * s < y₀),
@@ -1884,7 +1884,7 @@ private theorem r1_blocksCross_neg_le {mX mY q dstar pX q₀ dM : Nat}
     {delta : Int} (hdel_neg : delta < 0) (hdel_le : delta ≤ (dM : Int) - q₀)
     (hbc : BlocksCross X Y c delta) :
     Blocks2 (r1X' dM q₀ hdM_M hq0_le X) (r4Y' q₀ Y) c := by
-  have hrem := r3c2_rem_ge hinv.hmin hSY
+  have hrem := starYYShift_rem_ge hinv.hmin hSY
   have hq0_fm : FullMatch1 Y q₀ := hSY.2.2.1
   have hq0_pos : 0 < q₀ := by omega
   by_cases hex_lo : ∃ (x : Nat) (hx : x < mX) (y : Nat) (hy : y < mY),
@@ -2206,7 +2206,7 @@ private theorem r1_blocks1_X_straddle_lower {mX mY q dstar pX q₀ dM s : Nat}
     (hfc_add : FullMatchCross X Y ((dM : Int) + s))
     (hbx : Blocks1 X c s) :
     dM + q₀ ≤ s := by
-  have hrem := r3c2_rem_ge hinv.hmin hSY
+  have hrem := starYYShift_rem_ge hinv.hmin hSY
   have hdM_lt_s : dM < s := Classical.byContradiction fun hle => by
     have heq := r1_P1_unique_mid hinv.hd1 hXX hinv.hstarY hSY hpX_rem_lt hdM_M hscM hgap_uniq
       (d := (dM : Int) - s) (by omega) (by omega) hfc_sub
@@ -2267,7 +2267,7 @@ private theorem r1_blocks1_X_reduce_high {mX mY q dstar pX q₀ dM : Nat}
     {s : Nat} (hs_gt_M : (mX : Int) - mY < (s : Int)) (hs_ge_q0 : q₀ ≤ s)
     (hbx : Blocks1 X c s) :
     Blocks2 (r1X' dM q₀ hdM_M hq0_le X) (r4Y' q₀ Y) c := by
-  have hrem := r3c2_rem_ge hinv.hmin hSY
+  have hrem := starYYShift_rem_ge hinv.hmin hSY
   have hq0_fm : FullMatch1 Y q₀ := hSY.2.2.1
   have hmY_lt_mX : mY < mX := Classical.byContradiction fun hle => by
     have heq : mX = mY := by omega
@@ -2376,7 +2376,7 @@ private theorem r1_blocks1_Y_reduce {mX mY q dstar pX q₀ dM : Nat}
       HitsGap mX mY pX d₁ → HitsGap mX mY pX d₂ → ¬ SameRegion mX mY d₁ d₂)
     {s : Nat} (hby : Blocks1 Y c s) :
     Blocks2 (r1X' dM q₀ hdM_M hq0_le X) (r4Y' q₀ Y) c := by
-  have hrem := r3c2_rem_ge hinv.hmin hSY
+  have hrem := starYYShift_rem_ge hinv.hmin hSY
   have hq0_fm : FullMatch1 Y q₀ := hSY.2.2.1
   have hs0 : 0 < s := hby.1
   have hs_mY : s < mY := hby.2.1
@@ -2733,7 +2733,7 @@ private theorem r1_blocksCross_mid_hi {mX mY q dstar pX q₀ dM : Nat}
     {delta : Int} (hdel_ge : (dM : Int) + q₀ ≤ delta) (hdel_le : delta ≤ (mX : Int) - mY)
     (hbc : BlocksCross X Y c delta) :
     Blocks2 (r1X' dM q₀ hdM_M hq0_le X) (r4Y' q₀ Y) c := by
-  have hrem := r3c2_rem_ge hinv.hmin hSY
+  have hrem := starYYShift_rem_ge hinv.hmin hSY
   have hq0_fm : FullMatch1 Y q₀ := hSY.2.2.1
   by_cases hex_lo : ∃ (x : Nat) (hx : x < mX) (y : Nat) (hy : y < mY),
       (x : Int) - delta = y ∧
@@ -2874,7 +2874,7 @@ private theorem r1_blocksCross_reduce {mX mY q dstar pX q₀ dM : Nat}
       HitsGap mX mY pX d₁ → HitsGap mX mY pX d₂ → ¬ SameRegion mX mY d₁ d₂)
     {delta : Int} (hbc : BlocksCross X Y c delta) :
     Blocks2 (r1X' dM q₀ hdM_M hq0_le X) (r4Y' q₀ Y) c := by
-  have hrem := r3c2_rem_ge hinv.hmin hSY
+  have hrem := starYYShift_rem_ge hinv.hmin hSY
   have hq0_fm : FullMatch1 Y q₀ := hSY.2.2.1
   by_cases h_eq : delta = (dM : Int)
   · exfalso
@@ -2990,7 +2990,7 @@ private theorem r1_blocks1_X_reduce {mX mY q dstar pX q₀ dM : Nat}
       HitsGap mX mY pX d₁ → HitsGap mX mY pX d₂ → ¬ SameRegion mX mY d₁ d₂)
     {s : Nat} (hbx : Blocks1 X c s) :
     Blocks2 (r1X' dM q₀ hdM_M hq0_le X) (r4Y' q₀ Y) c := by
-  have hrem := r3c2_rem_ge hinv.hmin hSY
+  have hrem := starYYShift_rem_ge hinv.hmin hSY
   have hq0_fm : FullMatch1 Y q₀ := hSY.2.2.1
   have hs0 : 0 < s := hbx.1
   by_cases hs_lt_q0 : s < q₀
@@ -3237,7 +3237,7 @@ theorem rect_r1_e1e2_contract {mX mY q dstar pX q₀ : Nat}
       have hdM_eq : (dM : Int) = d_int := by dsimp [dM]; omega
       have hdM_M : dM + mY ≤ mX := by omega
       have hscM : StarCrossShift X Y (dM : Int) := by rwa [hdM_eq]
-      have hrem := r3c2_rem_ge hinv.hmin hSY
+      have hrem := starYYShift_rem_ge hinv.hmin hSY
       have hq0_pos : 0 < q₀ := by omega
       have hq0_le : q₀ ≤ mY := by omega
       have hq0_fm : FullMatch1 Y q₀ := hSY.2.2.1

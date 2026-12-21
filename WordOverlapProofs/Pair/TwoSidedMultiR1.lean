@@ -1346,18 +1346,6 @@ private theorem r1_blocksCross_of_d2p_m1_case2 {mX mY q pX : Nat} {X : PWord mX 
     rw [hX, hXY]
     exact hwY
 
-private theorem r1_fullMatchEdge_symm {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
-    {u v : VSlot mX mY} (h : FullMatchEdge X Y u v) : FullMatchEdge X Y v u := by
-  rcases h with ⟨i₁, i₂, p, hp, hfm, heq, h1 | h1⟩ |
-    ⟨j₁, j₂, p, hp, hfm, heq, h1 | h1⟩ |
-    ⟨i, j, d, hfc, hrel, h1 | h1⟩
-  · exact Or.inl ⟨i₁, i₂, p, hp, hfm, heq, Or.inr ⟨h1.2, h1.1⟩⟩
-  · exact Or.inl ⟨i₁, i₂, p, hp, hfm, heq, Or.inl ⟨h1.2, h1.1⟩⟩
-  · exact Or.inr (Or.inl ⟨j₁, j₂, p, hp, hfm, heq, Or.inr ⟨h1.2, h1.1⟩⟩)
-  · exact Or.inr (Or.inl ⟨j₁, j₂, p, hp, hfm, heq, Or.inl ⟨h1.2, h1.1⟩⟩)
-  · exact Or.inr (Or.inr ⟨i, j, d, hfc, hrel, Or.inr ⟨h1.2, h1.1⟩⟩)
-  · exact Or.inr (Or.inr ⟨i, j, d, hfc, hrel, Or.inl ⟨h1.2, h1.1⟩⟩)
-
 private theorem r1_starConn_snd {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
     {u v : VSlot mX mY} (h : StarConn X Y u v) : pairAt X Y v = .star := by
   induction h with
@@ -1600,9 +1588,9 @@ private theorem r1_reach2_exit_edge {mX mY q dstar : Nat} {X : PWord mX q} {Y : 
     have hpeq : pairAt X Y u = pairAt X Y v := r1_fullMatchEdge_pairAt_eq he
     by_cases hQu : Q u
     · obtain ⟨v₀, w₀, hpath, he₀, hnotQ, hpa⟩ := ih hQu
-      refine ⟨v₀, w₀, r1_edgePath_prepend hQw (r1_fullMatchEdge_symm he) hpath, he₀, hnotQ, ?_⟩
+      refine ⟨v₀, w₀, r1_edgePath_prepend hQw (fullMatchEdge_symm he) hpath, he₀, hnotQ, ?_⟩
       rw [hpa, hpeq]
-    · exact ⟨v, u, R1EdgePath.refl hQw, r1_fullMatchEdge_symm he, hQu, rfl⟩
+    · exact ⟨v, u, R1EdgePath.refl hQw, fullMatchEdge_symm he, hQu, rfl⟩
 
 private theorem r1_edgePath_end {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
     {P : VSlot mX mY → Prop} {u v : VSlot mX mY} (hp : R1EdgePath X Y P u v) : P v := by

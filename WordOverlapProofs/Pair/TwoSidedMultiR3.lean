@@ -1,4 +1,4 @@
-import WordOverlapProofs.Pair.TwoSidedMulti
+import WordOverlapProofs.Pair.SegmentTransfer
 
 /-!
 # Two-Sided Rectangular Multi-Star Reduction: R3_C2 Core Infrastructure
@@ -1195,13 +1195,6 @@ def R3Case1 {mX mY q : Nat} (X : PWord mX q) (Y : PWord mY q) : Prop :=
     (∀ p : Nat, 0 < p → FullMatch1 X p → d₂ < (p : Int)) ∧
     (∀ p : Nat, 0 < p → FullMatch1 Y p → mY - (mX - d₂.toNat) ≤ p)
 
-private theorem r3_starCrossShift_swap {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
-    {d : Int} (h : StarCrossShift X Y d) : StarCrossShift Y X (-d) := by
-  rcases h with ⟨hfc, i, j, hij, hi, hj⟩
-  refine ⟨⟨fun hm => hfc.1 hm.symm |> fun hne => by omega, fun y hy x hx hrel => ?_⟩,
-    j, i, by omega, hj, hi⟩
-  exact (hfc.2 x hx y hy (by omega)).symm
-
 private theorem r3_fullMatch1_of_reverse {m q p : Nat} {W : PWord m q}
     (hfm : FullMatch1 W.reverse p) : FullMatch1 W p := by
   intro j hj
@@ -1295,8 +1288,8 @@ theorem r3_case_split {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
       rcases hgap2' with ⟨hgap2_L, hgap2_R⟩
       rcases hsame' with ⟨hd1_neg, hd2_neg⟩ | ⟨hd1_0, hd1_M, hd2_0, hd2_M⟩ | ⟨hd1_R, hd2_R⟩
       · exfalso
-        have hsc_n1 : StarCrossShift X Y (-d'₁) := r3_starCrossShift_swap hsc1'
-        have hsc_n2 : StarCrossShift X Y (-d'₂) := r3_starCrossShift_swap hsc2'
+        have hsc_n1 : StarCrossShift X Y (-d'₁) := starCrossShift_swap hsc1'
+        have hsc_n2 : StarCrossShift X Y (-d'₂) := starCrossShift_swap hsc2'
         have hn1_lt : -d'₁ < d₂ := by omega
         by_cases heq1 : -d'₁ = d₁
         · have hn2_lt : -d'₂ < d₁ := by omega
@@ -1311,16 +1304,16 @@ theorem r3_case_split {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
       · exfalso; omega
       · by_cases hd1_le0 : d'₁ ≤ 0
         · exfalso
-          exact hno_mid (-d'₁) (by omega) (by omega) (r3_starCrossShift_swap hsc1')
+          exact hno_mid (-d'₁) (by omega) (by omega) (starCrossShift_swap hsc1')
         · have hd1_pos : 0 < d'₁ := by omega
           let d_r1 : Int := (mX : Int) - mY + d'₁
           let d_r2 : Int := (mX : Int) - mY + d'₂
           have hdr1_sc : StarCrossShift X.reverse Y.reverse d_r1 := by
-            have h := starCrossShift_reverse (r3_starCrossShift_swap hsc1')
+            have h := starCrossShift_reverse (starCrossShift_swap hsc1')
             have heq : (mX : Int) - (mY : Int) - (-d'₁) = d_r1 := by dsimp [d_r1]; omega
             rw [heq] at h; exact h
           have hdr2_sc : StarCrossShift X.reverse Y.reverse d_r2 := by
-            have h := starCrossShift_reverse (r3_starCrossShift_swap hsc2')
+            have h := starCrossShift_reverse (starCrossShift_swap hsc2')
             have heq : (mX : Int) - (mY : Int) - (-d'₂) = d_r2 := by dsimp [d_r2]; omega
             rw [heq] at h; exact h
           have hno_mid_rev : ∀ d : Int, 0 ≤ d → d ≤ (mX : Int) - mY →
@@ -1564,21 +1557,6 @@ theorem r3_sim_blocksCross_direct {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY
 
 /-! ### Phase 3: Blocks Reductions and `rect_r3_case1_contract` -/
 
-private theorem r3_reach2_of_star {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
-    {c₀ c₁ c₂ c₃ : Fin q} (hinv : RectTwoSidedInv X Y dstar c₀ c₁ c₂ c₃)
-    {u : VSlot mX mY} (hu : pairAt X Y u = .star) :
-    Reach2 X Y dstar u := by
-  rcases hinv.hmin.1 with ⟨v₀, hv₀_st, hv₀_d⟩
-  have hsc := hinv.hsconn v₀ u hv₀_st hu
-  have haux : ∀ {w : VSlot mX mY}, StarConn X Y v₀ w → Reach2 X Y dstar w := by
-    intro w hs
-    induction hs with
-    | refl _ =>
-      exact Reach2.shell v₀ (hinv.hnq v₀) (Nat.le_of_eq hv₀_d)
-    | step _ hedge _ ih =>
-      exact Reach2.step _ _ ih hedge (hinv.hnq _)
-  exact haux hsc
-
 private theorem r3_not_gap_of_star_or_col {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
     {c₀ c₁ c₂ c₃ : Fin q}
     (hinv : RectTwoSidedInv X Y dstar c₀ c₁ c₂ c₃) (hmYX : mY ≤ mX)
@@ -1604,14 +1582,14 @@ private theorem r3_not_gap_of_star_or_col {mX mY q dstar : Nat} {X : PWord mX q}
     · exact Or.inr (Or.inr (Or.inl hcol))
     · exact Or.inr (Or.inr (Or.inr hcol))
 
-private theorem r3_reach2_of_star_or_col {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
+private theorem reach2_of_star_or_col {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
     {c₀ c₁ c₂ c₃ : Fin q}
     (hinv : RectTwoSidedInv X Y dstar c₀ c₁ c₂ c₃)
     {c : Fin q} (hc : c = c₀ ∨ c = c₁ ∨ c = c₂ ∨ c = c₃)
     {w : VSlot mX mY} (hw : pairAt X Y w = .star ∨ pairAt X Y w = .col c) :
     Reach2 X Y dstar w := by
   rcases hw with hst | hcol
-  · exact r3_reach2_of_star hinv hst
+  · exact reach2_of_star hinv hst
   · apply hinv.hreach w
     rcases hc with rfl | rfl | rfl | rfl
     · exact Or.inl hcol
@@ -2342,7 +2320,7 @@ private theorem r3_half1_X_lt_rem {mX mY q dstar : Nat} {X : PWord mX q} {Y : PW
     rcases hd2star with ⟨_, i₂, _, _, _, _⟩; have := i₂.isLt; omega
   have hrem2 := r3_rem_ge_two_dstar hinv.hmin (by omega) hd2star
   have hmX_d2 : d₂.toNat + 2 * dstar + 1 ≤ mX := by omega
-  have hreach := r3_reach2_of_star_or_col hinv hc (w := .inl ⟨i, by omega⟩) hi_val
+  have hreach := reach2_of_star_or_col hinv hc (w := .inl ⟨i, by omega⟩) hi_val
   have hP : ∀ u : VSlot mX mY, Reach2 X Y dstar u →
       ∀ (x : Nat) (hx : x < mX), u = .inl ⟨x, hx⟩ → x < d₁.toNat →
         x ≤ dstar ∨ ∃ p : Nat, d₂.toNat < p ∧ FullMatch1 X p ∧ x + p < mX := by
@@ -2397,7 +2375,7 @@ private theorem r3_half1_Y_ge_mY_sub_rem {mX mY q dstar : Nat} {X : PWord mX q} 
     rcases hd2star with ⟨_, i₂, _, _, _, _⟩; have := i₂.isLt; omega
   have hrem2 := r3_rem_ge_two_dstar hinv.hmin (by omega) hd2star
   have hmX_d2 : d₂.toNat + 2 * dstar + 1 ≤ mX := by omega
-  have hreach := r3_reach2_of_star_or_col hinv hc (w := .inr ⟨j, hj_lt⟩) hj_val
+  have hreach := reach2_of_star_or_col hinv hc (w := .inr ⟨j, hj_lt⟩) hj_val
   have hP : ∀ u : VSlot mX mY, Reach2 X Y dstar u →
       ∀ (y : Nat) (hy : y < mY), u = .inr ⟨y, hy⟩ → mX - d₁.toNat ≤ y →
         mY - 1 - dstar ≤ y ∨ ∃ p : Nat, mY - (mX - d₂.toNat) ≤ p ∧ FullMatch1 Y p ∧ p ≤ y := by
@@ -3044,7 +3022,7 @@ private theorem r3_blocks1_Y_case2_half2_reach {mX mY q dstar : Nat}
         rcases hper with rfl | hp'
         · exact hks_col
         · rw [← hp' (k + s) (by omega) hlt]; exact hks_col
-      have hreach := r3_reach2_of_star_or_col hinv hc (w := .inr ⟨y_base, hlt⟩) (Or.inr hYb_col)
+      have hreach := reach2_of_star_or_col hinv hc (w := .inr ⟨y_base, hlt⟩) (Or.inr hYb_col)
       have hP : ∀ v : VSlot mX mY, Reach2 X Y dstar v →
           (∀ (y : Nat) (hy : y < mY), v = .inr ⟨y, hy⟩ →
             k < y → y ≤ y_base → mX - d1N ≤ y →
@@ -4103,7 +4081,7 @@ private theorem r3_blocks1_X_case2_half2_reach {mX mY q dstar : Nat}
         intro x hx_le hx
         have hidx : (⟨x + (j + s - x), hx⟩ : Fin mX) = ⟨j + s, hjs_lt⟩ := Fin.ext (by dsimp; omega)
         rw [hidx]; exact hjs_st
-      have hreach := r3_reach2_of_star_or_col hinv hc (w := .inl ⟨x_base, by omega⟩) (Or.inr hxb_col)
+      have hreach := reach2_of_star_or_col hinv hc (w := .inl ⟨x_base, by omega⟩) (Or.inr hxb_col)
       have hP : ∀ v : VSlot mX mY, Reach2 X Y dstar v →
           (∀ (x : Nat) (hx : x < mX), v = .inl ⟨x, hx⟩ →
             x_base ≤ x → x < d1N →
@@ -4919,7 +4897,7 @@ private theorem r3_blocksCross_case_Csub1 {mX mY q dstar : Nat}
   · have hds := hinv.hmin.2 (.inr ⟨y, by omega⟩) hy_st
     dsimp [vslotDist2, slotDist] at hds
     have hrem2 := r3_rem_ge_two_dstar hinv.hmin (by omega) hd2star
-    have hreach := r3_reach2_of_star_or_col hinv hc (w := .inl ⟨x, hx_mX⟩) (Or.inr hx_col)
+    have hreach := reach2_of_star_or_col hinv hc (w := .inl ⟨x, hx_mX⟩) (Or.inr hx_col)
     have hP : ∀ v : VSlot mX mY, Reach2 X Y dstar v →
         v = .inl ⟨x, hx_mX⟩ →
         Blocks2 (r3X' (d₂.toNat - d₁.toNat) X) (r3Y' (d₂.toNat - d₁.toNat) Y) c := by
@@ -5108,7 +5086,7 @@ private theorem r3_blocksCross_case_Csub2 {mX mY q dstar : Nat}
     · have hds := hinv.hmin.2 (.inl ⟨x, hx_lt⟩) hx_st
       dsimp [vslotDist2, slotDist] at hds
       have hrem2 := r3_rem_ge_two_dstar hinv.hmin (by omega) hd2star
-      have hreach := r3_reach2_of_star_or_col hinv hc (w := .inr ⟨y, hy_lt⟩) (Or.inr hy_col)
+      have hreach := reach2_of_star_or_col hinv hc (w := .inr ⟨y, hy_lt⟩) (Or.inr hy_col)
       have hP : ∀ v : VSlot mX mY, Reach2 X Y dstar v →
           v = .inr ⟨y, hy_lt⟩ →
           Blocks2 (r3X' (d₂.toNat - d₁.toNat) X) (r3Y' (d₂.toNat - d₁.toNat) Y) c := by

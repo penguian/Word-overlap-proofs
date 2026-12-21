@@ -15,26 +15,6 @@ namespace WordOverlapProofs.Pair
 
 /-! ### Part 1: Trigger Bounds, Gap-Cross Characterization, and Uniqueness -/
 
-theorem r3c2_starCrossShift_swap {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
-    {delta : Int} (hsc : StarCrossShift X Y delta) : StarCrossShift Y X (-delta) := by
-  refine ⟨⟨fun heq h0 => hsc.1.1 heq.symm (by omega), fun y hy x hx hrel => ?_⟩, ?_⟩
-  · exact (hsc.1.2 x hx y hy (by omega)).symm
-  · rcases hsc.2 with ⟨i, j, hrel, hxi, hyj⟩
-    exact ⟨j, i, by omega, hyj, hxi⟩
-
-theorem r3c2_rem_ge {mX mY q dstar pY : Nat}
-    {X : PWord mX q} {Y : PWord mY q}
-    (hmin : HasMinStarDist2 X Y dstar) (hSY : StarYYShift Y dstar pY) :
-    2 * dstar + 1 ≤ mY - pY ∧ dstar + 1 ≤ pY ∧ pY < mY := by
-  rcases hSY with ⟨hp1, hp2, hfm, j, hj, hst⟩
-  have h1 := hmin.2 (.inr ⟨j, by omega⟩) hst
-  have hst2 : Y ⟨j + pY, hj⟩ = .star := by
-    have he := hfm j hj
-    rw [← he]; exact hst
-  have h2 := hmin.2 (.inr ⟨j + pY, hj⟩) hst2
-  dsimp [vslotDist2, slotDist] at h1 h2
-  omega
-
 private theorem r3c2_no_m_fmc {mX mY q dstar pY : Nat}
     {X : PWord mX q} {Y : PWord mY q}
     (_hmYX : mY ≤ mX) (hSY : StarYYShift Y dstar pY)
@@ -104,7 +84,7 @@ private theorem r3c2_gap_reach_exists_cross {mX mY q dstar pY : Nat}
     (hr : Reach2 X Y dstar (.inr ⟨g, hg_mY⟩)) :
     ∃ d : Int, StarCrossShift X Y d ∧ HitsGap mY mX pY (-d) ∧
       0 ≤ (g : Int) + d ∧ (g : Int) + d < mX := by
-  have hrem := (r3c2_rem_ge hinv.hmin hSY).1
+  have hrem := (starYYShift_rem_ge hinv.hmin hSY).1
   suffices h : ∀ {v : VSlot mX mY}, Reach2 X Y dstar v → v = .inr ⟨g, hg_mY⟩ →
       ∃ d : Int, StarCrossShift X Y d ∧ HitsGap mY mX pY (-d) ∧
         0 ≤ (g : Int) + d ∧ (g : Int) + d < mX from h hr rfl
@@ -193,7 +173,7 @@ private theorem r3c2_x_mid_exists_cross {mX mY q dstar pY d₂ : Nat}
     (hr : Reach2 X Y dstar (.inl ⟨x, hx_mX⟩)) :
     ∃ d : Int, StarCrossShift X Y d ∧
       0 ≤ (x : Int) - d ∧ (x : Int) - d < mY := by
-  have hrem := (r3c2_rem_ge hinv.hmin hSY).1
+  have hrem := (starYYShift_rem_ge hinv.hmin hSY).1
   suffices h : ∀ {v : VSlot mX mY}, Reach2 X Y dstar v → v = .inl ⟨x, hx_mX⟩ →
       ∃ d : Int, StarCrossShift X Y d ∧
         0 ≤ (x : Int) - d ∧ (x : Int) - d < mY from h hr rfl
@@ -256,7 +236,7 @@ theorem r3c2_min_new {mX mY q dstar pY : Nat}
     {X : PWord mX q} {Y : PWord mY q}
     (hmin : HasMinStarDist2 X Y dstar) (hSY : StarYYShift Y dstar pY) :
     HasMinStarDist2 X (r4Y' pY Y) dstar := by
-  have hrem := r3c2_rem_ge hmin hSY
+  have hrem := starYYShift_rem_ge hmin hSY
   rcases hSY with ⟨_, _, hfmY, j_st, hj_st_bnd, hst_j⟩
   have hmin_ge : ∀ u : VSlot mX (mY - pY), pairAt X (r4Y' pY Y) u = .star →
       dstar ≤ vslotDist2 mX (mY - pY) u := by
@@ -352,10 +332,10 @@ private theorem r3c2_X_walk_between {mX mY q dstar pY : Nat}
           · exact Or.inr (Or.inl ⟨h3, h4, h1, h2⟩)
           · exact Or.inr (Or.inr ⟨h2, h1⟩)
         exact huniq (-d₂) (-d₁) (by omega)
-          (r3c2_starCrossShift_swap hsc2) (r3c2_starCrossShift_swap hsc1) hg2 hg1 hsr'
+          (starCrossShift_swap hsc2) (starCrossShift_swap hsc1) hg2 hg1 hsr'
       · exact absurd heq' heq
       · exact huniq (-d₁) (-d₂) (by omega)
-          (r3c2_starCrossShift_swap hsc1) (r3c2_starCrossShift_swap hsc2) hg1 hg2
+          (starCrossShift_swap hsc1) (starCrossShift_swap hsc2) hg1 hg2
     by_cases hd1L : d₁ < 0
     · by_cases hd2R : (mX : Int) - mY < d₂
       · have hfmX := r3c2_lr_cross_makes_fm hmYX hd1L hd2R hfc1 hfc2
@@ -439,7 +419,7 @@ private theorem r3c2_reach2_inv_core {mX mY q dstar pY : Nat}
       SoftReach2 X (r4Y' pY Y) dstar (.inl ⟨((jv.val : Int) + d).toNat, by omega⟩) →
       SoftReach2 X (r4Y' pY Y) dstar (.inl ⟨((jv.val : Int) + d').toNat, by omega⟩)) :
     ∀ {u : VSlot mX mY}, Reach2 X Y dstar u → R3c2ReachProp X Y dstar pY u := by
-  have hrem_all := r3c2_rem_ge hinv.hmin hSY
+  have hrem_all := starYYShift_rem_ge hinv.hmin hSY
   have hrem := hrem_all.1
   have hpY_pos : 0 < pY := by omega
   have hfmY : FullMatch1 Y pY := hSY.2.2.1
@@ -767,7 +747,7 @@ private theorem r3c2_starConn_transfer_core {mX mY q dstar pY : Nat}
       SoftStarConn X (r4Y' pY Y) u v := by
   have hpY_pos : 0 < pY := by have := hSY.1; omega
   have hfmY : FullMatch1 Y pY := hSY.2.2.1
-  have hpY_le : pY ≤ mY := by have := (r3c2_rem_ge hinv.hmin hSY).2.2; omega
+  have hpY_le : pY ≤ mY := by have := (starYYShift_rem_ge hinv.hmin hSY).2.2; omega
   let Y' := r4Y' pY Y
   have hfmY'_pY : FullMatch1 Y' pY := fun j hj => by
     dsimp [Y', r4Y']
@@ -964,7 +944,7 @@ private theorem r3c2_starConn_transfer {mX mY q dstar pY : Nat}
       rw [← hi_eq]; exact hi1_sc
     · by_cases hd12 : d₁ < d
       · have hnsame := huniq (-d) (-d₁) (by omega)
-          (r3c2_starCrossShift_swap hgap2.1) (r3c2_starCrossShift_swap hsc1) hgap2.2 hgap1
+          (starCrossShift_swap hgap2.1) (starCrossShift_swap hsc1) hgap2.2 hgap1
         have hd1L : d₁ < 0 := Classical.byContradiction fun hge => by
           by_cases hle : d₁ ≤ (mX : Int) - mY
           · exact hno_mid d₁ (by omega) hle hsc1
@@ -981,7 +961,7 @@ private theorem r3c2_starConn_transfer {mX mY q dstar pY : Nat}
           hwy
       · have hd21 : d < d₁ := by omega
         have hnsame := huniq (-d₁) (-d) (by omega)
-          (r3c2_starCrossShift_swap hsc1) (r3c2_starCrossShift_swap hgap2.1) hgap1 hgap2.2
+          (starCrossShift_swap hsc1) (starCrossShift_swap hgap2.1) hgap1 hgap2.2
         have hdL : d < 0 := Classical.byContradiction fun hge => by
           by_cases hle : d ≤ (mX : Int) - mY
           · exact hno_mid d (by omega) hle hgap2.1
@@ -1019,7 +999,7 @@ theorem r3c2_hnq_new {mX mY q dstar pY : Nat}
     {c₀ c₁ c₂ c₃ : Fin q}
     (hinv : RectTwoSidedInv X Y dstar c₀ c₁ c₂ c₃) (hSY : StarYYShift Y dstar pY) :
     ∀ u : VSlot mX (mY - pY), pairAt X (r4Y' pY Y) u ≠ .qmark := by
-  have hpY_le : pY ≤ mY := by have := (r3c2_rem_ge hinv.hmin hSY).2.2; omega
+  have hpY_le : pY ≤ mY := by have := (starYYShift_rem_ge hinv.hmin hSY).2.2; omega
   intro u
   cases u with
   | inl i => exact hinv.hnq (.inl i)
@@ -1079,28 +1059,6 @@ private theorem r3c2_huniq_reverse {mX mY q pY : Nat} {X : PWord mX q} {Y : PWor
     · exact Or.inl ⟨by omega, by omega⟩
   exact huniq ((mY : Int) - mX - b) ((mY : Int) - mX - a) (by omega) hscb' hsca' hgb' hga' hsame'
 
-private theorem r3c2_exists_min_nat (P : Nat → Prop) :
-    ∀ bound : Nat, (∃ n : Nat, n ≤ bound ∧ P n) →
-      ∃ n : Nat, n ≤ bound ∧ P n ∧ ∀ k : Nat, k < n → ¬ P k := by
-  intro bound hex
-  induction bound with
-  | zero =>
-    rcases hex with ⟨n, hn, hp⟩
-    have hn0 : n = 0 := Nat.le_zero.mp hn
-    subst hn0
-    exact ⟨0, Nat.le_refl 0, hp, fun k hk => by omega⟩
-  | succ b ih =>
-    by_cases hle : ∃ n : Nat, n ≤ b ∧ P n
-    · obtain ⟨n, hn, hp, hmin⟩ := ih hle
-      exact ⟨n, Nat.le_succ_of_le hn, hp, hmin⟩
-    · rcases hex with ⟨n, hn, hp⟩
-      have hnb : n = b + 1 := by
-        cases Nat.lt_or_eq_of_le hn with
-        | inl hlt => exact False.elim (hle ⟨n, Nat.lt_succ_iff.mp hlt, hp⟩)
-        | inr heq => exact heq
-      subst hnb
-      exact ⟨b + 1, Nat.le_refl _, hp, fun k hk => fun hpk => hle ⟨k, Nat.lt_succ_iff.mp hk, hpk⟩⟩
-
 private theorem r3c2_exists_max_nat_le (P : Nat → Prop) (bound : Nat) :
     (∃ n : Nat, n ≤ bound ∧ P n) →
       ∃ n : Nat, n ≤ bound ∧ P n ∧ ∀ k : Nat, n < k → k ≤ bound → ¬ P k := by
@@ -1110,34 +1068,11 @@ private theorem r3c2_exists_max_nat_le (P : Nat → Prop) (bound : Nat) :
     refine ⟨bound - n, by omega, ?_⟩
     have heq : bound - (bound - n) = n := by omega
     rwa [heq]
-  obtain ⟨d, hd_le, hp, hmin⟩ := r3c2_exists_min_nat (fun d => P (bound - d)) bound hex'
+  obtain ⟨d, hd_le, hp, hmin⟩ := exists_min_nat_le (fun d => P (bound - d)) bound hex'
   refine ⟨bound - d, by omega, hp, fun k hk1 hk2 hpk => ?_⟩
   exact hmin (bound - k) (by omega) (by
     have heq : bound - (bound - k) = k := by omega
     rwa [heq])
-
-theorem r3c2_min_step_back {x r l : Nat} (_hr : 0 < r) (hx : l ≤ x)
-    (hex : ∃ k : Nat, 1 ≤ k ∧ k * r ≤ x ∧ x - k * r < l) :
-    ∃ k : Nat, 1 ≤ k ∧ k * r ≤ x ∧ x - k * r < l ∧ l ≤ x - (k - 1) * r ∧
-      (k - 1) * r + r = k * r := by
-  obtain ⟨k0, hk0_1, hk0_le, hk0_lt⟩ := hex
-  obtain ⟨k, _, ⟨hk1, hk_le, hk_lt⟩, hmin⟩ :=
-    r3c2_exists_min_nat (fun m => 1 ≤ m ∧ m * r ≤ x ∧ x - m * r < l) k0
-      ⟨k0, Nat.le_refl _, hk0_1, hk0_le, hk0_lt⟩
-  have hk_mul : (k - 1) * r + r = k * r := by
-    have h1 : (k - 1).succ * r = (k - 1) * r + r := Nat.succ_mul (k - 1) r
-    have heq : (k - 1).succ = k := by omega
-    rw [heq] at h1
-    exact h1.symm
-  have hprev : l ≤ x - (k - 1) * r := by
-    by_cases hk_eq : k = 1
-    · subst hk_eq; simp; exact hx
-    · have hk1_ge : 1 ≤ k - 1 := by omega
-      have hk1_le : (k - 1) * r ≤ x := by omega
-      by_cases hlt : x - (k - 1) * r < l
-      · exact False.elim (hmin (k - 1) (by omega) ⟨hk1_ge, hk1_le, hlt⟩)
-      · omega
-  exact ⟨k, hk1, hk_le, hk_lt, hprev, hk_mul⟩
 
 private def R3c2SymEq {q : Nat} (c : Fin q) (a b : Sym q) : Prop :=
   a = b ∨ ((a = .star ∨ a = .col c) ∧ (b = .star ∨ b = .col c))
@@ -1336,7 +1271,7 @@ private theorem r3c2_no_dL_dR_gap_deadend {mX mY q dstar pY : Nat}
     (hno_dR : ∀ d : Int, (mX : Int) - mY < d → StarCrossShift X Y d →
       (mX : Int) ≤ (g : Int) + d) :
     False := by
-  have hrem := (r3c2_rem_ge hinv.hmin hSY).1
+  have hrem := (starYYShift_rem_ge hinv.hmin hSY).1
   let x_d : Nat := ((g : Int) + dL).toNat
   have hxd_mX : x_d < mX := by dsimp [x_d]; omega
   have hxd_ge : mY - pY ≤ x_d := by dsimp [x_d]; omega
@@ -1388,10 +1323,10 @@ private theorem r3c2_no_dL_dR_gap_deadend {mX mY q dstar pY : Nat}
                 exact ih.2 (congrArg Sum.inl hieq)
               · by_cases hlt : d < dL
                 · exact huniq (-dL) (-d) (by omega)
-                    (r3c2_starCrossShift_swap hgap_L.1) (r3c2_starCrossShift_swap hgap.1)
+                    (starCrossShift_swap hgap_L.1) (starCrossShift_swap hgap.1)
                     hgap_L.2 hgap.2 (Or.inr (Or.inr ⟨by omega, by omega⟩))
                 · exact huniq (-d) (-dL) (by omega)
-                    (r3c2_starCrossShift_swap hgap.1) (r3c2_starCrossShift_swap hgap_L.1)
+                    (starCrossShift_swap hgap.1) (starCrossShift_swap hgap_L.1)
                     hgap.2 hgap_L.2 (Or.inr (Or.inr ⟨by omega, by omega⟩))
             · have hbd := hno_dR d hd_gt hgap.1
               omega
@@ -1432,10 +1367,10 @@ private theorem r3c2_no_dL_dR_gap_deadend {mX mY q dstar pY : Nat}
                 exact ih.1 (congrArg Sum.inr hjeq)
               · by_cases hlt : d < dL
                 · exact huniq (-dL) (-d) (by omega)
-                    (r3c2_starCrossShift_swap hgap_L.1) (r3c2_starCrossShift_swap hsc_d)
+                    (starCrossShift_swap hgap_L.1) (starCrossShift_swap hsc_d)
                     hgap_L.2 hgap_d (Or.inr (Or.inr ⟨by omega, by omega⟩))
                 · exact huniq (-d) (-dL) (by omega)
-                    (r3c2_starCrossShift_swap hsc_d) (r3c2_starCrossShift_swap hgap_L.1)
+                    (starCrossShift_swap hsc_d) (starCrossShift_swap hgap_L.1)
                     hgap_d hgap_L.2 (Or.inr (Or.inr ⟨by omega, by omega⟩))
             · have hfmX := r3c2_lr_cross_makes_fm hmYX hdL_lt hd_gt hfc_dL hfc
               have hp_pos : 0 < (d - dL).toNat := by omega
@@ -1488,7 +1423,7 @@ theorem r3c2_blocksCross_sub3_pair_chain {mX mY q pY : Nat}
   have hdR_eq : (dR.toNat : Int) = dR := by omega
   have hs_eq : (s : Int) = dR - delta := by dsimp [s]; omega
   obtain ⟨k, hk1, hk_le, hk_lt, hprev, hkmul⟩ :=
-    r3c2_min_step_back (x := y₀) (r := s) (l := mY - pY) hs0 hy₀_lo hk_ex
+    min_step_back (x := y₀) (r := s) (l := mY - pY) hs0 hy₀_lo hk_ex
   have hchain : ∀ (t a : Nat) (_ : a + t * s < y₀),
       Y ⟨a, by omega⟩ = Y ⟨a + t * s, by omega⟩ := by
     intro t
@@ -1567,7 +1502,7 @@ theorem r3c2_blocksCross_sub2_pair_chain {mX mY q pY : Nat}
   have hdel_eq : (delta.toNat : Int) = delta := by omega
   have hs_eq : (s : Int) = delta - dR := by dsimp [s]; omega
   obtain ⟨k, hk1, hk_le, hk_lt, hprev, hkmul⟩ :=
-    r3c2_min_step_back (x := y₀) (r := s) (l := mY - pY) hs0 hy₀_lo hk_ex
+    min_step_back (x := y₀) (r := s) (l := mY - pY) hs0 hy₀_lo hk_ex
   have hchain : ∀ (t a : Nat) (_ : a + t * s < y₀),
       Y ⟨a, by omega⟩ = Y ⟨a + t * s, by omega⟩ := by
     intro t
@@ -1647,7 +1582,7 @@ private theorem r3c2_x_mid_star_exists_cross {mX mY q dstar pY d₂ : Nat}
     (hx_mX : x < mX) (hx_st : X ⟨x, hx_mX⟩ = .star) :
     ∃ d : Int, StarCrossShift X Y d ∧
       0 ≤ (x : Int) - d ∧ (x : Int) - d < mY := by
-  have hrem := (r3c2_rem_ge hinv.hmin hSY).1
+  have hrem := (starYYShift_rem_ge hinv.hmin hSY).1
   rcases hinv.hstarY with ⟨j0, hj0⟩
   have hsc := hinv.hsconn (.inr j0) (.inl ⟨x, hx_mX⟩) hj0 hx_st
   suffices h : ∀ {u v : VSlot mX mY}, StarConn X Y u v → u = .inr j0 → v = .inl ⟨x, hx_mX⟩ →
@@ -1732,7 +1667,7 @@ private theorem r3c2_no_dL_dR_gap_deadend_star {mX mY q dstar pY : Nat}
     (hno_dR : ∀ d : Int, (mX : Int) - mY < d → StarCrossShift X Y d →
       (mX : Int) ≤ (g : Int) + d) :
     False := by
-  have hrem := (r3c2_rem_ge hinv.hmin hSY).1
+  have hrem := (starYYShift_rem_ge hinv.hmin hSY).1
   have hSY_copy := hSY
   rcases hSY_copy with ⟨_, _, _, j_st, hj_st_bnd, hst_j⟩
   let x_d : Nat := ((g : Int) + dL).toNat
@@ -1794,10 +1729,10 @@ private theorem r3c2_no_dL_dR_gap_deadend_star {mX mY q dstar pY : Nat}
                 exact ih'.2 (congrArg Sum.inl hieq)
               · by_cases hlt : d < dL
                 · exact huniq (-dL) (-d) (by omega)
-                    (r3c2_starCrossShift_swap hgap_L.1) (r3c2_starCrossShift_swap hgap.1)
+                    (starCrossShift_swap hgap_L.1) (starCrossShift_swap hgap.1)
                     hgap_L.2 hgap.2 (Or.inr (Or.inr ⟨by omega, by omega⟩))
                 · exact huniq (-d) (-dL) (by omega)
-                    (r3c2_starCrossShift_swap hgap.1) (r3c2_starCrossShift_swap hgap_L.1)
+                    (starCrossShift_swap hgap.1) (starCrossShift_swap hgap_L.1)
                     hgap.2 hgap_L.2 (Or.inr (Or.inr ⟨by omega, by omega⟩))
             · have hbd := hno_dR d hd_gt hgap.1
               omega
@@ -1838,10 +1773,10 @@ private theorem r3c2_no_dL_dR_gap_deadend_star {mX mY q dstar pY : Nat}
                 exact ih'.1 (congrArg Sum.inr hjeq)
               · by_cases hlt : d < dL
                 · exact huniq (-dL) (-d) (by omega)
-                    (r3c2_starCrossShift_swap hgap_L.1) (r3c2_starCrossShift_swap hsc_d)
+                    (starCrossShift_swap hgap_L.1) (starCrossShift_swap hsc_d)
                     hgap_L.2 hgap_d (Or.inr (Or.inr ⟨by omega, by omega⟩))
                 · exact huniq (-d) (-dL) (by omega)
-                    (r3c2_starCrossShift_swap hsc_d) (r3c2_starCrossShift_swap hgap_L.1)
+                    (starCrossShift_swap hsc_d) (starCrossShift_swap hgap_L.1)
                     hgap_d hgap_L.2 (Or.inr (Or.inr ⟨by omega, by omega⟩))
             · have hfmX := r3c2_lr_cross_makes_fm hmYX hdL_lt hd_gt hfc_dL hfc
               have hp_pos : 0 < (d - dL).toNat := by omega
@@ -1935,7 +1870,7 @@ private theorem r3c2_sub3_hnok_q_x_dL {mX mY q dstar pY : Nat}
       ∃ dL : Int, dL < 0 ∧ StarCrossShift X Y dL ∧ HitsGap mY mX pY (-dL) ∧
         (pY : Int) ≤ (q_x : Int) - dL ∧ (q_x : Int) - dL < mY := by
   intro s q₀ q_x
-  have hrem := (r3c2_rem_ge hinv.hmin hSY).1
+  have hrem := (starYYShift_rem_ge hinv.hmin hSY).1
   have hs0 : 0 < s := by dsimp [s]; omega
   have hs_eq : (s : Int) = dR - delta := by dsimp [s]; omega
   let k₀ : Nat := y₀ / s
@@ -2328,7 +2263,7 @@ private theorem r3c2_sub3_hnok_no_mid_gap {mX mY q dstar pY : Nat}
       (mX : Int) ≤ (y₀ : Int) + d)
     {i : Nat} (hi_lo : (mY : Int) + dL ≤ i) (hi_hi : (i : Int) < dR) :
     X ⟨i, by omega⟩ ≠ .star ∧ X ⟨i, by omega⟩ ≠ .col c := by
-  have hrem := (r3c2_rem_ge hinv.hmin hSY).1
+  have hrem := (starYYShift_rem_ge hinv.hmin hSY).1
   have hi_mX : i < mX := by omega
   have hxi_lo : mY - pY ≤ i := by
     have := hhg_L.1
@@ -2349,7 +2284,7 @@ private theorem r3c2_sub3_hnok_no_mid_gap {mX mY q dstar pY : Nat}
         right; right
         exact ⟨by omega, by omega⟩
       exact huniq (-d) (-dL) (by omega)
-        (r3c2_starCrossShift_swap hsc_d) (r3c2_starCrossShift_swap hsc_L)
+        (starCrossShift_swap hsc_d) (starCrossShift_swap hsc_L)
         hhg_d hhg_L hsame
     · exact hno_mid d (by omega) (by omega) hsc_d
     · by_cases hmid : d ≤ (mX : Int) - mY
@@ -2370,7 +2305,7 @@ private theorem r3c2_sub3_hnok_no_mid_gap {mX mY q dstar pY : Nat}
         right; right
         exact ⟨by omega, by omega⟩
       exact huniq (-d) (-dL) (by omega)
-        (r3c2_starCrossShift_swap hsc_d) (r3c2_starCrossShift_swap hsc_L)
+        (starCrossShift_swap hsc_d) (starCrossShift_swap hsc_L)
         hhg_d hhg_L hsame
     · exact hno_mid d (by omega) (by omega) hsc_d
     · by_cases hmid : d ≤ (mX : Int) - mY
@@ -2661,7 +2596,7 @@ private theorem r3c2_sub3_hnok_T_hits {mX mY q : Nat}
     omega
   rcases Classical.em (∃ k : Nat, k < M ∧ (mY - t ≤ orbit k ∧ orbit k < s)) with hhit | hhit
   · obtain ⟨k, _, hk_lo, hk_hi⟩ := hhit
-    have hmin := r3c2_exists_min_nat (fun n => mY - t ≤ orbit n ∧ orbit n < s)
+    have hmin := exists_min_nat_le (fun n => mY - t ≤ orbit n ∧ orbit n < s)
       k ⟨k, Nat.le_refl k, hk_lo, hk_hi⟩
     obtain ⟨k₀, _, ⟨hk₀_lo, hk₀_hi⟩, hk₀_min⟩ := hmin
     obtain ⟨hk₀_lt, _, hk₀_rel, _⟩ := h_inv k₀ hk₀_min
@@ -2882,7 +2817,7 @@ private theorem r3c2_blocksCross_nonneg_le {mX mY q dstar pY : Nat}
     rcases hbc.2 with ⟨x, hx, y, hy, hrel, hw⟩
     have hgap := honly x hx y hy hrel hw
     exact ⟨y, by omega, hy, x, hx, hrel, hw⟩
-  obtain ⟨y₀, _, ⟨hy₀, x₀, hx₀, hrel₀, hw₀⟩, hmin₀⟩ := r3c2_exists_min_nat P_y (pY - 1) hex_y
+  obtain ⟨y₀, _, ⟨hy₀, x₀, hx₀, hrel₀, hw₀⟩, hmin₀⟩ := exists_min_nat_le P_y (pY - 1) hex_y
   have hy₀_gap := honly x₀ hx₀ y₀ hy₀ hrel₀ hw₀
   have hmin_y : ∀ (y : Nat) (_ : y < y₀) (_ : 0 ≤ (y : Int) + delta) (_ : (y : Int) + delta < mX),
       X ⟨((y : Int) + delta).toNat, by omega⟩ = Y ⟨y, by omega⟩ := by
@@ -2906,7 +2841,7 @@ private theorem r3c2_blocksCross_nonneg_le {mX mY q dstar pY : Nat}
       dsimp [P_d]
       rw [hd_eq]
       exact ⟨hd_gt, hsc_d, hyd_lt⟩
-    obtain ⟨kR, _, ⟨hkR_gt, hsc_R, hykR_lt⟩, hkR_min⟩ := r3c2_exists_min_nat P_d mX hex_d
+    obtain ⟨kR, _, ⟨hkR_gt, hsc_R, hykR_lt⟩, hkR_min⟩ := exists_min_nat_le P_d mX hex_d
     have hdR_min : ∀ d' : Int, (mX : Int) - mY < d' → d' < kR → StarCrossShift X Y d' →
         (mX : Int) ≤ (y₀ : Int) + d' := by
       intro d' hd'_gt hd'_lt hsc'
@@ -3006,7 +2941,7 @@ private theorem r3c2_blocksCross_nonneg_le {mX mY q dstar pY : Nat}
       dsimp [P_dR]
       rw [hd_eq]
       exact ⟨hdR_rev0_gt, hsc_rev0, hy₀_rev_d0⟩
-    obtain ⟨kR, _, ⟨hkR_gt, hsc_R, hykR_lt⟩, hkR_min⟩ := r3c2_exists_min_nat P_dR mX hex_dR
+    obtain ⟨kR, _, ⟨hkR_gt, hsc_R, hykR_lt⟩, hkR_min⟩ := exists_min_nat_le P_dR mX hex_dR
     have hdR_min : ∀ d' : Int, (mX : Int) - mY < d' → d' < kR → StarCrossShift X.reverse Y.reverse d' →
         (mX : Int) ≤ (y₀_rev : Int) + d' := by
       intro d' hd'_gt hd'_lt hsc'
@@ -3185,7 +3120,7 @@ private theorem r3c2_blocksCross_neg {mX mY q dstar pY : Nat}
           dsimp [P_dR]
           rw [hd_eq]
           exact ⟨by omega, hsc_rev0, hy₀_rev_d0⟩
-        obtain ⟨kR, _, ⟨hkR_gt, hsc_R, hykR_lt⟩, hkR_min⟩ := r3c2_exists_min_nat P_dR mX hex_dR
+        obtain ⟨kR, _, ⟨hkR_gt, hsc_R, hykR_lt⟩, hkR_min⟩ := exists_min_nat_le P_dR mX hex_dR
         have hkR_ne_del : (kR : Int) ≠ delta_rev := by
           intro heq
           have he := hsc_R.1.2 x₀_rev hx₀_rev_lt y₀_rev hy₀_rev_lt (by omega)
@@ -3372,7 +3307,7 @@ private theorem r3c2_gap_pair_isolated {mX mY q dstar pY : Nat}
     (hmiss : ((wX : Int) = (wY : Int) + dL ∧ (mX : Int) ≤ (wY : Int) + dR ∧ (wX : Int) - dR < 0) ∨
              ((wX : Int) = (wY : Int) + dR ∧ (wY : Int) + dL < 0 ∧ (mY : Int) ≤ (wX : Int) - dL)) :
     False := by
-  have hrem := (r3c2_rem_ge hinv.hmin hSY).1
+  have hrem := (starYYShift_rem_ge hinv.hmin hSY).1
   have hSY_copy := hSY
   rcases hSY_copy with ⟨_, _, hfmY, j_st, hj_st_bnd, hst_j⟩
   have hst2 : Y ⟨j_st + pY, hj_st_bnd⟩ = .star := by
@@ -3437,11 +3372,11 @@ private theorem r3c2_gap_pair_isolated {mX mY q dstar pY : Nat}
                 refine Classical.byContradiction fun hne => ?_
                 rcases Int.lt_trichotomy d dR with hlt | heq | hgt
                 · exact huniq (-dR) (-d) (by omega)
-                    (r3c2_starCrossShift_swap hscR) (r3c2_starCrossShift_swap hsc)
+                    (starCrossShift_swap hscR) (starCrossShift_swap hsc)
                     hhgR hhg_d (Or.inl ⟨by omega, by omega⟩)
                 · exact hne heq
                 · exact huniq (-d) (-dR) (by omega)
-                    (r3c2_starCrossShift_swap hsc) (r3c2_starCrossShift_swap hscR)
+                    (starCrossShift_swap hsc) (starCrossShift_swap hscR)
                     hhg_d hhgR (Or.inl ⟨by omega, by omega⟩)
               subst hd_eq
               rcases hmiss with ⟨hrelX, hnoR, _⟩ | ⟨hrelX, _, _⟩
@@ -3452,11 +3387,11 @@ private theorem r3c2_gap_pair_isolated {mX mY q dstar pY : Nat}
               refine Classical.byContradiction fun hne => ?_
               rcases Int.lt_trichotomy d dL with hlt | heq | hgt
               · exact huniq (-dL) (-d) (by omega)
-                  (r3c2_starCrossShift_swap hscL) (r3c2_starCrossShift_swap hsc)
+                  (starCrossShift_swap hscL) (starCrossShift_swap hsc)
                   hhgL hhg_d (Or.inr (Or.inr ⟨by omega, by omega⟩))
               · exact hne heq
               · exact huniq (-d) (-dL) (by omega)
-                  (r3c2_starCrossShift_swap hsc) (r3c2_starCrossShift_swap hscL)
+                  (starCrossShift_swap hsc) (starCrossShift_swap hscL)
                   hhg_d hhgL (Or.inr (Or.inr ⟨by omega, by omega⟩))
             subst hd_eq
             rcases hmiss with ⟨hrelX, _, _⟩ | ⟨hrelX, hnoL, _⟩
@@ -3475,11 +3410,11 @@ private theorem r3c2_gap_pair_isolated {mX mY q dstar pY : Nat}
                 refine Classical.byContradiction fun hne => ?_
                 rcases Int.lt_trichotomy d dR with hlt | heq | hgt
                 · exact huniq (-dR) (-d) (by omega)
-                    (r3c2_starCrossShift_swap hscR) (r3c2_starCrossShift_swap hsc)
+                    (starCrossShift_swap hscR) (starCrossShift_swap hsc)
                     hhgR hhg_d (Or.inl ⟨by omega, by omega⟩)
                 · exact hne heq
                 · exact huniq (-d) (-dR) (by omega)
-                    (r3c2_starCrossShift_swap hsc) (r3c2_starCrossShift_swap hscR)
+                    (starCrossShift_swap hsc) (starCrossShift_swap hscR)
                     hhg_d hhgR (Or.inl ⟨by omega, by omega⟩)
               subst hd_eq
               rcases hmiss with ⟨_, _, hnoR⟩ | ⟨hrelX, _, _⟩
@@ -3490,11 +3425,11 @@ private theorem r3c2_gap_pair_isolated {mX mY q dstar pY : Nat}
               refine Classical.byContradiction fun hne => ?_
               rcases Int.lt_trichotomy d dL with hlt | heq | hgt
               · exact huniq (-dL) (-d) (by omega)
-                  (r3c2_starCrossShift_swap hscL) (r3c2_starCrossShift_swap hsc)
+                  (starCrossShift_swap hscL) (starCrossShift_swap hsc)
                   hhgL hhg_d (Or.inr (Or.inr ⟨by omega, by omega⟩))
               · exact hne heq
               · exact huniq (-d) (-dL) (by omega)
-                  (r3c2_starCrossShift_swap hsc) (r3c2_starCrossShift_swap hscL)
+                  (starCrossShift_swap hsc) (starCrossShift_swap hscL)
                   hhg_d hhgL (Or.inr (Or.inr ⟨by omega, by omega⟩))
             subst hd_eq
             rcases hmiss with ⟨hrelX, _, _⟩ | ⟨_, _, hnoL⟩
@@ -3614,11 +3549,11 @@ private theorem r3c2_blocks1_Y_gap_both {mX mY q dstar pY : Nat}
       refine Classical.byContradiction fun hne => ?_
       rcases Int.lt_trichotomy dL1 dL2 with hlt | heq | hgt
       · exact huniq (-dL2) (-dL1) (by omega)
-          (r3c2_starCrossShift_swap hsc2) (r3c2_starCrossShift_swap hsc1) hg2' hg1'
+          (starCrossShift_swap hsc2) (starCrossShift_swap hsc1) hg2' hg1'
           (Or.inr (Or.inr ⟨by omega, by omega⟩))
       · exact hne heq
       · exact huniq (-dL1) (-dL2) (by omega)
-          (r3c2_starCrossShift_swap hsc1) (r3c2_starCrossShift_swap hsc2) hg1' hg2'
+          (starCrossShift_swap hsc1) (starCrossShift_swap hsc2) hg1' hg2'
           (Or.inr (Or.inr ⟨by omega, by omega⟩))
     subst hd_eq
     let delta : Int := dL1 - (s : Int)
@@ -3649,11 +3584,11 @@ private theorem r3c2_blocks1_Y_gap_both {mX mY q dstar pY : Nat}
       refine Classical.byContradiction fun hne => ?_
       rcases Int.lt_trichotomy dR1 dR2 with hlt | heq | hgt
       · exact huniq (-dR2) (-dR1) (by omega)
-          (r3c2_starCrossShift_swap hsc2) (r3c2_starCrossShift_swap hsc1) hg2' hg1'
+          (starCrossShift_swap hsc2) (starCrossShift_swap hsc1) hg2' hg1'
           (Or.inl ⟨by omega, by omega⟩)
       · exact hne heq
       · exact huniq (-dR1) (-dR2) (by omega)
-          (r3c2_starCrossShift_swap hsc1) (r3c2_starCrossShift_swap hsc2) hg1' hg2'
+          (starCrossShift_swap hsc1) (starCrossShift_swap hsc2) hg1' hg2'
           (Or.inl ⟨by omega, by omega⟩)
     subst hd_eq
     let delta : Int := dR1 + (s : Int)
@@ -3888,7 +3823,7 @@ theorem rect_r4Y_contract_of_no_mid {mX mY q dstar pY : Nat}
       HitsGap mY mX pY a → HitsGap mY mX pY b → ¬ SameRegion mY mX a b) :
     False ∨ ∃ (mX' mY' : Nat) (X' : PWord mX' q) (Y' : PWord mY' q),
       mX' + mY' < mX + mY ∧ RectTwoSidedInv X' Y' dstar c₀ c₁ c₂ c₃ := by
-  have hrem_all := r3c2_rem_ge hinv.hmin hSY
+  have hrem_all := starYYShift_rem_ge hinv.hmin hSY
   have hmY'_ge : 2 * dstar + 1 ≤ mY - pY := hrem_all.1
   have hpY_pos : 0 < pY := by have := hSY.1; omega
   have hpY_le : pY ≤ mY := by omega
@@ -4043,7 +3978,7 @@ theorem rect_r4Y_contract_empty_gap {mX mY q dstar pY : Nat}
     (hregA : pY ≤ mY - pY) :
     False ∨ ∃ (mX' mY' : Nat) (X' : PWord mX' q) (Y' : PWord mY' q),
       mX' + mY' < mX + mY ∧ RectTwoSidedInv X' Y' dstar c₀ c₁ c₂ c₃ := by
-  have hrem_all := r3c2_rem_ge hinv.hmin hSY
+  have hrem_all := starYYShift_rem_ge hinv.hmin hSY
   have hmY'_ge : 2 * dstar + 1 ≤ mY - pY := hrem_all.1
   have hpY_pos : 0 < pY := by have := hSY.1; omega
   have hpY_le : pY ≤ mY := by omega

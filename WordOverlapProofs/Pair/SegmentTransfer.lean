@@ -1016,4 +1016,116 @@ theorem dropSegX_blocksCross_reduce {mX mY q dstar : Nat} {X : PWord mX q} {Y : 
           rw [← h1, hidx]
           exact hw
 
+/-! ### Universal Graph, Symmetry, and Well-Ordering Helpers -/
+
+theorem starCrossShift_swap {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
+    {delta : Int} (hsc : StarCrossShift X Y delta) : StarCrossShift Y X (-delta) := by
+  refine ⟨⟨fun heq h0 => hsc.1.1 heq.symm (by omega), fun y hy x hx hrel => ?_⟩, ?_⟩
+  · exact (hsc.1.2 x hx y hy (by omega)).symm
+  · rcases hsc.2 with ⟨i, j, hrel, hxi, hyj⟩
+    exact ⟨j, i, by omega, hyj, hxi⟩
+
+theorem starYYShift_rem_ge {mX mY q dstar pY : Nat}
+    {X : PWord mX q} {Y : PWord mY q}
+    (hmin : HasMinStarDist2 X Y dstar) (hSY : StarYYShift Y dstar pY) :
+    2 * dstar + 1 ≤ mY - pY ∧ dstar + 1 ≤ pY ∧ pY < mY := by
+  rcases hSY with ⟨hp1, hp2, hfm, j, hj, hst⟩
+  have h1 := hmin.2 (.inr ⟨j, by omega⟩) hst
+  have hst2 : Y ⟨j + pY, hj⟩ = .star := by
+    have he := hfm j hj
+    rw [← he]; exact hst
+  have h2 := hmin.2 (.inr ⟨j + pY, hj⟩) hst2
+  dsimp [vslotDist2, slotDist] at h1 h2
+  omega
+
+theorem exists_min_nat_le (P : Nat → Prop) :
+    ∀ bound : Nat, (∃ n : Nat, n ≤ bound ∧ P n) →
+      ∃ n : Nat, n ≤ bound ∧ P n ∧ ∀ k : Nat, k < n → ¬ P k := by
+  intro bound hex
+  induction bound with
+  | zero =>
+    rcases hex with ⟨n, hn, hp⟩
+    have hn0 : n = 0 := Nat.le_zero.mp hn
+    subst hn0
+    exact ⟨0, Nat.le_refl 0, hp, fun k hk => by omega⟩
+  | succ b ih =>
+    by_cases hle : ∃ n : Nat, n ≤ b ∧ P n
+    · obtain ⟨n, hn, hp, hmin⟩ := ih hle
+      exact ⟨n, Nat.le_succ_of_le hn, hp, hmin⟩
+    · rcases hex with ⟨n, hn, hp⟩
+      have hnb : n = b + 1 := by
+        cases Nat.lt_or_eq_of_le hn with
+        | inl hlt => exact False.elim (hle ⟨n, Nat.lt_succ_iff.mp hlt, hp⟩)
+        | inr heq => exact heq
+      subst hnb
+      exact ⟨b + 1, Nat.le_refl _, hp, fun k hk => fun hpk => hle ⟨k, Nat.lt_succ_iff.mp hk, hpk⟩⟩
+
+theorem min_step_back {x r l : Nat} (_hr : 0 < r) (hx : l ≤ x)
+    (hex : ∃ k : Nat, 1 ≤ k ∧ k * r ≤ x ∧ x - k * r < l) :
+    ∃ k : Nat, 1 ≤ k ∧ k * r ≤ x ∧ x - k * r < l ∧ l ≤ x - (k - 1) * r ∧
+      (k - 1) * r + r = k * r := by
+  obtain ⟨k0, hk0_1, hk0_le, hk0_lt⟩ := hex
+  obtain ⟨k, _, ⟨hk1, hk_le, hk_lt⟩, hmin⟩ :=
+    exists_min_nat_le (fun m => 1 ≤ m ∧ m * r ≤ x ∧ x - m * r < l) k0
+      ⟨k0, Nat.le_refl _, hk0_1, hk0_le, hk0_lt⟩
+  have hk_mul : (k - 1) * r + r = k * r := by
+    have h1 : (k - 1).succ * r = (k - 1) * r + r := Nat.succ_mul (k - 1) r
+    have heq : (k - 1).succ = k := by omega
+    rw [heq] at h1
+    exact h1.symm
+  have hprev : l ≤ x - (k - 1) * r := by
+    by_cases hk_eq : k = 1
+    · subst hk_eq; simp; exact hx
+    · have hk1_ge : 1 ≤ k - 1 := by omega
+      have hk1_le : (k - 1) * r ≤ x := by omega
+      by_cases hlt : x - (k - 1) * r < l
+      · exact False.elim (hmin (k - 1) (by omega) ⟨hk1_ge, hk1_le, hlt⟩)
+      · omega
+  exact ⟨k, hk1, hk_le, hk_lt, hprev, hk_mul⟩
+
+theorem fullMatchEdge_symm {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
+    {u v : VSlot mX mY} (he : FullMatchEdge X Y u v) : FullMatchEdge X Y v u := by
+  rcases he with ⟨ia, ib, p, hp, hfm, hid, hpair⟩ |
+      ⟨ja, jb, p, hp, hfm, hj, hpair⟩ |
+      ⟨i, j, delta, hfc, hrel, hpair⟩
+  · refine Or.inl ⟨ia, ib, p, hp, hfm, hid, ?_⟩
+    rcases hpair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+    · exact Or.inr ⟨rfl, rfl⟩
+    · exact Or.inl ⟨rfl, rfl⟩
+  · refine Or.inr (Or.inl ⟨ja, jb, p, hp, hfm, hj, ?_⟩)
+    rcases hpair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+    · exact Or.inr ⟨rfl, rfl⟩
+    · exact Or.inl ⟨rfl, rfl⟩
+  · refine Or.inr (Or.inr ⟨i, j, delta, hfc, hrel, ?_⟩)
+    rcases hpair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+    · exact Or.inr ⟨rfl, rfl⟩
+    · exact Or.inl ⟨rfl, rfl⟩
+
+theorem reach2_escape_from_S {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
+    (S : VSlot mX mY → Prop) {u0 : VSlot mX mY} (hu0 : S u0)
+    (hr : Reach2 X Y dstar u0)
+    (hno_shell : ∀ u, S u → ¬ vslotDist2 mX mY u ≤ dstar) :
+    ∃ u v, S u ∧ FullMatchEdge X Y u v ∧ ¬ S v := by
+  revert hu0
+  induction hr with
+  | shell u _ hle => intro hu0; exact absurd hle (hno_shell u hu0)
+  | @step u v _ he _ ih =>
+    intro hv
+    by_cases hu : S u
+    · exact ih hu
+    · exact ⟨v, u, hv, fullMatchEdge_symm he, hu⟩
+
+theorem starConn_escape_from_S {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
+    (S : VSlot mX mY → Prop) {u0 v0 : VSlot mX mY} (hu0 : S u0) (hv0 : ¬ S v0)
+    (hs : StarConn X Y u0 v0) :
+    ∃ u v, S u ∧ FullMatchEdge X Y u v ∧ ¬ S v := by
+  revert hu0 hv0
+  induction hs with
+  | refl _ => intro hu0 hv0; exact absurd hu0 hv0
+  | @step v w _ he _ ih =>
+    intro ha hc
+    by_cases hv : S v
+    · exact ⟨v, w, hv, he, hc⟩
+    · exact ih ha hv
+
 end WordOverlapProofs.Pair

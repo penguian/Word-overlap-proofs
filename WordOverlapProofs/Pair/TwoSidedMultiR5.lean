@@ -778,51 +778,6 @@ private theorem r5CrossReachIn_target {mX mY q : Nat} {X : PWord mX q} {Y : PWor
   | refl hS => exact hS
   | step _ _ hS => exact hS
 
-private theorem r5_fullMatchEdge_symm {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
-    {u v : VSlot mX mY} (he : FullMatchEdge X Y u v) : FullMatchEdge X Y v u := by
-  rcases he with ⟨ia, ib, p, hp, hfm, hid, hpair⟩ |
-      ⟨ja, jb, p, hp, hfm, hj, hpair⟩ |
-      ⟨i, j, delta, hfc, hrel, hpair⟩
-  · refine Or.inl ⟨ia, ib, p, hp, hfm, hid, ?_⟩
-    rcases hpair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-    · exact Or.inr ⟨rfl, rfl⟩
-    · exact Or.inl ⟨rfl, rfl⟩
-  · refine Or.inr (Or.inl ⟨ja, jb, p, hp, hfm, hj, ?_⟩)
-    rcases hpair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-    · exact Or.inr ⟨rfl, rfl⟩
-    · exact Or.inl ⟨rfl, rfl⟩
-  · refine Or.inr (Or.inr ⟨i, j, delta, hfc, hrel, ?_⟩)
-    rcases hpair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-    · exact Or.inr ⟨rfl, rfl⟩
-    · exact Or.inl ⟨rfl, rfl⟩
-
-private theorem r5_reach2_escape_from_S {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
-    (S : VSlot mX mY → Prop) {u0 : VSlot mX mY} (hu0 : S u0)
-    (hr : Reach2 X Y dstar u0)
-    (hno_shell : ∀ u, S u → ¬ vslotDist2 mX mY u ≤ dstar) :
-    ∃ u v, S u ∧ FullMatchEdge X Y u v ∧ ¬ S v := by
-  revert hu0
-  induction hr with
-  | shell u _ hle => intro hu0; exact absurd hle (hno_shell u hu0)
-  | @step u v _ he _ ih =>
-    intro hv
-    by_cases hu : S u
-    · exact ih hu
-    · exact ⟨v, u, hv, r5_fullMatchEdge_symm he, hu⟩
-
-private theorem r5_starConn_escape_from_S {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
-    (S : VSlot mX mY → Prop) {u0 v0 : VSlot mX mY} (hu0 : S u0) (hv0 : ¬ S v0)
-    (hs : StarConn X Y u0 v0) :
-    ∃ u v, S u ∧ FullMatchEdge X Y u v ∧ ¬ S v := by
-  revert hu0 hv0
-  induction hs with
-  | refl _ => intro hu0 hv0; exact absurd hu0 hv0
-  | @step v w _ he _ ih =>
-    intro ha hc
-    by_cases hv : S v
-    · exact ⟨v, w, hv, he, hc⟩
-    · exact ih ha hv
-
 private abbrev r5BlockPair {q : Nat} (c : Fin q) (a b : Sym q) : Prop :=
   a ≠ .qmark ∧ b ≠ .qmark ∧ (a = b ∨ (a = .star ∧ b = .col c) ∨ (a = .col c ∧ b = .star))
 
@@ -1734,7 +1689,7 @@ theorem r5_blocksCross_reduce {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord 
             dsimp [vslotDist2, slotDist]
             have hdj := hb.2.2.1 hx_st
             omega
-        exact r5_reach2_escape_from_S S hy_in_S (hinv.hreach (.inr ⟨y, hy⟩) hcol_y) hno_shell
+        exact reach2_escape_from_S S hy_in_S (hinv.hreach (.inr ⟨y, hy⟩) hcol_y) hno_shell
       · have hy_st : Y ⟨y, hy⟩ = .star := by
           rcases hw with ⟨ha, _⟩ | ⟨_, hb⟩
           · exact absurd ha hx_st
@@ -1746,7 +1701,7 @@ theorem r5_blocksCross_reduce {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord 
           have hb := hS_imp_base _ hS_i1
           dsimp [S_base, R5CrossSX] at hb
           omega
-        exact r5_starConn_escape_from_S S hy_in_S hi1_not
+        exact starConn_escape_from_S S hy_in_S hi1_not
           (hinv.hsconn (.inr ⟨y, hy⟩) (.inl i₁) hy_st hst_i1)
     rcases hex_S with ⟨u, v, hu, he, hv_notS⟩
     refine ⟨u, v, hu, he, fun hv_base => hv_notS (R5CrossReachIn.step hu he hv_base)⟩
@@ -1869,7 +1824,7 @@ theorem r5_blocks1_X_reduce {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY
             dsimp [vslotDist2, slotDist]
             have hdj := hb.2.2.1 hx_st
             omega
-        exact r5_reach2_escape_from_S S hj_in_S (hinv.hreach (.inl ⟨j, by omega⟩) hcol_j) hno_shell
+        exact reach2_escape_from_S S hj_in_S (hinv.hreach (.inl ⟨j, by omega⟩) hcol_j) hno_shell
       · have hj_st : X ⟨j, by omega⟩ = .star := by
           rcases hw with ⟨ha, _⟩ | ⟨hb, _⟩
           · exact ha
@@ -1881,7 +1836,7 @@ theorem r5_blocks1_X_reduce {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY
           have hb := hS_imp_base _ hS_i1
           dsimp [S_base, R5CrossSX] at hb
           omega
-        exact r5_starConn_escape_from_S S hj_in_S hi1_not
+        exact starConn_escape_from_S S hj_in_S hi1_not
           (hinv.hsconn (.inl ⟨j, by omega⟩) (.inl i₁) hj_st hst_i1)
     rcases hex_S with ⟨u, v, hu, he, hv_notS⟩
     refine ⟨u, v, hu, he, fun hv_base => hv_notS (R5CrossReachIn.step hu he hv_base)⟩
