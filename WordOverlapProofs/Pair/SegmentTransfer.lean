@@ -75,9 +75,9 @@ theorem dropSeg_eq_left_of_fmc {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
     exact ha.trans hb.symm
 
 /-- A pair of full cross-matches at shifts `d1N` and `d1N + q0` induces `FullMatch1 Y q0`
-whenever `d1N + mY ≤ mX` and `q0 < mY`. -/
+whenever `d1N + mY ≤ mX`. (If `q0 ≥ mY`, the quantification `j + q0 < mY` is vacuous.) -/
 theorem dropSeg_fmY_of_fmc_pair {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
-    {d1N q0 : Nat} (h : d1N + mY ≤ mX) (_hq0_lt : q0 < mY)
+    {d1N q0 : Nat} (h : d1N + mY ≤ mX)
     (hfc1 : FullMatchCross X Y (d1N : Int))
     (hfc2 : FullMatchCross X Y ((d1N + q0 : Nat) : Int)) :
     FullMatch1 Y q0 := by
@@ -85,6 +85,29 @@ theorem dropSeg_fmY_of_fmc_pair {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q
   have h1 := hfc2.2 (j + (d1N + q0)) (by omega) j (by omega) (by omega)
   have h2 := hfc1.2 (j + (d1N + q0)) (by omega) (j + q0) (by omega) (by omega)
   exact h1.symm.trans h2
+
+/-- A full cross-match at shift `d < d1N` together with `d1N` induces `FullMatch1 Y (d1N - d)`. -/
+theorem fmY_of_fmc_lt {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
+    {d1N : Nat} {d : Int} (hd1_mY : d1N + mY ≤ mX)
+    (hd_lt : d < (d1N : Int))
+    (hfc1 : FullMatchCross X Y (d1N : Int)) (hfc : FullMatchCross X Y d) :
+    FullMatch1 Y ((d1N : Int) - d).toNat := by
+  intro z hz
+  let x : Nat := z + d1N
+  have hx_lt : x < mX := by dsimp [x]; omega
+  have h1 := hfc1.2 x hx_lt z (by omega) (by dsimp [x]; omega)
+  have hd := hfc.2 x hx_lt (z + ((d1N : Int) - d).toNat) hz (by dsimp [x]; omega)
+  exact h1.symm.trans hd
+
+/-- In the straddling regime `mX - q0 ≤ d1N + mY`, the prefix truncation `r4Y' q0 X`
+is extensionally equal to `dropSeg d1N q0 h X`. -/
+theorem dropSeg_eq_r4Y' {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
+    {d1N q0 : Nat} (h : d1N + q0 ≤ mX) (hstrad : mX - q0 ≤ d1N + mY)
+    (hfc1 : FullMatchCross X Y (d1N : Int))
+    (hfc2 : FullMatchCross X Y ((d1N + q0 : Nat) : Int)) :
+    r4Y' q0 X = dropSeg d1N q0 h X := by
+  funext i
+  exact (dropSeg_eq_left_of_fmc h hfc1 hfc2 i.isLt (by omega)).symm
 
 /-! ### Reusable Gap, Reachability, and Blocking Helpers -/
 
@@ -271,19 +294,20 @@ theorem blocks1_X_add_p {mX q : Nat} {X : PWord mX q} {c : Fin q} {s p : Nat}
     rw [← h1]
     exact huw
 
-/-! ### Embedded `X`-Splice Transfer Suite (`dropSeg d1N q0 _ X`, `d1N + q0 + mY ≤ mX`) -/
+/-! ### General `X`-Splice Transfer Suite (`dropSeg d1N q0 _ X`, `d1N + q0 ≤ mX`) -/
 
 theorem dropSegX_min_new {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
     (hmin : HasMinStarDist2 X Y dstar) (hmY : 2 * dstar + 1 ≤ mY)
-    {d1N q0 : Nat} (hbnd : d1N + q0 + mY ≤ mX)
+    {d1N q0 : Nat} (h : d1N + q0 ≤ mX) (hd1_mY : d1N + mY ≤ mX)
+    (hrem : 2 * dstar + 1 ≤ mX - (d1N + q0))
     (hfc1 : FullMatchCross X Y (d1N : Int))
     (hfc2 : FullMatchCross X Y ((d1N + q0 : Nat) : Int))
     (hgap_nostar : ∀ i : Fin mX, d1N + mY ≤ i.val → i.val < d1N + q0 → X i ≠ .star) :
-    HasMinStarDist2 (dropSeg d1N q0 (by omega) X) Y dstar := by
+    HasMinStarDist2 (dropSeg d1N q0 h X) Y dstar := by
   have hminX : ∀ i : Fin mX, X i = .star → dstar ≤ slotDist mX i := fun i hi => hmin.2 (.inl i) hi
   have hminY : ∀ j : Fin mY, Y j = .star → dstar ≤ slotDist mY j := fun j hj => hmin.2 (.inr j) hj
   have hge_dstar : ∀ u : VSlot (mX - q0) mY,
-      pairAt (dropSeg d1N q0 (by omega) X) Y u = .star →
+      pairAt (dropSeg d1N q0 h X) Y u = .star →
       dstar ≤ vslotDist2 (mX - q0) mY u := by
     intro u hu
     cases u with
@@ -291,18 +315,18 @@ theorem dropSegX_min_new {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
     | inl i =>
       have hi_lt := i.isLt
       by_cases hi1 : i.val < d1N
-      · have h_eq := dropSeg_eq_lt X (by omega) hi_lt hi1
+      · have h_eq := dropSeg_eq_lt X h hi_lt hi1
         rw [pairAt, h_eq] at hu
         have h1 := hminX ⟨i.val, by omega⟩ hu
         dsimp [vslotDist2, slotDist] at h1 ⊢
         omega
       · have hi_ge : d1N ≤ i.val := by omega
-        have h_eqR := dropSeg_eq_ge X (by omega) hi_lt hi_ge
+        have h_eqR := dropSeg_eq_ge X h hi_lt hi_ge
         have hX_R : X ⟨i.val + q0, by omega⟩ = .star := by
           rw [pairAt, h_eqR] at hu; exact hu
         have h2 := hminX ⟨i.val + q0, by omega⟩ hX_R
         by_cases him : i.val < d1N + mY
-        · have h_eqL := dropSeg_eq_left_of_fmc (by omega) hfc1 hfc2 hi_lt him
+        · have h_eqL := dropSeg_eq_left_of_fmc h hfc1 hfc2 hi_lt him
           have hX_L : X ⟨i.val, by omega⟩ = .star := by
             rw [pairAt, h_eqL] at hu; exact hu
           have h1 := hminX ⟨i.val, by omega⟩ hX_L
@@ -312,44 +336,48 @@ theorem dropSegX_min_new {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
           omega
   rcases hmin.1 with ⟨u, hust, hud⟩
   have hwit : ∃ u' : VSlot (mX - q0) mY,
-      pairAt (dropSeg d1N q0 (by omega) X) Y u' = .star ∧
+      pairAt (dropSeg d1N q0 h X) Y u' = .star ∧
       vslotDist2 (mX - q0) mY u' ≤ dstar := by
     cases u with
     | inr j => exact ⟨.inr j, hust, hud ▸ Nat.le_refl _⟩
     | inl i =>
       have hi_lt := i.isLt
-      by_cases hi1 : i.val < d1N + mY
-      · refine ⟨.inl ⟨i.val, by omega⟩, ?_, ?_⟩
+      by_cases hi2 : d1N + q0 ≤ i.val
+      · refine ⟨.inl ⟨i.val - q0, by omega⟩, ?_, ?_⟩
         · dsimp [pairAt]
-          rw [dropSeg_eq_left_of_fmc (by omega) hfc1 hfc2 (by omega) hi1]
-          exact hust
+          rw [dropSeg_eq_ge X h (by omega) (by omega)]
+          have hidx : (⟨i.val - q0 + q0, by omega⟩ : Fin mX) = i := Fin.ext (by dsimp; omega)
+          rw [hidx]; exact hust
         · dsimp [vslotDist2, slotDist] at hud ⊢
           omega
-      · by_cases hi2 : d1N + q0 ≤ i.val
-        · refine ⟨.inl ⟨i.val - q0, by omega⟩, ?_, ?_⟩
+      · by_cases hi1 : i.val < d1N + mY ∧ i.val < mX - q0
+        · refine ⟨.inl ⟨i.val, hi1.2⟩, ?_, ?_⟩
           · dsimp [pairAt]
-            rw [dropSeg_eq_ge X (by omega) (by omega) (by omega)]
-            have hidx : (⟨i.val - q0 + q0, by omega⟩ : Fin mX) = i := Fin.ext (by dsimp; omega)
-            rw [hidx]; exact hust
+            rw [dropSeg_eq_left_of_fmc h hfc1 hfc2 hi1.2 hi1.1]
+            exact hust
           · dsimp [vslotDist2, slotDist] at hud ⊢
             omega
-        · exact absurd hust (hgap_nostar i (by omega) (by omega))
+        · by_cases hg1 : d1N + mY ≤ i.val
+          · exact absurd hust (hgap_nostar i hg1 (by omega))
+          · exfalso
+            dsimp [vslotDist2, slotDist] at hud
+            omega
   rcases hwit with ⟨u', hu'st, hu'le⟩
   exact ⟨⟨u', hu'st, Nat.le_antisymm hu'le (hge_dstar u' hu'st)⟩, hge_dstar⟩
 
 theorem dropSegX_fmX_transfer {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
-    {d1N q0 : Nat} (hbnd : d1N + q0 + mY ≤ mX)
+    {d1N q0 : Nat} (h : d1N + q0 ≤ mX)
     (hfc1 : FullMatchCross X Y (d1N : Int))
     (hfc2 : FullMatchCross X Y ((d1N + q0 : Nat) : Int))
     (hp_bnd : ∀ p : Nat, 0 < p → FullMatch1 X p → d1N + q0 < p ∧ mX - p < d1N + mY)
     {p : Nat} (hp0 : 0 < p) (hfm : FullMatch1 X p) :
-    FullMatch1 (dropSeg d1N q0 (by omega) X) (p - q0) := by
+    FullMatch1 (dropSeg d1N q0 h X) (p - q0) := by
   have hpb := hp_bnd p hp0 hfm
   intro i hi
   have hi1 : i < d1N + mY := by omega
   have hi2 : d1N ≤ i + (p - q0) := by omega
-  rw [dropSeg_eq_left_of_fmc (by omega) hfc1 hfc2 (by omega) hi1]
-  rw [dropSeg_eq_ge X (by omega) (by omega) hi2]
+  rw [dropSeg_eq_left_of_fmc h hfc1 hfc2 (by omega) hi1]
+  rw [dropSeg_eq_ge X h (by omega) hi2]
   have hidx : (⟨i + (p - q0) + q0, by omega⟩ : Fin mX) = ⟨i + p, by omega⟩ :=
     Fin.ext (by dsimp; omega)
   rw [hidx]
@@ -375,81 +403,82 @@ theorem dropSegX_fmc_R {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
   rw [dropSeg_eq_ge X h hx hx_ge]
   exact hfc.2 (x + q0) (by omega) y hy (by omega)
 
-private def DropSegXReachProp {mX mY q : Nat} (dstar d1N q0 : Nat) (h : d1N + q0 + mY ≤ mX)
+private def DropSegXReachProp {mX mY q : Nat} (dstar d1N q0 : Nat) (h : d1N + q0 ≤ mX)
     (X : PWord mX q) (Y : PWord mY q) : VSlot mX mY → Prop
   | .inl i =>
-      (∀ hi1 : i.val < d1N + mY,
-        SoftReach2 (dropSeg d1N q0 (by omega) X) Y dstar (.inl ⟨i.val, by omega⟩)) ∧
+      (∀ hi1 : i.val < d1N + mY ∧ i.val < mX - q0,
+        SoftReach2 (dropSeg d1N q0 h X) Y dstar (.inl ⟨i.val, hi1.2⟩)) ∧
       (∀ hi2 : d1N + q0 ≤ i.val,
-        SoftReach2 (dropSeg d1N q0 (by omega) X) Y dstar (.inl ⟨i.val - q0, by omega⟩)) ∧
+        SoftReach2 (dropSeg d1N q0 h X) Y dstar (.inl ⟨i.val - q0, by omega⟩)) ∧
+      (∀ hi3 : mX - q0 ≤ i.val ∧ i.val < d1N + q0,
+        ∃ hy : i.val - d1N < mY,
+          SoftReach2 (dropSeg d1N q0 h X) Y dstar (.inr ⟨i.val - d1N, hy⟩)) ∧
       ¬ (d1N + mY ≤ i.val ∧ i.val < d1N + q0)
-  | .inr j => SoftReach2 (dropSeg d1N q0 (by omega) X) Y dstar (.inr j)
+  | .inr j => SoftReach2 (dropSeg d1N q0 h X) Y dstar (.inr j)
 
 theorem dropSegX_reach2_transfer {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
     {c₀ c₁ c₂ c₃ : Fin q}
     (hinv : RectTwoSidedInv X Y dstar c₀ c₁ c₂ c₃)
-    {d1N q0 : Nat} (hq0_pos : 0 < q0) (hbnd : d1N + q0 + mY ≤ mX)
+    {d1N q0 : Nat} (hq0_pos : 0 < q0) (h : d1N + q0 ≤ mX)
+    (hd1_mY : d1N + mY ≤ mX) (hrem : 2 * dstar + 1 ≤ mX - (d1N + q0))
     (hfc1 : FullMatchCross X Y (d1N : Int))
     (hfc2 : FullMatchCross X Y ((d1N + q0 : Nat) : Int))
     (hno_fmc_bet : ∀ d : Int, (d1N : Int) < d → d < ((d1N + q0 : Nat) : Int) →
       ¬ FullMatchCross X Y d)
     (hp_bnd : ∀ p : Nat, 0 < p → FullMatch1 X p → d1N + q0 < p ∧ mX - p < d1N + mY)
-    (hnq_new : ∀ u : VSlot (mX - q0) mY, pairAt (dropSeg d1N q0 (by omega) X) Y u ≠ .qmark) :
+    (hnq_new : ∀ u : VSlot (mX - q0) mY, pairAt (dropSeg d1N q0 h X) Y u ≠ .qmark) :
     ∀ u : VSlot (mX - q0) mY,
-      (pairAt (dropSeg d1N q0 (by omega) X) Y u = .col c₀ ∨
-       pairAt (dropSeg d1N q0 (by omega) X) Y u = .col c₁ ∨
-       pairAt (dropSeg d1N q0 (by omega) X) Y u = .col c₂ ∨
-       pairAt (dropSeg d1N q0 (by omega) X) Y u = .col c₃) →
-      SoftReach2 (dropSeg d1N q0 (by omega) X) Y dstar u := by
+      (pairAt (dropSeg d1N q0 h X) Y u = .col c₀ ∨
+       pairAt (dropSeg d1N q0 h X) Y u = .col c₁ ∨
+       pairAt (dropSeg d1N q0 h X) Y u = .col c₂ ∨
+       pairAt (dropSeg d1N q0 h X) Y u = .col c₃) →
+      SoftReach2 (dropSeg d1N q0 h X) Y dstar u := by
   have hmY := hinv.hmY
-  have hbridge_lr : ∀ {x : Nat} (hx1 : x < d1N + mY) (hx2 : d1N + q0 ≤ x),
-      SoftReach2 (dropSeg d1N q0 (by omega) X) Y dstar (.inl ⟨x - q0, by omega⟩) →
-      SoftReach2 (dropSeg d1N q0 (by omega) X) Y dstar (.inl ⟨x, by omega⟩) := by
-    intro x hx1 hx2 hr
-    have hq0_lt : q0 < mY := by omega
-    have hfmY := dropSeg_fmY_of_fmc_pair (by omega) hq0_lt hfc1 hfc2
-    have he1 : SoftEdge (dropSeg d1N q0 (by omega) X) Y
+  have hfmY_q0 := dropSeg_fmY_of_fmc_pair hd1_mY hfc1 hfc2
+  have hbridge_lr : ∀ {x : Nat} (hx1 : x < d1N + mY) (hx_mx : x < mX - q0) (hx2 : d1N + q0 ≤ x),
+      SoftReach2 (dropSeg d1N q0 h X) Y dstar (.inl ⟨x - q0, by omega⟩) →
+      SoftReach2 (dropSeg d1N q0 h X) Y dstar (.inl ⟨x, hx_mx⟩) := by
+    intro x hx1 hx_mx hx2 hr
+    have he1 : SoftEdge (dropSeg d1N q0 h X) Y
         (.inl ⟨x - q0, by omega⟩) (.inr ⟨x - (d1N + q0), by omega⟩) :=
       Or.inr (Or.inr ⟨⟨x - q0, by omega⟩, ⟨x - (d1N + q0), by omega⟩, (d1N : Int),
-        dropSegX_fmc_L (by omega) hfc1 hfc2 (Int.le_refl _) hfc1, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩)
-    have hr1 : SoftReach2 (dropSeg d1N q0 (by omega) X) Y dstar (.inr ⟨x - (d1N + q0), by omega⟩) :=
+        dropSegX_fmc_L h hfc1 hfc2 (Int.le_refl _) hfc1, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩)
+    have hr1 : SoftReach2 (dropSeg d1N q0 h X) Y dstar (.inr ⟨x - (d1N + q0), by omega⟩) :=
       SoftReach2.step _ _ hr he1 (hnq_new _)
-    have he2 : SoftEdge (dropSeg d1N q0 (by omega) X) Y
+    have he2 : SoftEdge (dropSeg d1N q0 h X) Y
         (.inr ⟨x - (d1N + q0), by omega⟩) (.inr ⟨x - d1N, by omega⟩) :=
       Or.inr (Or.inl ⟨⟨x - (d1N + q0), by omega⟩, ⟨x - d1N, by omega⟩,
-        q0, hq0_pos, hfmY, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩)
-    have hr2 : SoftReach2 (dropSeg d1N q0 (by omega) X) Y dstar (.inr ⟨x - d1N, by omega⟩) :=
+        q0, hq0_pos, hfmY_q0, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩)
+    have hr2 : SoftReach2 (dropSeg d1N q0 h X) Y dstar (.inr ⟨x - d1N, by omega⟩) :=
       SoftReach2.step _ _ hr1 he2 (hnq_new _)
-    have he3 : SoftEdge (dropSeg d1N q0 (by omega) X) Y
-        (.inr ⟨x - d1N, by omega⟩) (.inl ⟨x, by omega⟩) :=
-      Or.inr (Or.inr ⟨⟨x, by omega⟩, ⟨x - d1N, by omega⟩, (d1N : Int),
-        dropSegX_fmc_L (by omega) hfc1 hfc2 (Int.le_refl _) hfc1, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩)
+    have he3 : SoftEdge (dropSeg d1N q0 h X) Y
+        (.inr ⟨x - d1N, by omega⟩) (.inl ⟨x, hx_mx⟩) :=
+      Or.inr (Or.inr ⟨⟨x, hx_mx⟩, ⟨x - d1N, by omega⟩, (d1N : Int),
+        dropSegX_fmc_L h hfc1 hfc2 (Int.le_refl _) hfc1, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩)
     exact SoftReach2.step _ _ hr2 he3 (hnq_new _)
-  have hbridge_rl : ∀ {x : Nat} (hx1 : x < d1N + mY) (hx2 : d1N + q0 ≤ x),
-      SoftReach2 (dropSeg d1N q0 (by omega) X) Y dstar (.inl ⟨x, by omega⟩) →
-      SoftReach2 (dropSeg d1N q0 (by omega) X) Y dstar (.inl ⟨x - q0, by omega⟩) := by
-    intro x hx1 hx2 hr
-    have hq0_lt : q0 < mY := by omega
-    have hfmY := dropSeg_fmY_of_fmc_pair (by omega) hq0_lt hfc1 hfc2
-    have he1 : SoftEdge (dropSeg d1N q0 (by omega) X) Y
-        (.inl ⟨x, by omega⟩) (.inr ⟨x - d1N, by omega⟩) :=
-      Or.inr (Or.inr ⟨⟨x, by omega⟩, ⟨x - d1N, by omega⟩, (d1N : Int),
-        dropSegX_fmc_L (by omega) hfc1 hfc2 (Int.le_refl _) hfc1, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩)
-    have hr1 : SoftReach2 (dropSeg d1N q0 (by omega) X) Y dstar (.inr ⟨x - d1N, by omega⟩) :=
+  have hbridge_rl : ∀ {x : Nat} (hx1 : x < d1N + mY) (hx_mx : x < mX - q0) (hx2 : d1N + q0 ≤ x),
+      SoftReach2 (dropSeg d1N q0 h X) Y dstar (.inl ⟨x, hx_mx⟩) →
+      SoftReach2 (dropSeg d1N q0 h X) Y dstar (.inl ⟨x - q0, by omega⟩) := by
+    intro x hx1 hx_mx hx2 hr
+    have he1 : SoftEdge (dropSeg d1N q0 h X) Y
+        (.inl ⟨x, hx_mx⟩) (.inr ⟨x - d1N, by omega⟩) :=
+      Or.inr (Or.inr ⟨⟨x, hx_mx⟩, ⟨x - d1N, by omega⟩, (d1N : Int),
+        dropSegX_fmc_L h hfc1 hfc2 (Int.le_refl _) hfc1, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩)
+    have hr1 : SoftReach2 (dropSeg d1N q0 h X) Y dstar (.inr ⟨x - d1N, by omega⟩) :=
       SoftReach2.step _ _ hr he1 (hnq_new _)
-    have he2 : SoftEdge (dropSeg d1N q0 (by omega) X) Y
+    have he2 : SoftEdge (dropSeg d1N q0 h X) Y
         (.inr ⟨x - d1N, by omega⟩) (.inr ⟨x - (d1N + q0), by omega⟩) :=
       Or.inr (Or.inl ⟨⟨x - (d1N + q0), by omega⟩, ⟨x - d1N, by omega⟩,
-        q0, hq0_pos, hfmY, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩)
-    have hr2 : SoftReach2 (dropSeg d1N q0 (by omega) X) Y dstar (.inr ⟨x - (d1N + q0), by omega⟩) :=
+        q0, hq0_pos, hfmY_q0, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩)
+    have hr2 : SoftReach2 (dropSeg d1N q0 h X) Y dstar (.inr ⟨x - (d1N + q0), by omega⟩) :=
       SoftReach2.step _ _ hr1 he2 (hnq_new _)
-    have he3 : SoftEdge (dropSeg d1N q0 (by omega) X) Y
+    have he3 : SoftEdge (dropSeg d1N q0 h X) Y
         (.inr ⟨x - (d1N + q0), by omega⟩) (.inl ⟨x - q0, by omega⟩) :=
       Or.inr (Or.inr ⟨⟨x - q0, by omega⟩, ⟨x - (d1N + q0), by omega⟩, (d1N : Int),
-        dropSegX_fmc_L (by omega) hfc1 hfc2 (Int.le_refl _) hfc1, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩)
+        dropSegX_fmc_L h hfc1 hfc2 (Int.le_refl _) hfc1, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩)
     exact SoftReach2.step _ _ hr2 he3 (hnq_new _)
   have hreach_prop : ∀ {u : VSlot mX mY}, Reach2 X Y dstar u →
-      DropSegXReachProp dstar d1N q0 hbnd X Y u := by
+      DropSegXReachProp dstar d1N q0 h X Y u := by
     intro u hr
     induction hr with
     | shell u _ hud =>
@@ -457,63 +486,148 @@ theorem dropSegX_reach2_transfer {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWo
       | inr j => exact SoftReach2.shell (.inr j) (hnq_new (.inr j)) hud
       | inl i =>
         have hi_lt := i.isLt
-        refine ⟨fun hi1 => ?_, fun hi2 => ?_, fun ⟨hg1, hg2⟩ => ?_⟩
-        · refine SoftReach2.shell (.inl ⟨i.val, by omega⟩) (hnq_new _) ?_
-          dsimp [vslotDist2, slotDist] at hud ⊢; omega
+        dsimp [vslotDist2, slotDist] at hud
+        refine ⟨fun hi1 => ?_, fun hi2 => ?_, fun ⟨h1, h2⟩ => ?_, fun ⟨hg1, hg2⟩ => ?_⟩
+        · refine SoftReach2.shell (.inl ⟨i.val, hi1.2⟩) (hnq_new _) ?_
+          dsimp [vslotDist2, slotDist]; omega
         · refine SoftReach2.shell (.inl ⟨i.val - q0, by omega⟩) (hnq_new _) ?_
-          dsimp [vslotDist2, slotDist] at hud ⊢; omega
-        · dsimp [vslotDist2, slotDist] at hud; omega
+          dsimp [vslotDist2, slotDist]; omega
+        · exfalso; omega
+        · omega
     | step u v _ hedge _ ih =>
       rcases hedge with ⟨i₁, i₂, p, hp0, hfm, hib, hpair⟩ |
           ⟨j₁, j₂, p, hp0, hfm, hjb, hpair⟩ | ⟨i, j, d, hfc, hrel, hpair⟩
       · have hpb := hp_bnd p hp0 hfm
-        have hfm' := dropSegX_fmX_transfer hbnd hfc1 hfc2 hp_bnd hp0 hfm
+        have hfm' := dropSegX_fmX_transfer h hfc1 hfc2 hp_bnd hp0 hfm
         have hi1_lt : i₁.val < d1N + mY := by have := i₂.isLt; omega
+        have hi1_mx : i₁.val < mX - q0 := by have := i₂.isLt; omega
         have hi2_ge : d1N + q0 ≤ i₂.val := by omega
         rcases hpair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-        · have hst := SoftReach2.step _ _ (ih.1 hi1_lt)
-            (Or.inl ⟨⟨i₁.val, by omega⟩, ⟨i₂.val - q0, by omega⟩,
+        · have hst := SoftReach2.step _ _ (ih.1 ⟨hi1_lt, hi1_mx⟩)
+            (Or.inl ⟨⟨i₁.val, hi1_mx⟩, ⟨i₂.val - q0, by omega⟩,
               p - q0, by omega, hfm', by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩)
             (hnq_new _)
-          refine ⟨fun hi2_lt => hbridge_lr hi2_lt hi2_ge hst, fun _ => hst, fun ⟨_, hbad⟩ => by omega⟩
+          refine ⟨fun hi2_lt => hbridge_lr hi2_lt.1 hi2_lt.2 hi2_ge hst, fun _ => hst,
+            fun ⟨_, hbad⟩ => absurd hi2_ge (by omega), fun ⟨_, hbad⟩ => by omega⟩
         · have hst := SoftReach2.step _ _ (ih.2.1 hi2_ge)
-            (Or.inl ⟨⟨i₁.val, by omega⟩, ⟨i₂.val - q0, by omega⟩,
+            (Or.inl ⟨⟨i₁.val, hi1_mx⟩, ⟨i₂.val - q0, by omega⟩,
               p - q0, by omega, hfm', by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩)
             (hnq_new _)
-          refine ⟨fun _ => hst, fun hi1_ge => hbridge_rl hi1_lt hi1_ge hst, fun ⟨hbad, _⟩ => by omega⟩
+          refine ⟨fun _ => hst, fun hi1_ge => hbridge_rl hi1_lt hi1_mx hi1_ge hst,
+            fun ⟨hbad, _⟩ => absurd hi1_mx (by omega), fun ⟨hbad, _⟩ => by omega⟩
       · rcases hpair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
         · exact SoftReach2.step _ _ ih (Or.inr (Or.inl ⟨j₁, j₂, p, hp0, hfm, hjb, Or.inl ⟨rfl, rfl⟩⟩)) (hnq_new _)
         · exact SoftReach2.step _ _ ih (Or.inr (Or.inl ⟨j₁, j₂, p, hp0, hfm, hjb, Or.inr ⟨rfl, rfl⟩⟩)) (hnq_new _)
-      · have hnot_bet : ¬ ((d1N : Int) < d ∧ d < ((d1N + q0 : Nat) : Int)) := fun ⟨h1, h2⟩ =>
-          hno_fmc_bet d h1 h2 hfc
-        have hj_lt := j.isLt
-        rcases hpair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-        · by_cases hdL : d ≤ (d1N : Int)
-          · have hi1 : i.val < d1N + mY := by omega
-            exact SoftReach2.step _ _ (ih.1 hi1)
-              (Or.inr (Or.inr ⟨⟨i.val, by omega⟩, j, d,
-                dropSegX_fmc_L (by omega) hfc1 hfc2 hdL hfc, by dsimp; exact hrel, Or.inl ⟨rfl, rfl⟩⟩))
-              (hnq_new _)
+      · have hi_lt := i.isLt; have hj_lt := j.isLt
+        have htri : d < (d1N : Int) ∨ d = (d1N : Int) ∨ (d1N : Int) < d := by omega
+        rcases htri with hd_lt | hd_eq | hd_gt
+        · have hfmY := fmY_of_fmc_lt hd1_mY hd_lt hfc1 hfc
+          rcases hpair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+          · by_cases hi1 : i.val < d1N + mY ∧ i.val < mX - q0
+            · exact SoftReach2.step _ _ (ih.1 hi1)
+                (Or.inr (Or.inr ⟨⟨i.val, hi1.2⟩, j, d,
+                  dropSegX_fmc_L h hfc1 hfc2 (by omega) hfc, by dsimp; exact hrel, Or.inl ⟨rfl, rfl⟩⟩))
+                (hnq_new _)
+            · by_cases hi2 : d1N + q0 ≤ i.val
+              · have hy0_lt : i.val - d1N < mY := by omega
+                have hy1_lt : i.val - (d1N + q0) < mY := by omega
+                have hst1 := SoftReach2.step _ _ (ih.2.1 hi2)
+                  (Or.inr (Or.inr ⟨⟨i.val - q0, by omega⟩, ⟨i.val - (d1N + q0), hy1_lt⟩,
+                    (d1N : Int), dropSegX_fmc_L h hfc1 hfc2 (Int.le_refl _) hfc1,
+                    by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩))
+                  (hnq_new _)
+                have hst2 := SoftReach2.step _ _ hst1
+                  (Or.inr (Or.inl ⟨⟨i.val - (d1N + q0), hy1_lt⟩, ⟨i.val - d1N, hy0_lt⟩,
+                    q0, hq0_pos, hfmY_q0, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩))
+                  (hnq_new _)
+                exact SoftReach2.step _ _ hst2
+                  (Or.inr (Or.inl ⟨⟨i.val - d1N, hy0_lt⟩, j, ((d1N : Int) - d).toNat,
+                    by omega, hfmY, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩))
+                  (hnq_new _)
+              · rcases ih.2.2.1 ⟨by omega, by omega⟩ with ⟨hy0, hgap⟩
+                exact SoftReach2.step _ _ hgap
+                  (Or.inr (Or.inl ⟨⟨i.val - d1N, hy0⟩, j, ((d1N : Int) - d).toNat,
+                    by omega, hfmY, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩))
+                  (hnq_new _)
+          · refine ⟨fun hi1 => ?_, fun hi2 => ?_, fun _ => ?_, by omega⟩
+            · exact SoftReach2.step _ _ ih
+                (Or.inr (Or.inr ⟨⟨i.val, hi1.2⟩, j, d,
+                  dropSegX_fmc_L h hfc1 hfc2 (by omega) hfc, by dsimp; exact hrel, Or.inr ⟨rfl, rfl⟩⟩))
+                (hnq_new _)
+            · have hy0_lt : i.val - d1N < mY := by omega
+              have hy1_lt : i.val - (d1N + q0) < mY := by omega
+              have hst1 := SoftReach2.step _ _ ih
+                (Or.inr (Or.inl ⟨⟨i.val - d1N, hy0_lt⟩, j, ((d1N : Int) - d).toNat,
+                  by omega, hfmY, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩))
+                (hnq_new _)
+              have hst2 := SoftReach2.step _ _ hst1
+                (Or.inr (Or.inl ⟨⟨i.val - (d1N + q0), hy1_lt⟩, ⟨i.val - d1N, hy0_lt⟩,
+                  q0, hq0_pos, hfmY_q0, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩))
+                (hnq_new _)
+              exact SoftReach2.step _ _ hst2
+                (Or.inr (Or.inr ⟨⟨i.val - q0, by omega⟩, ⟨i.val - (d1N + q0), hy1_lt⟩,
+                  (d1N : Int), dropSegX_fmc_L h hfc1 hfc2 (Int.le_refl _) hfc1,
+                  by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩))
+                (hnq_new _)
+            · refine ⟨by omega, ?_⟩
+              exact SoftReach2.step _ _ ih
+                (Or.inr (Or.inl ⟨⟨i.val - d1N, by omega⟩, j, ((d1N : Int) - d).toNat,
+                  by omega, hfmY, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩))
+                (hnq_new _)
+        · have hrel' : (i.val : Int) - (d1N : Int) = (j.val : Int) := by rw [← hd_eq]; exact hrel
+          rcases hpair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+          · by_cases hi1 : i.val < d1N + mY ∧ i.val < mX - q0
+            · exact SoftReach2.step _ _ (ih.1 hi1)
+                (Or.inr (Or.inr ⟨⟨i.val, hi1.2⟩, j, (d1N : Int),
+                  dropSegX_fmc_L h hfc1 hfc2 (Int.le_refl _) hfc1, by dsimp; exact hrel', Or.inl ⟨rfl, rfl⟩⟩))
+                (hnq_new _)
+            · by_cases hi2 : d1N + q0 ≤ i.val
+              · have hy1_lt : i.val - (d1N + q0) < mY := by omega
+                have hst1 := SoftReach2.step _ _ (ih.2.1 hi2)
+                  (Or.inr (Or.inr ⟨⟨i.val - q0, by omega⟩, ⟨i.val - (d1N + q0), hy1_lt⟩,
+                    (d1N : Int), dropSegX_fmc_L h hfc1 hfc2 (Int.le_refl _) hfc1,
+                    by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩))
+                  (hnq_new _)
+                exact SoftReach2.step _ _ hst1
+                  (Or.inr (Or.inl ⟨⟨i.val - (d1N + q0), hy1_lt⟩, j,
+                    q0, hq0_pos, hfmY_q0, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩))
+                  (hnq_new _)
+              · rcases ih.2.2.1 ⟨by omega, by omega⟩ with ⟨hy0, hgap⟩
+                have hidx : (⟨i.val - d1N, hy0⟩ : Fin mY) = j := Fin.ext (by dsimp; omega)
+                rwa [← hidx]
+          · refine ⟨fun hi1 => ?_, fun hi2 => ?_, fun _ => ?_, by omega⟩
+            · exact SoftReach2.step _ _ ih
+                (Or.inr (Or.inr ⟨⟨i.val, hi1.2⟩, j, (d1N : Int),
+                  dropSegX_fmc_L h hfc1 hfc2 (Int.le_refl _) hfc1, by dsimp; exact hrel', Or.inr ⟨rfl, rfl⟩⟩))
+                (hnq_new _)
+            · have hy1_lt : i.val - (d1N + q0) < mY := by omega
+              have hst1 := SoftReach2.step _ _ ih
+                (Or.inr (Or.inl ⟨⟨i.val - (d1N + q0), hy1_lt⟩, j,
+                  q0, hq0_pos, hfmY_q0, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩))
+                (hnq_new _)
+              exact SoftReach2.step _ _ hst1
+                (Or.inr (Or.inr ⟨⟨i.val - q0, by omega⟩, ⟨i.val - (d1N + q0), hy1_lt⟩,
+                  (d1N : Int), dropSegX_fmc_L h hfc1 hfc2 (Int.le_refl _) hfc1,
+                  by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩))
+                (hnq_new _)
+            · refine ⟨by omega, ?_⟩
+              have hidx : (⟨i.val - d1N, by omega⟩ : Fin mY) = j := Fin.ext (by dsimp; omega)
+              rw [hidx]; exact ih
+        · by_cases hd_lt2 : d < ((d1N + q0 : Nat) : Int)
+          · exact absurd hfc (hno_fmc_bet d hd_gt hd_lt2)
           · have hdR : ((d1N + q0 : Nat) : Int) ≤ d := by omega
             have hi2 : d1N + q0 ≤ i.val := by omega
-            exact SoftReach2.step _ _ (ih.2.1 hi2)
-              (Or.inr (Or.inr ⟨⟨i.val - q0, by omega⟩, j, d - (q0 : Int),
-                dropSegX_fmc_R (by omega) hdR hfc, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩))
-              (hnq_new _)
-        · by_cases hdL : d ≤ (d1N : Int)
-          · have hi1 : i.val < d1N + mY := by omega
-            have hst := SoftReach2.step _ _ ih
-              (Or.inr (Or.inr ⟨⟨i.val, by omega⟩, j, d,
-                dropSegX_fmc_L (by omega) hfc1 hfc2 hdL hfc, by dsimp; exact hrel, Or.inr ⟨rfl, rfl⟩⟩))
-              (hnq_new _)
-            exact ⟨fun _ => hst, fun hi2 => hbridge_rl hi1 hi2 hst, fun ⟨hbad, _⟩ => by omega⟩
-          · have hdR : ((d1N + q0 : Nat) : Int) ≤ d := by omega
-            have hi2 : d1N + q0 ≤ i.val := by omega
-            have hst := SoftReach2.step _ _ ih
-              (Or.inr (Or.inr ⟨⟨i.val - q0, by omega⟩, j, d - (q0 : Int),
-                dropSegX_fmc_R (by omega) hdR hfc, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩))
-              (hnq_new _)
-            exact ⟨fun hi1 => hbridge_lr hi1 hi2 hst, fun _ => hst, fun ⟨_, hbad⟩ => by omega⟩
+            rcases hpair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+            · exact SoftReach2.step _ _ (ih.2.1 hi2)
+                (Or.inr (Or.inr ⟨⟨i.val - q0, by omega⟩, j, d - (q0 : Int),
+                  dropSegX_fmc_R h hdR hfc, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩))
+                (hnq_new _)
+            · have hst := SoftReach2.step _ _ ih
+                (Or.inr (Or.inr ⟨⟨i.val - q0, by omega⟩, j, d - (q0 : Int),
+                  dropSegX_fmc_R h hdR hfc, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩))
+                (hnq_new _)
+              refine ⟨fun hi1 => hbridge_lr hi1.1 hi1.2 hi2 hst, fun _ => hst,
+                fun ⟨_, hbad⟩ => absurd hi2 (by omega), fun ⟨_, hbad⟩ => by omega⟩
   intro u hu
   cases u with
   | inr j => exact hreach_prop (hinv.hreach (.inr j) hu)
@@ -523,94 +637,98 @@ theorem dropSegX_reach2_transfer {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWo
     · have hu' : pairAt X Y (.inl ⟨i.val, by omega⟩) = .col c₀ ∨ pairAt X Y (.inl ⟨i.val, by omega⟩) = .col c₁ ∨
           pairAt X Y (.inl ⟨i.val, by omega⟩) = .col c₂ ∨ pairAt X Y (.inl ⟨i.val, by omega⟩) = .col c₃ := by
         dsimp [pairAt] at hu ⊢
-        rwa [dropSeg_eq_left_of_fmc (by omega) hfc1 hfc2 hi_lt hi1] at hu
-      exact (hreach_prop (hinv.hreach (.inl ⟨i.val, by omega⟩) hu')).1 hi1
+        rwa [dropSeg_eq_left_of_fmc h hfc1 hfc2 hi_lt hi1] at hu
+      exact (hreach_prop (hinv.hreach (.inl ⟨i.val, by omega⟩) hu')).1 ⟨hi1, hi_lt⟩
     · have hi_ge : d1N ≤ i.val := by omega
       have hu' : pairAt X Y (.inl ⟨i.val + q0, by omega⟩) = .col c₀ ∨ pairAt X Y (.inl ⟨i.val + q0, by omega⟩) = .col c₁ ∨
           pairAt X Y (.inl ⟨i.val + q0, by omega⟩) = .col c₂ ∨ pairAt X Y (.inl ⟨i.val + q0, by omega⟩) = .col c₃ := by
         dsimp [pairAt] at hu ⊢
-        rwa [dropSeg_eq_ge X (by omega) hi_lt hi_ge] at hu
+        rwa [dropSeg_eq_ge X h hi_lt hi_ge] at hu
       have hres := (hreach_prop (hinv.hreach (.inl ⟨i.val + q0, by omega⟩) hu')).2.1 (by dsimp; omega)
       have hidx : (⟨i.val + q0 - q0, by omega⟩ : Fin (mX - q0)) = i := Fin.ext (by dsimp; omega)
       rwa [← hidx]
 
-private def DropSegXStarProp {mX mY q : Nat} (d1N q0 : Nat) (h : d1N + q0 + mY ≤ mX)
+private def DropSegXStarProp {mX mY q : Nat} (d1N q0 : Nat) (h : d1N + q0 ≤ mX)
     (X : PWord mX q) (Y : PWord mY q) (u₀ : VSlot (mX - q0) mY) : VSlot mX mY → Prop
   | .inl i =>
-      (∀ hi1 : i.val < d1N + mY,
-        SoftStarConn (dropSeg d1N q0 (by omega) X) Y u₀ (.inl ⟨i.val, by omega⟩)) ∧
+      pairAt X Y (.inl i) = .star ∧
+      (∀ hi1 : i.val < d1N + mY ∧ i.val < mX - q0,
+        SoftStarConn (dropSeg d1N q0 h X) Y u₀ (.inl ⟨i.val, hi1.2⟩)) ∧
       (∀ hi2 : d1N + q0 ≤ i.val,
-        SoftStarConn (dropSeg d1N q0 (by omega) X) Y u₀ (.inl ⟨i.val - q0, by omega⟩)) ∧
+        SoftStarConn (dropSeg d1N q0 h X) Y u₀ (.inl ⟨i.val - q0, by omega⟩)) ∧
+      (∀ hi3 : mX - q0 ≤ i.val ∧ i.val < d1N + q0,
+        ∃ hy : i.val - d1N < mY,
+          SoftStarConn (dropSeg d1N q0 h X) Y u₀ (.inr ⟨i.val - d1N, hy⟩)) ∧
       ¬ (d1N + mY ≤ i.val ∧ i.val < d1N + q0)
-  | .inr j => SoftStarConn (dropSeg d1N q0 (by omega) X) Y u₀ (.inr j)
+  | .inr j =>
+      pairAt X Y (.inr j) = .star ∧
+      SoftStarConn (dropSeg d1N q0 h X) Y u₀ (.inr j)
 
 theorem dropSegX_starConn_transfer {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
     {c₀ c₁ c₂ c₃ : Fin q}
     (hinv : RectTwoSidedInv X Y dstar c₀ c₁ c₂ c₃)
-    {d1N q0 : Nat} (hq0_pos : 0 < q0) (hbnd : d1N + q0 + mY ≤ mX)
+    {d1N q0 : Nat} (hq0_pos : 0 < q0) (h : d1N + q0 ≤ mX)
+    (hd1_mY : d1N + mY ≤ mX) (_hrem : 2 * dstar + 1 ≤ mX - (d1N + q0))
     (hfc1 : FullMatchCross X Y (d1N : Int))
     (hfc2 : FullMatchCross X Y ((d1N + q0 : Nat) : Int))
     (hno_fmc_bet : ∀ d : Int, (d1N : Int) < d → d < ((d1N + q0 : Nat) : Int) →
       ¬ FullMatchCross X Y d)
     (hp_bnd : ∀ p : Nat, 0 < p → FullMatch1 X p → d1N + q0 < p ∧ mX - p < d1N + mY) :
     ∀ u v : VSlot (mX - q0) mY,
-      pairAt (dropSeg d1N q0 (by omega) X) Y u = .star →
-      pairAt (dropSeg d1N q0 (by omega) X) Y v = .star →
-      SoftStarConn (dropSeg d1N q0 (by omega) X) Y u v := by
+      pairAt (dropSeg d1N q0 h X) Y u = .star →
+      pairAt (dropSeg d1N q0 h X) Y v = .star →
+      SoftStarConn (dropSeg d1N q0 h X) Y u v := by
+  have hfmY_q0 := dropSeg_fmY_of_fmc_pair hd1_mY hfc1 hfc2
   have hX_st_R : ∀ {x : Nat} (hx : x < mX) (hx2 : d1N + q0 ≤ x), X ⟨x, hx⟩ = .star →
-      dropSeg d1N q0 (by omega) X ⟨x - q0, by omega⟩ = .star := by
+      dropSeg d1N q0 h X ⟨x - q0, by omega⟩ = .star := by
     intro x hx hx2 hst
-    rw [dropSeg_eq_ge X (by omega) (by omega) (by omega)]
+    rw [dropSeg_eq_ge X h (by omega) (by omega)]
     have hidx : (⟨x - q0 + q0, by omega⟩ : Fin mX) = ⟨x, hx⟩ := Fin.ext (by dsimp; omega)
     rw [hidx]; exact hst
-  have hX_st_L : ∀ {x : Nat} (hx : x < mX) (hx1 : x < d1N + mY), X ⟨x, hx⟩ = .star →
-      dropSeg d1N q0 (by omega) X ⟨x, by omega⟩ = .star := by
-    intro x hx hx1 hst
-    rw [dropSeg_eq_left_of_fmc (by omega) hfc1 hfc2 (by omega) hx1]
+  have hX_st_L : ∀ {x : Nat} (hx : x < mX) (hx1 : x < d1N + mY) (hx_mx : x < mX - q0),
+      X ⟨x, hx⟩ = .star → dropSeg d1N q0 h X ⟨x, hx_mx⟩ = .star := by
+    intro x hx hx1 hx_mx hst
+    rw [dropSeg_eq_left_of_fmc h hfc1 hfc2 hx_mx hx1]
     exact hst
   have hbridge_lr : ∀ (u₀ : VSlot (mX - q0) mY) {x : Nat} (hx : x < mX)
-      (hx1 : x < d1N + mY) (hx2 : d1N + q0 ≤ x),
+      (hx1 : x < d1N + mY) (hx_mx : x < mX - q0) (hx2 : d1N + q0 ≤ x),
       X ⟨x, hx⟩ = .star →
-      SoftStarConn (dropSeg d1N q0 (by omega) X) Y u₀ (.inl ⟨x - q0, by omega⟩) →
-      SoftStarConn (dropSeg d1N q0 (by omega) X) Y u₀ (.inl ⟨x, by omega⟩) := by
-    intro u₀ x hx hx1 hx2 hst hsc
-    have hq0_lt : q0 < mY := by omega
-    have hfmY := dropSeg_fmY_of_fmc_pair (by omega) hq0_lt hfc1 hfc2
+      SoftStarConn (dropSeg d1N q0 h X) Y u₀ (.inl ⟨x - q0, by omega⟩) →
+      SoftStarConn (dropSeg d1N q0 h X) Y u₀ (.inl ⟨x, hx_mx⟩) := by
+    intro u₀ x hx hx1 hx_mx hx2 hst hsc
     have hYj1 : Y ⟨x - (d1N + q0), by omega⟩ = .star :=
       (hfc2.2 x hx (x - (d1N + q0)) (by omega) (by omega)).symm.trans hst
     have hYj2 : Y ⟨x - d1N, by omega⟩ = .star :=
       (hfc1.2 x hx (x - d1N) (by omega) (by omega)).symm.trans hst
-    have hsc1 : SoftStarConn (dropSeg d1N q0 (by omega) X) Y u₀ (.inr ⟨x - (d1N + q0), by omega⟩) :=
+    have hsc1 : SoftStarConn (dropSeg d1N q0 h X) Y u₀ (.inr ⟨x - (d1N + q0), by omega⟩) :=
       SoftStarConn.step hsc (Or.inr (Or.inr ⟨⟨x - q0, by omega⟩, ⟨x - (d1N + q0), by omega⟩, (d1N : Int),
-        dropSegX_fmc_L (by omega) hfc1 hfc2 (Int.le_refl _) hfc1, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩)) hYj1
-    have hsc2 : SoftStarConn (dropSeg d1N q0 (by omega) X) Y u₀ (.inr ⟨x - d1N, by omega⟩) :=
+        dropSegX_fmc_L h hfc1 hfc2 (Int.le_refl _) hfc1, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩)) hYj1
+    have hsc2 : SoftStarConn (dropSeg d1N q0 h X) Y u₀ (.inr ⟨x - d1N, by omega⟩) :=
       SoftStarConn.step hsc1 (Or.inr (Or.inl ⟨⟨x - (d1N + q0), by omega⟩, ⟨x - d1N, by omega⟩, q0,
-        hq0_pos, hfmY, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩)) hYj2
-    exact SoftStarConn.step hsc2 (Or.inr (Or.inr ⟨⟨x, by omega⟩, ⟨x - d1N, by omega⟩, (d1N : Int),
-      dropSegX_fmc_L (by omega) hfc1 hfc2 (Int.le_refl _) hfc1, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩)) (hX_st_L hx hx1 hst)
+        hq0_pos, hfmY_q0, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩)) hYj2
+    exact SoftStarConn.step hsc2 (Or.inr (Or.inr ⟨⟨x, hx_mx⟩, ⟨x - d1N, by omega⟩, (d1N : Int),
+      dropSegX_fmc_L h hfc1 hfc2 (Int.le_refl _) hfc1, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩)) (hX_st_L hx hx1 hx_mx hst)
   have hbridge_rl : ∀ (u₀ : VSlot (mX - q0) mY) {x : Nat} (hx : x < mX)
-      (hx1 : x < d1N + mY) (hx2 : d1N + q0 ≤ x),
+      (hx1 : x < d1N + mY) (hx_mx : x < mX - q0) (hx2 : d1N + q0 ≤ x),
       X ⟨x, hx⟩ = .star →
-      SoftStarConn (dropSeg d1N q0 (by omega) X) Y u₀ (.inl ⟨x, by omega⟩) →
-      SoftStarConn (dropSeg d1N q0 (by omega) X) Y u₀ (.inl ⟨x - q0, by omega⟩) := by
-    intro u₀ x hx hx1 hx2 hst hsc
-    have hq0_lt : q0 < mY := by omega
-    have hfmY := dropSeg_fmY_of_fmc_pair (by omega) hq0_lt hfc1 hfc2
+      SoftStarConn (dropSeg d1N q0 h X) Y u₀ (.inl ⟨x, hx_mx⟩) →
+      SoftStarConn (dropSeg d1N q0 h X) Y u₀ (.inl ⟨x - q0, by omega⟩) := by
+    intro u₀ x hx hx1 hx_mx hx2 hst hsc
     have hYj1 : Y ⟨x - (d1N + q0), by omega⟩ = .star :=
       (hfc2.2 x hx (x - (d1N + q0)) (by omega) (by omega)).symm.trans hst
     have hYj2 : Y ⟨x - d1N, by omega⟩ = .star :=
       (hfc1.2 x hx (x - d1N) (by omega) (by omega)).symm.trans hst
-    have hsc1 : SoftStarConn (dropSeg d1N q0 (by omega) X) Y u₀ (.inr ⟨x - d1N, by omega⟩) :=
-      SoftStarConn.step hsc (Or.inr (Or.inr ⟨⟨x, by omega⟩, ⟨x - d1N, by omega⟩, (d1N : Int),
-        dropSegX_fmc_L (by omega) hfc1 hfc2 (Int.le_refl _) hfc1, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩)) hYj2
-    have hsc2 : SoftStarConn (dropSeg d1N q0 (by omega) X) Y u₀ (.inr ⟨x - (d1N + q0), by omega⟩) :=
+    have hsc1 : SoftStarConn (dropSeg d1N q0 h X) Y u₀ (.inr ⟨x - d1N, by omega⟩) :=
+      SoftStarConn.step hsc (Or.inr (Or.inr ⟨⟨x, hx_mx⟩, ⟨x - d1N, by omega⟩, (d1N : Int),
+        dropSegX_fmc_L h hfc1 hfc2 (Int.le_refl _) hfc1, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩)) hYj2
+    have hsc2 : SoftStarConn (dropSeg d1N q0 h X) Y u₀ (.inr ⟨x - (d1N + q0), by omega⟩) :=
       SoftStarConn.step hsc1 (Or.inr (Or.inl ⟨⟨x - (d1N + q0), by omega⟩, ⟨x - d1N, by omega⟩, q0,
-        hq0_pos, hfmY, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩)) hYj1
+        hq0_pos, hfmY_q0, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩)) hYj1
     exact SoftStarConn.step hsc2 (Or.inr (Or.inr ⟨⟨x - q0, by omega⟩, ⟨x - (d1N + q0), by omega⟩, (d1N : Int),
-      dropSegX_fmc_L (by omega) hfc1 hfc2 (Int.le_refl _) hfc1, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩)) (hX_st_R hx hx2 hst)
+      dropSegX_fmc_L h hfc1 hfc2 (Int.le_refl _) hfc1, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩)) (hX_st_R hx hx2 hst)
   have hinv_star : ∀ (u₀ : VSlot (mX - q0) mY) {a b : VSlot mX mY},
-      DropSegXStarProp d1N q0 hbnd X Y u₀ a → StarConn X Y a b →
-      DropSegXStarProp d1N q0 hbnd X Y u₀ b := by
+      DropSegXStarProp d1N q0 h X Y u₀ a → StarConn X Y a b →
+      DropSegXStarProp d1N q0 h X Y u₀ b := by
     intro u₀ a b ha hsc
     induction hsc with
     | refl _ => exact ha
@@ -618,116 +736,202 @@ theorem dropSegX_starConn_transfer {mX mY q dstar : Nat} {X : PWord mX q} {Y : P
       rcases hedge with ⟨i₁, i₂, p, hp0, hfm, hib, hpair⟩ |
           ⟨j₁, j₂, p, hp0, hfm, hjb, hpair⟩ | ⟨i, j, d, hfc, hrel, hpair⟩
       · have hpb := hp_bnd p hp0 hfm
-        have hfm' := dropSegX_fmX_transfer hbnd hfc1 hfc2 hp_bnd hp0 hfm
+        have hfm' := dropSegX_fmX_transfer h hfc1 hfc2 hp_bnd hp0 hfm
         have hi1_lt : i₁.val < d1N + mY := by have := i₂.isLt; omega
+        have hi1_mx : i₁.val < mX - q0 := by have := i₂.isLt; omega
         have hi2_ge : d1N + q0 ≤ i₂.val := by omega
         rcases hpair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-        · have hst := SoftStarConn.step (ih.1 hi1_lt)
-            (Or.inl ⟨⟨i₁.val, by omega⟩, ⟨i₂.val - q0, by omega⟩,
+        · have hst := SoftStarConn.step (ih.2.1 ⟨hi1_lt, hi1_mx⟩)
+            (Or.inl ⟨⟨i₁.val, hi1_mx⟩, ⟨i₂.val - q0, by omega⟩,
               p - q0, by omega, hfm', by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩)
             (hX_st_R i₂.isLt hi2_ge hwy)
-          refine ⟨fun hi2_lt => hbridge_lr u₀ i₂.isLt hi2_lt hi2_ge hwy hst, fun _ => hst, fun ⟨_, hbad⟩ => by omega⟩
-        · have hst := SoftStarConn.step (ih.2.1 hi2_ge)
-            (Or.inl ⟨⟨i₁.val, by omega⟩, ⟨i₂.val - q0, by omega⟩,
+          refine ⟨hwy, fun hi2_lt => hbridge_lr u₀ i₂.isLt hi2_lt.1 hi2_lt.2 hi2_ge hwy hst,
+            fun _ => hst, fun ⟨_, hbad⟩ => absurd hi2_ge (by omega), fun ⟨_, hbad⟩ => by omega⟩
+        · have hst := SoftStarConn.step (ih.2.2.1 hi2_ge)
+            (Or.inl ⟨⟨i₁.val, hi1_mx⟩, ⟨i₂.val - q0, by omega⟩,
               p - q0, by omega, hfm', by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩)
-            (hX_st_L i₁.isLt hi1_lt hwy)
-          refine ⟨fun _ => hst, fun hi1_ge => hbridge_rl u₀ i₁.isLt hi1_lt hi1_ge hwy hst, fun ⟨hbad, _⟩ => by omega⟩
+            (hX_st_L i₁.isLt hi1_lt hi1_mx hwy)
+          refine ⟨hwy, fun _ => hst, fun hi1_ge => hbridge_rl u₀ i₁.isLt hi1_lt hi1_mx hi1_ge hwy hst,
+            fun ⟨hbad, _⟩ => absurd hi1_mx (by omega), fun ⟨hbad, _⟩ => by omega⟩
       · rcases hpair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-        · exact SoftStarConn.step ih (Or.inr (Or.inl ⟨j₁, j₂, p, hp0, hfm, hjb, Or.inl ⟨rfl, rfl⟩⟩)) hwy
-        · exact SoftStarConn.step ih (Or.inr (Or.inl ⟨j₁, j₂, p, hp0, hfm, hjb, Or.inr ⟨rfl, rfl⟩⟩)) hwy
-      · have hnot_bet : ¬ ((d1N : Int) < d ∧ d < ((d1N + q0 : Nat) : Int)) := fun ⟨h1, h2⟩ =>
-          hno_fmc_bet d h1 h2 hfc
-        have hj_lt := j.isLt
-        rcases hpair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-        · by_cases hdL : d ≤ (d1N : Int)
-          · have hi1 : i.val < d1N + mY := by omega
-            exact SoftStarConn.step (ih.1 hi1)
-              (Or.inr (Or.inr ⟨⟨i.val, by omega⟩, j, d,
-                dropSegX_fmc_L (by omega) hfc1 hfc2 hdL hfc, by dsimp; exact hrel, Or.inl ⟨rfl, rfl⟩⟩))
-              hwy
+        · exact ⟨hwy, SoftStarConn.step ih.2 (Or.inr (Or.inl ⟨j₁, j₂, p, hp0, hfm, hjb, Or.inl ⟨rfl, rfl⟩⟩)) hwy⟩
+        · exact ⟨hwy, SoftStarConn.step ih.2 (Or.inr (Or.inl ⟨j₁, j₂, p, hp0, hfm, hjb, Or.inr ⟨rfl, rfl⟩⟩)) hwy⟩
+      · have hi_lt := i.isLt; have hj_lt := j.isLt
+        have htri : d < (d1N : Int) ∨ d = (d1N : Int) ∨ (d1N : Int) < d := by omega
+        rcases htri with hd_lt | hd_eq | hd_gt
+        · have hfmY := fmY_of_fmc_lt hd1_mY hd_lt hfc1 hfc
+          rcases hpair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+          · by_cases hi1 : i.val < d1N + mY ∧ i.val < mX - q0
+            · exact ⟨hwy, SoftStarConn.step (ih.2.1 hi1)
+                (Or.inr (Or.inr ⟨⟨i.val, hi1.2⟩, j, d,
+                  dropSegX_fmc_L h hfc1 hfc2 (by omega) hfc, by dsimp; exact hrel, Or.inl ⟨rfl, rfl⟩⟩))
+                hwy⟩
+            · by_cases hi2 : d1N + q0 ≤ i.val
+              · have hy0_lt : i.val - d1N < mY := by omega
+                have hy1_lt : i.val - (d1N + q0) < mY := by omega
+                have hYj1 : Y ⟨i.val - (d1N + q0), hy1_lt⟩ = .star :=
+                  (hfc2.2 i.val hi_lt (i.val - (d1N + q0)) hy1_lt (by omega)).symm.trans ih.1
+                have hYj0 : Y ⟨i.val - d1N, hy0_lt⟩ = .star :=
+                  (hfc1.2 i.val hi_lt (i.val - d1N) hy0_lt (by omega)).symm.trans ih.1
+                have hst1 := SoftStarConn.step (ih.2.2.1 hi2)
+                  (Or.inr (Or.inr ⟨⟨i.val - q0, by omega⟩, ⟨i.val - (d1N + q0), hy1_lt⟩,
+                    (d1N : Int), dropSegX_fmc_L h hfc1 hfc2 (Int.le_refl _) hfc1,
+                    by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩)) hYj1
+                have hst2 := SoftStarConn.step hst1
+                  (Or.inr (Or.inl ⟨⟨i.val - (d1N + q0), hy1_lt⟩, ⟨i.val - d1N, hy0_lt⟩,
+                    q0, hq0_pos, hfmY_q0, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩)) hYj0
+                exact ⟨hwy, SoftStarConn.step hst2
+                  (Or.inr (Or.inl ⟨⟨i.val - d1N, hy0_lt⟩, j, ((d1N : Int) - d).toNat,
+                    by omega, hfmY, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩)) hwy⟩
+              · rcases ih.2.2.2.1 ⟨by omega, by omega⟩ with ⟨hy0, hgap⟩
+                exact ⟨hwy, SoftStarConn.step hgap
+                  (Or.inr (Or.inl ⟨⟨i.val - d1N, hy0⟩, j, ((d1N : Int) - d).toNat,
+                    by omega, hfmY, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩)) hwy⟩
+          · refine ⟨hwy, fun hi1 => ?_, fun hi2 => ?_, fun _ => ?_, by omega⟩
+            · exact SoftStarConn.step ih.2
+                (Or.inr (Or.inr ⟨⟨i.val, hi1.2⟩, j, d,
+                  dropSegX_fmc_L h hfc1 hfc2 (by omega) hfc, by dsimp; exact hrel, Or.inr ⟨rfl, rfl⟩⟩))
+                (hX_st_L hi_lt hi1.1 hi1.2 hwy)
+            · have hy0_lt : i.val - d1N < mY := by omega
+              have hy1_lt : i.val - (d1N + q0) < mY := by omega
+              have hYj1 : Y ⟨i.val - (d1N + q0), hy1_lt⟩ = .star :=
+                (hfc2.2 i.val hi_lt (i.val - (d1N + q0)) hy1_lt (by omega)).symm.trans hwy
+              have hYj0 : Y ⟨i.val - d1N, hy0_lt⟩ = .star :=
+                (hfc1.2 i.val hi_lt (i.val - d1N) hy0_lt (by omega)).symm.trans hwy
+              have hst1 := SoftStarConn.step ih.2
+                (Or.inr (Or.inl ⟨⟨i.val - d1N, hy0_lt⟩, j, ((d1N : Int) - d).toNat,
+                  by omega, hfmY, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩)) hYj0
+              have hst2 := SoftStarConn.step hst1
+                (Or.inr (Or.inl ⟨⟨i.val - (d1N + q0), hy1_lt⟩, ⟨i.val - d1N, hy0_lt⟩,
+                  q0, hq0_pos, hfmY_q0, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩)) hYj1
+              exact SoftStarConn.step hst2
+                (Or.inr (Or.inr ⟨⟨i.val - q0, by omega⟩, ⟨i.val - (d1N + q0), hy1_lt⟩,
+                  (d1N : Int), dropSegX_fmc_L h hfc1 hfc2 (Int.le_refl _) hfc1,
+                  by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩)) (hX_st_R hi_lt hi2 hwy)
+            · refine ⟨by omega, ?_⟩
+              have hYj0 : Y ⟨i.val - d1N, by omega⟩ = .star :=
+                (hfc1.2 i.val hi_lt (i.val - d1N) (by omega) (by omega)).symm.trans hwy
+              exact SoftStarConn.step ih.2
+                (Or.inr (Or.inl ⟨⟨i.val - d1N, by omega⟩, j, ((d1N : Int) - d).toNat,
+                  by omega, hfmY, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩)) hYj0
+        · have hrel' : (i.val : Int) - (d1N : Int) = (j.val : Int) := by rw [← hd_eq]; exact hrel
+          rcases hpair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+          · by_cases hi1 : i.val < d1N + mY ∧ i.val < mX - q0
+            · exact ⟨hwy, SoftStarConn.step (ih.2.1 hi1)
+                (Or.inr (Or.inr ⟨⟨i.val, hi1.2⟩, j, (d1N : Int),
+                  dropSegX_fmc_L h hfc1 hfc2 (Int.le_refl _) hfc1, by dsimp; exact hrel', Or.inl ⟨rfl, rfl⟩⟩))
+                hwy⟩
+            · by_cases hi2 : d1N + q0 ≤ i.val
+              · have hy1_lt : i.val - (d1N + q0) < mY := by omega
+                have hYj1 : Y ⟨i.val - (d1N + q0), hy1_lt⟩ = .star :=
+                  (hfc2.2 i.val hi_lt (i.val - (d1N + q0)) hy1_lt (by omega)).symm.trans ih.1
+                have hst1 := SoftStarConn.step (ih.2.2.1 hi2)
+                  (Or.inr (Or.inr ⟨⟨i.val - q0, by omega⟩, ⟨i.val - (d1N + q0), hy1_lt⟩,
+                    (d1N : Int), dropSegX_fmc_L h hfc1 hfc2 (Int.le_refl _) hfc1,
+                    by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩)) hYj1
+                exact ⟨hwy, SoftStarConn.step hst1
+                  (Or.inr (Or.inl ⟨⟨i.val - (d1N + q0), hy1_lt⟩, j,
+                    q0, hq0_pos, hfmY_q0, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩)) hwy⟩
+              · rcases ih.2.2.2.1 ⟨by omega, by omega⟩ with ⟨hy0, hgap⟩
+                have hidx : (⟨i.val - d1N, hy0⟩ : Fin mY) = j := Fin.ext (by dsimp; omega)
+                exact ⟨hwy, by rwa [← hidx]⟩
+          · refine ⟨hwy, fun hi1 => ?_, fun hi2 => ?_, fun _ => ?_, by omega⟩
+            · exact SoftStarConn.step ih.2
+                (Or.inr (Or.inr ⟨⟨i.val, hi1.2⟩, j, (d1N : Int),
+                  dropSegX_fmc_L h hfc1 hfc2 (Int.le_refl _) hfc1, by dsimp; exact hrel', Or.inr ⟨rfl, rfl⟩⟩))
+                (hX_st_L hi_lt hi1.1 hi1.2 hwy)
+            · have hy1_lt : i.val - (d1N + q0) < mY := by omega
+              have hYj1 : Y ⟨i.val - (d1N + q0), hy1_lt⟩ = .star :=
+                (hfc2.2 i.val hi_lt (i.val - (d1N + q0)) hy1_lt (by omega)).symm.trans hwy
+              have hst1 := SoftStarConn.step ih.2
+                (Or.inr (Or.inl ⟨⟨i.val - (d1N + q0), hy1_lt⟩, j,
+                  q0, hq0_pos, hfmY_q0, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩)) hYj1
+              exact SoftStarConn.step hst1
+                (Or.inr (Or.inr ⟨⟨i.val - q0, by omega⟩, ⟨i.val - (d1N + q0), hy1_lt⟩,
+                  (d1N : Int), dropSegX_fmc_L h hfc1 hfc2 (Int.le_refl _) hfc1,
+                  by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩)) (hX_st_R hi_lt hi2 hwy)
+            · refine ⟨by omega, ?_⟩
+              have hidx : (⟨i.val - d1N, by omega⟩ : Fin mY) = j := Fin.ext (by dsimp; omega)
+              rw [hidx]; exact ih.2
+        · by_cases hd_lt2 : d < ((d1N + q0 : Nat) : Int)
+          · exact absurd hfc (hno_fmc_bet d hd_gt hd_lt2)
           · have hdR : ((d1N + q0 : Nat) : Int) ≤ d := by omega
             have hi2 : d1N + q0 ≤ i.val := by omega
-            exact SoftStarConn.step (ih.2.1 hi2)
-              (Or.inr (Or.inr ⟨⟨i.val - q0, by omega⟩, j, d - (q0 : Int),
-                dropSegX_fmc_R (by omega) hdR hfc, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩))
-              hwy
-        · by_cases hdL : d ≤ (d1N : Int)
-          · have hi1 : i.val < d1N + mY := by omega
-            have hst := SoftStarConn.step ih
-              (Or.inr (Or.inr ⟨⟨i.val, by omega⟩, j, d,
-                dropSegX_fmc_L (by omega) hfc1 hfc2 hdL hfc, by dsimp; exact hrel, Or.inr ⟨rfl, rfl⟩⟩))
-              (hX_st_L i.isLt hi1 hwy)
-            exact ⟨fun _ => hst, fun hi2 => hbridge_rl u₀ i.isLt hi1 hi2 hwy hst, fun ⟨hbad, _⟩ => by omega⟩
-          · have hdR : ((d1N + q0 : Nat) : Int) ≤ d := by omega
-            have hi2 : d1N + q0 ≤ i.val := by omega
-            have hst := SoftStarConn.step ih
-              (Or.inr (Or.inr ⟨⟨i.val - q0, by omega⟩, j, d - (q0 : Int),
-                dropSegX_fmc_R (by omega) hdR hfc, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩))
-              (hX_st_R i.isLt hi2 hwy)
-            exact ⟨fun hi1 => hbridge_lr u₀ i.isLt hi1 hi2 hwy hst, fun _ => hst, fun ⟨_, hbad⟩ => by omega⟩
+            rcases hpair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+            · exact ⟨hwy, SoftStarConn.step (ih.2.2.1 hi2)
+                (Or.inr (Or.inr ⟨⟨i.val - q0, by omega⟩, j, d - (q0 : Int),
+                  dropSegX_fmc_R h hdR hfc, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩)) hwy⟩
+            · have hst := SoftStarConn.step ih.2
+                (Or.inr (Or.inr ⟨⟨i.val - q0, by omega⟩, j, d - (q0 : Int),
+                  dropSegX_fmc_R h hdR hfc, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩))
+                (hX_st_R hi_lt hi2 hwy)
+              refine ⟨hwy, fun hi1 => hbridge_lr u₀ hi_lt hi1.1 hi1.2 hi2 hwy hst,
+                fun _ => hst, fun ⟨_, hbad⟩ => absurd hi2 (by omega), fun ⟨_, hbad⟩ => by omega⟩
   intro u v hu hv
   cases u with
   | inr j =>
-    have hinit : DropSegXStarProp d1N q0 hbnd X Y (.inr j) (.inr j) := SoftStarConn.refl (.inr j) hu
+    have hinit : DropSegXStarProp d1N q0 h X Y (.inr j) (.inr j) := ⟨hu, SoftStarConn.refl (.inr j) hu⟩
     cases v with
-    | inr j' => exact hinv_star (.inr j) hinit (hinv.hsconn (.inr j) (.inr j') hu hv)
+    | inr j' => exact (hinv_star (.inr j) hinit (hinv.hsconn (.inr j) (.inr j') hu hv)).2
     | inl i' =>
       have hi'_lt := i'.isLt
       by_cases hi1 : i'.val < d1N + mY
       · have hv' : pairAt X Y (.inl ⟨i'.val, by omega⟩) = .star := by
-          dsimp [pairAt] at hv ⊢; rwa [dropSeg_eq_left_of_fmc (by omega) hfc1 hfc2 hi'_lt hi1] at hv
-        exact (hinv_star (.inr j) hinit (hinv.hsconn (.inr j) (.inl ⟨i'.val, by omega⟩) hu hv')).1 hi1
+          dsimp [pairAt] at hv ⊢; rwa [dropSeg_eq_left_of_fmc h hfc1 hfc2 hi'_lt hi1] at hv
+        exact (hinv_star (.inr j) hinit (hinv.hsconn (.inr j) (.inl ⟨i'.val, by omega⟩) hu hv')).2.1 ⟨hi1, hi'_lt⟩
       · have hi_ge : d1N ≤ i'.val := by omega
         have hv' : pairAt X Y (.inl ⟨i'.val + q0, by omega⟩) = .star := by
-          dsimp [pairAt] at hv ⊢; rwa [dropSeg_eq_ge X (by omega) hi'_lt hi_ge] at hv
-        have hres := (hinv_star (.inr j) hinit (hinv.hsconn (.inr j) (.inl ⟨i'.val + q0, by omega⟩) hu hv')).2.1 (by dsimp; omega)
+          dsimp [pairAt] at hv ⊢; rwa [dropSeg_eq_ge X h hi'_lt hi_ge] at hv
+        have hres := (hinv_star (.inr j) hinit (hinv.hsconn (.inr j) (.inl ⟨i'.val + q0, by omega⟩) hu hv')).2.2.1 (by dsimp; omega)
         have hidx : (⟨i'.val + q0 - q0, by omega⟩ : Fin (mX - q0)) = i' := Fin.ext (by dsimp; omega)
         rwa [← hidx]
   | inl i =>
     have hi_lt := i.isLt
     by_cases hi1 : i.val < d1N + mY
     · have hu' : pairAt X Y (.inl ⟨i.val, by omega⟩) = .star := by
-        dsimp [pairAt] at hu ⊢; rwa [dropSeg_eq_left_of_fmc (by omega) hfc1 hfc2 hi_lt hi1] at hu
-      have hinit : DropSegXStarProp d1N q0 hbnd X Y (.inl i) (.inl ⟨i.val, by omega⟩) :=
-        ⟨fun _ => SoftStarConn.refl (.inl i) hu,
-         fun hi2 => hbridge_rl (.inl i) (by omega) hi1 hi2 hu' (SoftStarConn.refl (.inl i) hu),
+        dsimp [pairAt] at hu ⊢; rwa [dropSeg_eq_left_of_fmc h hfc1 hfc2 hi_lt hi1] at hu
+      have hinit : DropSegXStarProp d1N q0 h X Y (.inl i) (.inl ⟨i.val, by omega⟩) :=
+        ⟨hu', fun _ => SoftStarConn.refl (.inl i) hu,
+         fun hi2 => hbridge_rl (.inl i) (by omega) hi1 hi_lt hi2 hu' (SoftStarConn.refl (.inl i) hu),
+         fun ⟨hbad, _⟩ => by dsimp at hbad; omega,
          fun ⟨hbad, _⟩ => by dsimp at hbad; omega⟩
       cases v with
-      | inr j' => exact hinv_star (.inl i) hinit (hinv.hsconn (.inl ⟨i.val, by omega⟩) (.inr j') hu' hv)
+      | inr j' => exact (hinv_star (.inl i) hinit (hinv.hsconn (.inl ⟨i.val, by omega⟩) (.inr j') hu' hv)).2
       | inl i' =>
         have hi'_lt := i'.isLt
         by_cases hi1' : i'.val < d1N + mY
         · have hv' : pairAt X Y (.inl ⟨i'.val, by omega⟩) = .star := by
-            dsimp [pairAt] at hv ⊢; rwa [dropSeg_eq_left_of_fmc (by omega) hfc1 hfc2 hi'_lt hi1'] at hv
-          exact (hinv_star (.inl i) hinit (hinv.hsconn (.inl ⟨i.val, by omega⟩) (.inl ⟨i'.val, by omega⟩) hu' hv')).1 hi1'
+            dsimp [pairAt] at hv ⊢; rwa [dropSeg_eq_left_of_fmc h hfc1 hfc2 hi'_lt hi1'] at hv
+          exact (hinv_star (.inl i) hinit (hinv.hsconn (.inl ⟨i.val, by omega⟩) (.inl ⟨i'.val, by omega⟩) hu' hv')).2.1 ⟨hi1', hi'_lt⟩
         · have hi_ge' : d1N ≤ i'.val := by omega
           have hv' : pairAt X Y (.inl ⟨i'.val + q0, by omega⟩) = .star := by
-            dsimp [pairAt] at hv ⊢; rwa [dropSeg_eq_ge X (by omega) hi'_lt hi_ge'] at hv
-          have hres := (hinv_star (.inl i) hinit (hinv.hsconn (.inl ⟨i.val, by omega⟩) (.inl ⟨i'.val + q0, by omega⟩) hu' hv')).2.1 (by dsimp; omega)
+            dsimp [pairAt] at hv ⊢; rwa [dropSeg_eq_ge X h hi'_lt hi_ge'] at hv
+          have hres := (hinv_star (.inl i) hinit (hinv.hsconn (.inl ⟨i.val, by omega⟩) (.inl ⟨i'.val + q0, by omega⟩) hu' hv')).2.2.1 (by dsimp; omega)
           have hidx : (⟨i'.val + q0 - q0, by omega⟩ : Fin (mX - q0)) = i' := Fin.ext (by dsimp; omega)
           rwa [← hidx]
     · have hi_ge : d1N ≤ i.val := by omega
       have hu' : pairAt X Y (.inl ⟨i.val + q0, by omega⟩) = .star := by
-        dsimp [pairAt] at hu ⊢; rwa [dropSeg_eq_ge X (by omega) hi_lt hi_ge] at hu
-      have hinit : DropSegXStarProp d1N q0 hbnd X Y (.inl i) (.inl ⟨i.val + q0, by omega⟩) :=
-        ⟨fun hi1' => by dsimp at hi1'; omega,
+        dsimp [pairAt] at hu ⊢; rwa [dropSeg_eq_ge X h hi_lt hi_ge] at hu
+      have hinit : DropSegXStarProp d1N q0 h X Y (.inl i) (.inl ⟨i.val + q0, by omega⟩) :=
+        ⟨hu', fun hi1' => by dsimp at hi1'; omega,
          fun _ => by
            have hidx : (⟨i.val + q0 - q0, by omega⟩ : Fin (mX - q0)) = i := Fin.ext (by dsimp; omega)
-           exact (congrArg (fun x => SoftStarConn (dropSeg d1N q0 (by omega) X) Y (.inl i) (.inl x)) hidx).mpr
+           exact (congrArg (fun x => SoftStarConn (dropSeg d1N q0 h X) Y (.inl i) (.inl x)) hidx).mpr
              (SoftStarConn.refl (.inl i) hu),
+         fun ⟨_, hbad⟩ => by dsimp at hbad; omega,
          fun ⟨_, hbad⟩ => by dsimp at hbad; omega⟩
       cases v with
-      | inr j' => exact hinv_star (.inl i) hinit (hinv.hsconn (.inl ⟨i.val + q0, by omega⟩) (.inr j') hu' hv)
+      | inr j' => exact (hinv_star (.inl i) hinit (hinv.hsconn (.inl ⟨i.val + q0, by omega⟩) (.inr j') hu' hv)).2
       | inl i' =>
         have hi'_lt := i'.isLt
         by_cases hi1' : i'.val < d1N + mY
         · have hv' : pairAt X Y (.inl ⟨i'.val, by omega⟩) = .star := by
-            dsimp [pairAt] at hv ⊢; rwa [dropSeg_eq_left_of_fmc (by omega) hfc1 hfc2 hi'_lt hi1'] at hv
-          exact (hinv_star (.inl i) hinit (hinv.hsconn (.inl ⟨i.val + q0, by omega⟩) (.inl ⟨i'.val, by omega⟩) hu' hv')).1 hi1'
+            dsimp [pairAt] at hv ⊢; rwa [dropSeg_eq_left_of_fmc h hfc1 hfc2 hi'_lt hi1'] at hv
+          exact (hinv_star (.inl i) hinit (hinv.hsconn (.inl ⟨i.val + q0, by omega⟩) (.inl ⟨i'.val, by omega⟩) hu' hv')).2.1 ⟨hi1', hi'_lt⟩
         · have hi_ge' : d1N ≤ i'.val := by omega
           have hv' : pairAt X Y (.inl ⟨i'.val + q0, by omega⟩) = .star := by
-            dsimp [pairAt] at hv ⊢; rwa [dropSeg_eq_ge X (by omega) hi'_lt hi_ge'] at hv
-          have hres := (hinv_star (.inl i) hinit (hinv.hsconn (.inl ⟨i.val + q0, by omega⟩) (.inl ⟨i'.val + q0, by omega⟩) hu' hv')).2.1 (by dsimp; omega)
+            dsimp [pairAt] at hv ⊢; rwa [dropSeg_eq_ge X h hi'_lt hi_ge'] at hv
+          have hres := (hinv_star (.inl i) hinit (hinv.hsconn (.inl ⟨i.val + q0, by omega⟩) (.inl ⟨i'.val + q0, by omega⟩) hu' hv')).2.2.1 (by dsimp; omega)
           have hidx : (⟨i'.val + q0 - q0, by omega⟩ : Fin (mX - q0)) = i' := Fin.ext (by dsimp; omega)
           rwa [← hidx]
 

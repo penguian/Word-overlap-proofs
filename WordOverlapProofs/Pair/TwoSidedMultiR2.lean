@@ -640,9 +640,9 @@ theorem rect_r2_emb_splice_contract {mX mY q dstar : Nat} {X : PWord mX q} {Y : 
   have hmY := hinv.hmY
   have hmX' : 2 * dstar + 1 ≤ mX - q0 := by omega
   have hnq_new := dropSeg_ne_qmark_X hinv.hnq (cut := d1N) (q0 := q0) (by omega)
-  have hmin_new := dropSegX_min_new hinv.hmin hmY hbnd hfc1' hfc2' hgap_nostar
-  have hreach_new := dropSegX_reach2_transfer hinv hq0_pos hbnd hfc1' hfc2' hno_fmc hp_nat hnq_new
-  have hsconn_new := dropSegX_starConn_transfer hinv hq0_pos hbnd hfc1' hfc2' hno_fmc hp_nat
+  have hmin_new := dropSegX_min_new hinv.hmin hmY (by omega) (by omega) (by omega) hfc1' hfc2' hgap_nostar
+  have hreach_new := dropSegX_reach2_transfer hinv hq0_pos (by omega) (by omega) (by omega) hfc1' hfc2' hno_fmc hp_nat hnq_new
+  have hsconn_new := dropSegX_starConn_transfer hinv hq0_pos (by omega) (by omega) (by omega) hfc1' hfc2' hno_fmc hp_nat
   have hstarX_new : ∃ i : Fin (mX - q0), X' i = .star := by
     rcases hd1star with ⟨_, i₀, j₀, hrel, hXi0, _⟩
     have hj0_lt := j₀.isLt
