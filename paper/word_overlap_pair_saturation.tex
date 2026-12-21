@@ -124,7 +124,7 @@ Two string operations act on $\Word(m, q)^2$ without altering the alphabet size 
   \item Swapping words ($V$): replacing $(X, Y)$ by $(Y, X)$ induces $M^V = \bigl[\begin{smallmatrix} YY & YX \\ XY & XX \end{smallmatrix}\bigr]$ (\id{CorrMatrix.\allowbreak swapWords}).
   \item Simultaneous reversal ($T$): replacing $(X, Y)$ by $(X^R, Y^R)$, where $w^R[i] = w[m - 1 - i]$ (\id{Word.\allowbreak reverse}), swaps suffix-prefix overlaps: $\ov(u^R, v^R, s) = \ov(v, u, s)$ (\id{overlapMatch\_\allowbreak reverse}). Hence $M(X^R, Y^R) = M(X, Y)^T = \bigl[\begin{smallmatrix} XX & YX \\ XY & YY \end{smallmatrix}\bigr]$ (\id{corrMatrixOf\_\allowbreak reverse}, \id{CorrMatrix.\allowbreak transpose}).
 \end{itemize}
-Together $I, T, V, TV$ form the \emph{Klein four-group of swap-and-reversal symmetries} $\{I, T, V, TV\} \cong C_2 \times C_2$, used to define correlation classes in \cite{Leopardi2008ICC,OEIS_A152139} (extending single-word autocorrelation and reversal analysis \cite{RahmannRivals2003,RivalsRahmann2003}). Theorem~\id{realizable\_of\_sameCorrClass} proves that $q$-realizability is constant on every equivalence class $[M] = \{M, M^T, M^V, M^{TV}\}$. In Python (\id{verify\_oeis.py}, \id{parallel\_corr\_search.py}), each class $[M]$ is canonically identified by the lexicographically least tuple in $\{M, M^T, M^V, M^{TV}\}$.
+Together $I, T, V, TV$ form the \emph{Klein four-group of swap-and-reversal symmetries} $\{I, T, V, TV\} \cong C_2 \times C_2$, used to define correlation classes in \cite{Leopardi2008ICC,OEIS_A152139} (extending single-word autocorrelation and reversal analysis \cite{RahmannRivals2003,RivalsRahmann2003}). Theorem~\id{realizable\_of\_sameCorrClass} proves that $q$-realizability is constant on every equivalence class $[M] = \{M, M^T, M^V, M^{TV}\}$. In Python (\id{verify\_oeis.py}, \id{parallel\_corr\_search.py}), each class $[M]$ is canonically identified by the lexicographically least tuple in $\{M, M^T, M^V, M^{TV}\}$. For example, on $(X, Y) = (\id{abcb}, \id{bcbd})$, we have $M_{XY} = 0101$ and $M_{YX} = 0000$. Swapping gives $(\id{bcbd}, \id{abcb})$ with $M^V_{XY} = 0000$ and $M^V_{YX} = 0101$, while reversing gives $(\id{bcba}, \id{dbcb})$ with $M^T_{XY} = 0000$ and $M^T_{YX} = 0101$.
 
 \subsection{Disjoint Position Set, the 1-Bit Equality Graph \texorpdfstring{$E_1(M)$}{E1(M)}, and Equality Components}\label{subsec:components}
 
@@ -146,7 +146,7 @@ Throughout, \emph{$1$-bit} and \emph{$0$-bit} abbreviate matrix entries $M_E(s) 
 \]
 (\id{Component M := Quotient (compSetoid M)}, computed in Python and C by path-compressed union--find over $\{0, \dots, 2m - 1\}$). Let $[p]_M \in V(\mathcal{H}(M))$ (\id{compOf M p}) denote the component containing position $p$. Any realization $(X, Y)$ must assign a constant symbol on each component (\id{evalSlot\_eq\_of\_sameComp}). Conversely, assigning a distinct symbol to each component yields the \emph{canonical quotient word pair} $(\bar{X}, \bar{Y})$ of length $m$, which maximizes the alphabet size among minimal realizations of $M$. The single-word analogues in \id{SingleWord.lean} and \id{SingleWordG2.lean} work on $\Sigma^{(1)}_m = [m]_0$ with relation \id{ACEquiv v}, component quotient \id{Comp1 v}, and representative word \id{quotWord v}.
 
-Equality components must not be confused with the \emph{global symbol-merging graph} $G(X, Y)$ used in an earlier, refuted approach. Given a concrete realization $(X, Y)$ over $[q]$, two alphabet letters $a \neq b \in [q]$ form an edge in $G(X, Y)$ if replacing every occurrence of $b$ by $a$ across both $X$ and $Y$ (\id{mergeSymbols}) alters $M(X, Y)$. Crucially, $G(X, Y)$ depends on the specific realization $(X, Y)$ rather than just on $M$, because distinct components can happen to receive the same letter in $(X, Y)$ without forming a $1$-bit constraint. At $m = 9$, \id{Witnesses.lean} verifies a $5$-letter pair whose merge graph is $G(X, Y) \cong K_5$ (\id{check\_m9\_k5\_blocks\_all\_merges}), blocking every pairwise letter merge even though the same matrix $M$ is realizable over $q = 2$ (\id{check\_m9\_k5\_realizable\_q2}). Operating on components $V(\mathcal{H}(M))$ rather than letters of an arbitrary realization removes that obstruction.
+Equality components must not be confused with the \emph{global symbol-merging graph} $G(X, Y)$ used in an earlier, refuted approach. Given a concrete realization $(X, Y)$ over $[q]$, two alphabet letters $a \neq b \in [q]$ form an edge in $G(X, Y)$ if replacing every occurrence of $b$ by $a$ across both $X$ and $Y$ (\id{mergeSymbols}) alters $M(X, Y)$. Crucially, $G(X, Y)$ depends on the specific realization $(X, Y)$ rather than just on $M$, because distinct components can happen to receive the same letter in $(X, Y)$ without forming a $1$-bit constraint. At $m = 9$, \id{Witnesses.lean} verifies the $5$-letter pair $X = \id{030124301}$, $Y = \id{243043423}$, whose merge graph is $G(X, Y) \cong K_5$ (\id{check\_m9\_k5\_blocks\_all\_merges}). Every pairwise letter merge alters $M(X, Y)$, yet the binary pair $X' = \id{000101111}$, $Y' = \id{000011101}$ realizes the exact same matrix (\id{check\_m9\_k5\_realizable\_q2}). Operating on components $V(\mathcal{H}(M))$ rather than letters of an arbitrary realization removes that obstruction.
 
 \begin{figure}[t]
 \centering
@@ -215,13 +215,13 @@ To order greedy colouring and peeling in $G_2(M)$ and $G_2(v)$, define the \emph
 \[
   D(C) = N_{XX}(C) \cup N_{YY}(C), \qquad K(C) = N_{XY}(C) \cup N_{YX}(C),
 \]
-studied in \id{stage2\_unsat\_cores.py}.
+studied in \id{stage2\_unsat\_cores.py}. For instance, in the $m = 4$ witness $(\id{abcb}, \id{bcbd})$ of Figure~\ref{fig:chain}, $\minDist(C_a) = \minDist(C_b) = \minDist(C_d) = 0$ and $\minDist(C_c) = 1$, with $N_{XX}(C_c) = \{C_a\}$, $N_{XY}(C_c) = \{C_b\}$, $N_{YY}(C_c) = \{C_d\}$, and $N_{YX}(C_c) = \emptyset$.
 
 Three further graph-theoretic notions enter the computational pipeline:
 \begin{itemize}
   \item Graph degeneracy and $k$-cores \cite{SzekeresWilf1968,LickWhite1970,Seidman1983}: the \emph{$k$-core} of $G$ is its maximal induced subgraph of minimum degree at least $k$, and $G$ is \emph{$k$-degenerate} ($\degen(G) \le k$) if every non-empty induced subgraph $H \subseteq G$ has a vertex of degree at most $k$, guaranteeing $\chi(G) \le k + 1$.
   \item Simplicial vertices, chordal graphs, and $3$-trees \cite{Dirac1961,BeinekePippert1969,Rose1970}: a vertex $v$ is \emph{simplicial} in $S$ if its neighbourhood $N_S(v)$ forms a clique; a graph is chordal if and only if every non-empty induced subgraph admits a simplicial elimination ordering, and a \emph{$k$-tree} on $n \ge k$ vertices has $kn - \binom{k+1}{2}$ edges (for $k = 3$, exactly $3n - 6$ edges).
-  \item Colour-forcing $(K_{q+1} - e)$ subgraphs (called a \emph{diamond} when $q = 3$; tested via \id{stage0\_diamond\_sat.py}): two non-adjacent vertices $\{u, v\}$ sharing $q - 1$ mutually adjacent common neighbours must receive the same colour in every proper $q$-colouring of $G_2(M)$.
+  \item Colour-forcing $(K_{q+1} - e)$ subgraphs (called a \emph{diamond} when $q = 3$; tested via \id{stage0\_diamond\_sat.py}): two non-adjacent vertices $\{u, v\}$ sharing $q - 1$ mutually adjacent common neighbours must receive the same colour in every proper $q$-colouring of $G_2(M)$. For example, the length-$8$ Zimin pair $X = \id{abcbebcb}$, $Y = \id{bcbebcbd}$ ($a Z_2 d$) has five equality components and $G_2(M) \cong K_5 - e$ (missing only $\{C_b, C_e\}$). That forces $c(C_b) = c(C_e)$ in every $4$-colouring and contains an induced $K_4 - e$ diamond on $\{C_a, C_b, C_c, C_e\}$.
 \end{itemize}
 
 On the computational side, the Python and C scripts map these structures into two complementary representations:
@@ -274,8 +274,30 @@ Let $q \ge 1$ and let $\mathcal{A}_q = \{*, ?, c_0, \dots, c_{q-1}\}$ contain a 
 \end{definition}
 
 \begin{example}[Boundary-shell projection of the $m = 4$ $K_4$ witness]\label{ex:masked-m4}
-Take the $m = 4$ witness pair $(X, Y) = (\id{abcb}, \id{bcbd})$ from Figure~\ref{fig:chain}, with equality components $C_a = \{x_0\}$, $C_b = \{x_1, x_3, y_0, y_2\}$, $C_c = \{x_2, y_1\}$, and $C_d = \{y_3\}$. Suppose the first three components receive colours $C_a \mapsto 0$, $C_b \mapsto 1$, and $C_c \mapsto 2$, and we project onto the uncoloured target $C_d = \{y_3\}$. This yields the masked words $X = 0121$ and $Y = 121*$ (no wildcards), with target set $S = \{y_3\}$, minimum target boundary distance $d^* = 0$, and boundary shell $B(0) = \{x_0, x_3, y_0, y_3\}$. Shift $(YX, 3)$ pairs $(y_3, x_0) = (*, 0)$, blocking colour $0$; shift $(YY, 3)$ pairs $(y_3, y_0) = (*, 1)$, blocking colour $1$; and shift $(YY, 2)$ aligns $(1, 1)$ and $(*, 2)$, blocking colour $2$. Colour $3$ remains unblocked, so the greedy step assigns $C_d \mapsto 3$.
+Take $(X, Y) = (\id{abcb}, \id{bcbd})$ from Figure~\ref{fig:chain}, where $\minDist(C_a) = \minDist(C_b) = \minDist(C_d) = 0$ and $\minDist(C_c) = 1$. After greedy colouring assigns $C_a \mapsto 0$, $C_b \mapsto 1$, and $C_d \mapsto 2$, projecting onto the last uncoloured target $C_c = \{x_2, y_1\}$ yields the masked words $X = \id{01*1}$ and $Y = \id{1*12}$. Here $S = \{x_2, y_1\}$, $d^* = 1$, and $B(1) = \Sigma_4$, so target connectivity (via the width-$3$ cross-overlap $\id{1*1}$) and shell reachability both hold. Shifts $(XX, 2)$, $(XY, 2)$, and $(YY, 2)$ block colours $0$, $1$, and $2$, respectively, leaving colour $3$ free for $C_c$.
 \end{example}
+
+Every configuration branch in Figure~\ref{fig:proof-arch} is realized by an explicit small pair satisfying both target connectivity and shell reachability (Table~\ref{tab:config-examples}). The final row illustrates a self-period contraction ($p_X = 3$) reducing an equal-length multi-target pair to an unequal-length $1{+}1$ pair, while wildcards $?$ appear only inside asymmetric intermediate projections.
+
+\begin{table}[t]
+\centering
+\caption{Mechanically verified masked-word examples for every configuration in Definition~\ref{def:masked-word} and Figure~\ref{fig:proof-arch}; all pairs satisfy target connectivity and shell reachability.}\label{tab:config-examples}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.24\textwidth}>{\raggedright\arraybackslash}p{0.23\textwidth}>{\raggedright\arraybackslash}p{0.10\textwidth}>{\raggedright\arraybackslash}p{0.14\textwidth}>{\raggedright\arraybackslash}p{0.22\textwidth}@{}}
+\toprule
+Configuration & Masked pair $(X, Y)$ & $(m_X, m_Y)$ & $d^*$, $S$ & Overlaps \& blocked colours \\
+\midrule
+Shell closure ($d^* = 0$) & $(\id{010}, \id{10*})$ & $(3, 3)$ & $0$, $\{y_2\}$ & $p_X = 2$, cross $w = 2$; blocks $0, 1$ \\
+Short-length shell ($m \le 2d^* + 2$) & $(\id{01*1}, \id{1*12})$ & $(4, 4)$ & $1$, $\{x_2, y_1\}$ & Cross $w = 3$; blocks $0, 1, 2$ ($m = 4$ $K_4$) \\
+No wide cross-overlap ($w < d^* + 2$) & $(\id{0*0*0}, \id{10101})$ & $(5, 5)$ & $1$, $\{x_1, x_3\}$ & $p = 2, 4$, cross $w = 0$; blocks $0, 1$ \\
+One-sided, wide cross-overlap & $(\id{0*010}, \id{01020})$ & $(5, 5)$ & $1$, $\{x_1\}$ & Cross $w = 3 \ge 3$; blocks $1, 2$ \\
+Two-sided multi-target ($|S| \ge 3$) & $(\id{01*1*1}, \id{1*1*12})$ & $(6, 6)$ & $1$, $\{x_2, x_4, y_1, y_3\}$ & Cross $w = 5 \ge 3$; blocks $0, 1, 2$ ($m = 6$ witness) \\
+Two-sided $1{+}1$ ($m \ge 2d^* + 3$) & $(\id{00*0010}, \id{0200*00})$ & $(7, 7)$ & $2$, $\{x_2, y_4\}$ & Cross $w = 5 \ge 4$; blocks $0, 1, 2$ ($m = 7$ witness) \\
+Contraction to unequal-length $1{+}1$ & $(\id{0*10*10}, \id{10*1020}) \to (\id{0*10}, \id{10*1020})$ & $(7, 7) \to (4, 7)$ & $1$, $|S|: 3 \to 2$ & Shrink $X$ by $p_X = 3$; cross $w: 5 \to 4$ \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \section{Proof Sketch of the Main Theorems}\label{sec:strategy}
 
