@@ -51,7 +51,7 @@
 \keywords{Combinatorics on words, correlation matrix, alphabet saturation, $k$-degenerate graphs, chordal $3$-trees, Zimin words, Lean~4, SAT solving}
 
 \begin{abstract}
-Let $b(m, q)$ count the equivalence classes of $2 \times 2$ correlation matrices realized by pairs of distinct length-$m$ words over an alphabet of size $q$ modulo word swapping and simultaneous reversal. While single-word autocorrelation saturates at binary alphabet size $q = 2$, Paul Leopardi conjectured in 2008 (OEIS A152139 and A152959) that pair-correlation classes saturate at $q = 4$, that is, $b(m, q) = b(m, 4)$ for all $q > 4$ and all $m \ge 1$. This working draft presents an unconditional, zero-dependency Lean~4 core formalization settling both $3$-degeneracy of the induced $2$-edge subgraph $G_2(M)$ (\id{g2\_three\_degenerate}) and $q = 4$ pair-correlation saturation (\id{pair\_saturation\_q4}) for every length $m \ge 1$ and every finite alphabet size $q$. The repository spans 34 Lean files and 68,947 lines compiling cleanly in Lean~4.36.0 core with zero \id{sorry} placeholders, zero custom axioms, zero compiler warnings, and a 503-line trusted specification base. The same boundary-distance argument proves the stronger uniform peeling bound (\id{pair\_m2\_strong\_of\_regime2}), establishes an arbitrary-length masked-word blocked-colour impossibility (\id{rect\_two\_sided\_false}), and yields a deterministic, backtrack-free $O(m^3)$ greedy $4$-colouring algorithm (\id{extend\_validPartialColoring\_of\_regime2}). We describe the structural correspondence from word pairs to equality component hypergraphs and boundary-shell projections onto masked words, sketch the finished five-step proof via arbitrary-length multi-target contractions and a simultaneous period splice, summarize the verification audit, SAT-guided development history, and open problems, and provide a glossary and table of symbols.
+Let $b(m, q)$ count the equivalence classes of $2 \times 2$ correlation matrices realized by pairs of distinct length-$m$ words over an alphabet of size $q$ modulo word swapping and simultaneous reversal. While single-word autocorrelation saturates at binary alphabet size $q = 2$, Paul Leopardi conjectured in 2008 (OEIS A152139 and A152959) that pair-correlation classes saturate at $q = 4$, that is, $b(m, q) = b(m, 4)$ for all $q > 4$ and all $m \ge 1$. This working draft presents an unconditional, zero-dependency Lean~4 core formalization settling both $3$-degeneracy of the pairwise conflict graph $G_2(M)$ (\id{g2\_three\_degenerate}) and $q = 4$ pair-correlation saturation (\id{pair\_saturation\_q4}) for every length $m \ge 1$ and every finite alphabet size $q$. The repository spans 34 Lean files and 68,947 lines compiling cleanly in Lean~4.36.0 core with zero \id{sorry} placeholders, zero custom axioms, zero compiler warnings, and a 503-line trusted specification base. The same boundary-distance argument proves the stronger uniform peeling bound (\id{pair\_m2\_strong\_of\_regime2}), establishes an arbitrary-length masked-word blocked-colour impossibility (\id{rect\_two\_sided\_false}), and yields a deterministic, backtrack-free $O(m^3)$ greedy $4$-colouring algorithm (\id{extend\_validPartialColoring\_of\_regime2}). We describe the structural correspondence from word pairs to equality component hypergraphs and boundary-shell projections onto masked words, sketch the finished five-step proof via arbitrary-length multi-target contractions and a simultaneous period splice, summarize the verification audit, SAT-guided development history, and open problems, and provide a glossary and table of symbols.
 \end{abstract}
 
 \maketitle
@@ -74,12 +74,12 @@ For every word length $m \ge 1$ and every alphabet size $q > 4$, $b(m, q) = b(m,
 
 Here \emph{alphabet saturation} at threshold $q^*$ means alphabet-size independence $b(m, q) = b(m, q^*)$ for all $q \ge q^*$, corresponding to finite-alphabet realizability in the sense of Guibas and Odlyzko \cite{GuibasOdlyzko1981Periods}.
 
-In the \id{Word-overlap-proofs} Lean~4 repository, we prove Conjecture~\ref{conj:saturation} unconditionally alongside the structural $3$-degeneracy theorem for the induced $2$-edge subgraph $G_2(M)$:
+In the \id{Word-overlap-proofs} Lean~4 repository, we prove Conjecture~\ref{conj:saturation} unconditionally alongside the structural $3$-degeneracy theorem for the pairwise conflict graph $G_2(M)$:
 
 \begin{theorem}[Unconditional $3$-degeneracy and $q = 4$ saturation]\label{thm:main}
 For every length $m \ge 1$, every finite alphabet size $q \ge 1$, and every $q$-realizable $2 \times 2$ correlation matrix $M$ of length $m$:
 \begin{enumerate}[label=(\alph*)]
-  \item The induced $2$-edge subgraph $G_2(M)$ on equality components is $3$-degenerate (\id{g2\_three\_degenerate}); in particular, $\chi(G_2(M)) \le 4$.
+  \item The pairwise conflict graph $G_2(M)$ on equality components is $3$-degenerate (\id{g2\_three\_degenerate}); in particular, $\chi(G_2(M)) \le 4$.
   \item $M$ is realizable over a four-letter alphabet $[4]$ (\id{pair\_saturation\_q4}); consequently, $b(m, q) = b(m, 4)$ for all $q > 4$.
 \end{enumerate}
 \end{theorem}
@@ -100,11 +100,11 @@ The investigation combined two distinct instruments with strict separation of tr
   \item Exploratory enumeration and SAT solving \cite{Ignatiev2018,Biere2024,AudemardSimon2018}: during development, exhaustive Restricted Growth String enumeration, multi-threaded C heuristics ($m \le 24$), and bounded SAT/CNF encodings ($m \le 16$ globally and structured period tuples up to $m_Y \le 250$) screened invariants and caught false lemmas. Once an argument was isolated, we proved it unconditionally in Lean~4 without SAT oracles or certificates.
 \end{enumerate}
 
-Section~\ref{sec:correspondence} builds the mathematical correspondence from word pairs to equality components, constraint hypergraphs, $2$-edge graphs, and masked-word boundary-shell projections. Section~\ref{sec:strategy} gives the five-step proof sketch of Theorem~\ref{thm:main}. Section~\ref{sec:lean-audit} summarizes the six-layer Lean~4 architecture and verification audit at commit \id{f0c93f5}. Section~\ref{sec:computational} records the computational findings, strategy evolution, SAT-proof comparison, proof complexity assessment, external benchmark status, methodological positioning, and open problems. Sections~\ref{sec:glossary} and~\ref{sec:symbols} provide a glossary and table of symbols.
+Section~\ref{sec:correspondence} builds the mathematical correspondence from word pairs to equality components, constraint hypergraphs, pairwise conflict graphs, and masked-word boundary-shell projections. Section~\ref{sec:strategy} gives the five-step proof sketch of Theorem~\ref{thm:main}. Section~\ref{sec:lean-audit} summarizes the six-layer Lean~4 architecture and verification audit at commit \id{f0c93f5}. Section~\ref{sec:computational} records the computational findings, strategy evolution, SAT-proof comparison, proof complexity assessment, external benchmark status, methodological positioning, and open problems. Sections~\ref{sec:glossary} and~\ref{sec:symbols} provide a glossary and table of symbols.
 
 \section{Correspondence Between Word Pairs, Correlation Matrices, and Related Objects}\label{sec:correspondence}
 
-A central lesson of the formalization is that realizability over $[q]$ depends not on specific letters in $(X, Y)$, but on the combinatorial constraint system induced solely by the bits of $M$. Figure~\ref{fig:chain} summarizes the chain of objects leading from a word pair to its $2$-edge graph and SAT representation.
+A central lesson of the formalization is that realizability over $[q]$ depends not on specific letters in $(X, Y)$, but on the combinatorial constraint system induced solely by the bits of $M$. Figure~\ref{fig:chain} summarizes the chain of objects leading from a word pair to its conflict graph $G_2(M)$ and SAT representation.
 
 \subsection{Word Pairs, Overlap Matching, and Swap-and-Reversal Symmetries}\label{subsec:words-matrices}
 
@@ -159,7 +159,7 @@ Equality components must not be confused with the \emph{global symbol-merging gr
   \node[box] (e1)   at (10.8, 0) {$1$-bit graph $E_1(M) \implies \Sigma_m / {\sim_M}$\\[-1pt] \scriptsize\id{SameComp}, \id{Component M}};
 
   \node[box] (hm)   at (0, -1.85) {$0$-shift hypergraph $\mathcal{H}(M)$\\[-1pt] \scriptsize\id{ValidHypergraphColoring}};
-  \node[box] (g2)   at (5.4, -1.85) {$2$-edge subgraph $G_2(M)$\\[-1pt] \scriptsize\id{G2Edge M C1 C2}};
+  \node[box] (g2)   at (5.4, -1.85) {Conflict graph $G_2(M)$\\[-1pt] \scriptsize\id{G2Edge M C1 C2}};
   \node[box] (sat)  at (10.8, -1.85) {SAT / C / RGS encodings\\[-1pt] \scriptsize\id{rep[p,r]}, \id{edgeS}, \id{minDist}};
 
   \draw[->, thick] (pair) -- (mat);
@@ -175,14 +175,14 @@ Equality components must not be confused with the \emph{global symbol-merging gr
     $M = \bigl[\begin{smallmatrix} 1000 & 0101 \\ 0000 & 1000 \end{smallmatrix}\bigr]$.
     $1$-bits $M_{XY}(1) = 1$ ($x_1 = y_0,\ x_2 = y_1,\ x_3 = y_2$) and $M_{XY}(3) = 1$ ($x_3 = y_0$) partition $\Sigma_4$ into four components:
     $C_a = \{x_0\}$, $C_b = \{x_1, x_3, y_0, y_2\}$, $C_c = \{x_2, y_1\}$, and $C_d = \{y_3\}$.
-    Six $0$-shifts immediately yield all six $2$-edges of $G_2(M) \cong K_4$:
+    Six $0$-shifts immediately yield all six edges of $G_2(M) \cong K_4$:
     $\{C_a, C_b\}$ from $(XX, 3)$, $\{C_a, C_c\}$ from $(XX, 2)$, $\{C_a, C_d\}$ from $(YX, 3)$,
     $\{C_b, C_c\}$ from $(XY, 2)$, $\{C_b, C_d\}$ from $(YY, 3)$, and $\{C_c, C_d\}$ from $(YY, 2)$.
     Thus $\chi(\mathcal{H}(M)) = \chi(G_2(M)) = 4$.
     \end{minipage}
   };
 \end{tikzpicture}
-\caption{Correspondence from a word pair $(X, Y)$ to $M(X, Y)$, equality components $\Sigma_m / {\sim_M}$, the $0$-shift constraint hypergraph $\mathcal{H}(M)$, the $2$-edge subgraph $G_2(M)$, and the $m = 4$ $K_4$ witness.}\label{fig:chain}
+\caption{Correspondence from a word pair $(X, Y)$ to $M(X, Y)$, equality components $\Sigma_m / {\sim_M}$, the $0$-shift constraint hypergraph $\mathcal{H}(M)$, the pairwise conflict graph $G_2(M)$, and the $m = 4$ $K_4$ witness.}\label{fig:chain}
 \end{figure}
 
 \subsection{The 0-Shift Mismatch Constraint Hypergraph \texorpdfstring{$\mathcal{H}(M)$}{H(M)}}\label{subsec:hypergraph}
@@ -196,12 +196,12 @@ be the set of distinct disagreeing component pairs induced by $(E, s)$. Unlike c
 A colouring $c : V(\mathcal{H}(M)) \to [k]$ is a \emph{valid hypergraph $k$-colouring} (\id{ValidHypergraphColoring M c} in \id{Pair/HypergraphDefs.lean}) if $c([x_i]_M) \neq c([y_i]_M)$ for some $i \in [m]_0$ and every $0$-bit $(E, s)$ admits at least one offset $j$ with $c([\operatorname{aligned}(E, s, j)_1]_M) \neq c([\operatorname{aligned}(E, s, j)_2]_M)$. Theorem~\id{realizable\_iff\_validColoring} proves that $M$ is $q$-realizable if and only if $\mathcal{H}(M)$ admits a valid $q$-colouring, converting Conjecture~\ref{conj:saturation} into a pure hypergraph-colouring theorem.
 
 \begin{remark}[Disjunctive pair-clauses versus weak hypergraph colouring]\label{rem:disjunctive-vs-weak}
-Two structural distinctions prevent common misreadings of $\mathcal{H}(M)$. First, the $1$-bits of $M$ generate an undirected equality graph $E_1(M)$ whose connected components form the single vertex set $V(\mathcal{H}(M)) = \Sigma_m / {\sim_M}$ (rather than a separate hypergraph of colour classes), while the $0$-bits generate disjunctive pair-clauses $D(E, s)$ of varying arity $|D(E, s)|$ over those vertices. Second, whenever $D(E, s)$ is disconnected as a graph on its vertex support $U(E, s) = \bigcup D(E, s)$, the clause $D(E, s)$ is strictly stronger than standard weak (non-monochromatic) Erd{\H{o}}s--Hajnal hypergraph colouring on $U(E, s)$: already at $m = 2$, the pair $X = 01$, $Y = 23$ has $M = \bigl[\begin{smallmatrix} 10 & 00 \\ 00 & 10 \end{smallmatrix}\bigr]$, four singleton components $C_{x_0}, C_{x_1}, C_{y_0}, C_{y_1}$, $2$-edge subgraph $G_2(M) \cong C_4$, and $0$-bit clause $D(XY, 0) = \{\{C_{x_0}, C_{y_0}\}, \{C_{x_1}, C_{y_1}\}\}$. The $2$-colouring $c(C_{x_0}) = c(C_{y_0}) = 0$, $c(C_{x_1}) = c(C_{y_1}) = 1$ satisfies every edge of $G_2(M)$ and is non-monochromatic on $U(XY, 0)$, yet collapses both aligned pairs to give $X' = Y' = 01$, violating $(XY, 0)$. Likewise, while injective alphabet maps $[q] \hookrightarrow [q']$ preserve $M$ (\id{realizable\_mono}), non-injective palette maps $\pi : [q] \to [4]$ generally fail to preserve valid colourings of $\mathcal{H}(M)$, as shown by the $m = 9$ $K_5$ obstruction in \id{Witnesses.lean}.
+Two structural distinctions prevent common misreadings of $\mathcal{H}(M)$. First, the $1$-bits of $M$ generate an undirected equality graph $E_1(M)$ whose connected components form the single vertex set $V(\mathcal{H}(M)) = \Sigma_m / {\sim_M}$ (rather than a separate hypergraph of colour classes), while the $0$-bits generate disjunctive pair-clauses $D(E, s)$ of varying arity $|D(E, s)|$ over those vertices. Second, whenever $D(E, s)$ is disconnected as a graph on its vertex support $U(E, s) = \bigcup D(E, s)$, the clause $D(E, s)$ is strictly stronger than standard weak (non-monochromatic) Erd{\H{o}}s--Hajnal hypergraph colouring on $U(E, s)$: already at $m = 2$, the pair $X = 01$, $Y = 23$ has $M = \bigl[\begin{smallmatrix} 10 & 00 \\ 00 & 10 \end{smallmatrix}\bigr]$, four singleton components $C_{x_0}, C_{x_1}, C_{y_0}, C_{y_1}$, conflict graph $G_2(M) \cong C_4$, and $0$-bit clause $D(XY, 0) = \{\{C_{x_0}, C_{y_0}\}, \{C_{x_1}, C_{y_1}\}\}$. The $2$-colouring $c(C_{x_0}) = c(C_{y_0}) = 0$, $c(C_{x_1}) = c(C_{y_1}) = 1$ satisfies every edge of $G_2(M)$ and is non-monochromatic on $U(XY, 0)$, yet collapses both aligned pairs to give $X' = Y' = 01$, violating $(XY, 0)$. Likewise, while injective alphabet maps $[q] \hookrightarrow [q']$ preserve $M$ (\id{realizable\_mono}), non-injective palette maps $\pi : [q] \to [4]$ generally fail to preserve valid colourings of $\mathcal{H}(M)$, as shown by the $m = 9$ $K_5$ obstruction in \id{Witnesses.lean}.
 \end{remark}
 
-\subsection{The \texorpdfstring{$2$}{2}-Edge Subgraph \texorpdfstring{$G_2(M)$}{G2(M)}, Boundary Distance, and Computational Representations}\label{subsec:g2-and-code}
+\subsection{The Pairwise Conflict Graph \texorpdfstring{$G_2(M)$}{G2(M)}, Boundary Distance, and Computational Representations}\label{subsec:g2-and-code}
 
-Whenever a $0$-bit $(E, s)$ has $|D(E, s)| = 1$, its unique disagreeing component pair $\{C_1, C_2\}$ must receive distinct colours in every valid colouring of $\mathcal{H}(M)$. Collecting all such forced pairs produces the undirected \emph{$2$-edge subgraph} $G_2(M)$ (\id{G2Edge M C1 C2} in \id{Pair/HypergraphDefs.lean}): $C_1 \neq C_2$ are adjacent in $G_2(M)$ if some $0$-bit $(E, s)$ has $D(E, s) = \{\{C_1, C_2\}\}$. For a single word with autocorrelation $v$, \id{G2Edge1 v C1 C2} in \id{SingleWordG2.lean} defines the analogous graph $G_2(v)$ on $\operatorname{Comp1}(v)$.
+Whenever a $0$-bit $(E, s)$ has $|D(E, s)| = 1$, its unique disagreeing component pair $\{C_1, C_2\}$ must receive distinct colours in every valid colouring of $\mathcal{H}(M)$. Collecting all such forced non-equality pairs produces the simple undirected \emph{pairwise conflict graph} $G_2(M)$ (\id{G2Edge M C1 C2} in \id{Pair/HypergraphDefs.lean}): two components $C_1 \neq C_2$ are joined by an edge in $G_2(M)$ if some $0$-bit $(E, s)$ has $D(E, s) = \{\{C_1, C_2\}\}$. For a single word with autocorrelation $v$, \id{G2Edge1 v C1 C2} in \id{SingleWordG2.lean} defines the analogous graph $G_2(v)$ on $\operatorname{Comp1}(v)$.
 
 To order greedy colouring and peeling in $G_2(M)$ and $G_2(v)$, define the \emph{position boundary distance}
 \[
@@ -249,7 +249,7 @@ Disjoint position set $\Sigma_m$ ($2m$ positions) & \id{Slot m} (\id{HypergraphD
 $1$-bit equality step $E_1(M)$ & \id{OneBitStep M p q} & \id{aligned\_slots} / \id{adj\_lit} \\
 Equality components $\Sigma_m / {\sim_M}$ & \id{SameComp}, \id{Component M} & Union--find / \id{rep(u, r)}, \id{same(u, v)} \\
 Component hypergraph $\mathcal{H}(M)$ & \id{ValidHypergraphColoring} & \id{Clause} / \id{is\_k\_colorable\_hypergraph} \\
-$2$-edge subgraph $G_2(M)$ & \id{G2Edge M C1 C2} & \id{adj} / \id{isG2(ti)}, \id{edgeS(r1, r2)} \\
+Pairwise conflict graph $G_2(M)$ & \id{G2Edge M C1 C2} & \id{adj} / \id{isG2(ti)}, \id{edgeS(r1, r2)} \\
 Single-word $G_2(v)$ & \id{G2Edge1 v C1 C2} & \id{stage1\_single\_word\_g2.py} \\
 Boundary distance $\minDist(C)$ & \id{slotDist2}, \id{minDistLeComp} & \id{add\_comp\_dist\_vars} / \id{ge\_dist} \\
 Per-entry neighbours $N_E(C)$ & Witness entry $E$ in \id{G2Edge} & \id{nbrE[(E, r)]} (\id{stage2\_unsat\_cores.py}) \\
@@ -279,7 +279,7 @@ Take the $m = 4$ witness pair $(X, Y) = (\id{abcb}, \id{bcbd})$ from Figure~\ref
 
 \section{Proof Sketch of the Main Theorems}\label{sec:strategy}
 
-The formalization proves both $3$-degeneracy of the $2$-edge graph (\id{g2\_three\_degenerate}) and four-letter pair-correlation saturation (\id{pair\_saturation\_q4}) through five sequential reductions, depicted in Figure~\ref{fig:proof-arch}. Throughout this section, we write the argument in standard mathematical terminology and place Lean~4 invariant and theorem identifiers in parentheses.
+The formalization proves both $3$-degeneracy of the conflict graph $G_2(M)$ (\id{g2\_three\_degenerate}) and four-letter pair-correlation saturation (\id{pair\_saturation\_q4}) through five sequential reductions, depicted in Figure~\ref{fig:proof-arch}. Throughout this section, we write the argument in standard mathematical terminology and place Lean~4 invariant and theorem identifiers in parentheses.
 
 \begin{figure}[t]
 \centering
@@ -319,7 +319,7 @@ The formalization proves both $3$-degeneracy of the $2$-edge graph (\id{g2\_thre
 \end{figure}
 
 \subsection*{Step 1: Boundary-Distance Greedy Colouring for All Clause Sizes}
-Fix a realizable correlation matrix $M$ over $[q]$ and partition the $2m$ letter positions into equality components (\id{Component M}). To prove four-letter saturation directly (\id{pair\_saturation\_q4\_of\_regime2}), construct a partial $4$-colouring component by component in non-decreasing order of component boundary distance (\id{ValidPartialColoring}). Whenever a partial colouring avoids monochromatic $0$-shifts on all coloured components, test whether some colour $c \in \{0, 1, 2, 3\}$ extends it validly to the next uncoloured component $C$ (\id{extend\_validPartialColoring\_of\_regime2}). If no such $c$ exists, each of the four colours encounters a $0$-shift whose non-$C$ positions all lie in coloured components matching $c$ (\id{Blocks2}), except for at least one alignment pairing $C$ against $c$. This handles disjunctive pair-clauses of arbitrary size $|D(E, s)| \ge 1$ uniformly without reducing hypergraph colouring to $2$-edge colouring, while the same hypothesis gives the reverse-distance degree bound of at most $3$ on $G_2(M)$ (\id{pair\_g2\_three\_degenerate\_of\_regime2}).
+Fix a realizable correlation matrix $M$ over $[q]$ and partition the $2m$ letter positions into equality components (\id{Component M}). To prove four-letter saturation directly (\id{pair\_saturation\_q4\_of\_regime2}), construct a partial $4$-colouring component by component in non-decreasing order of component boundary distance (\id{ValidPartialColoring}). Whenever a partial colouring avoids monochromatic $0$-shifts on all coloured components, test whether some colour $c \in \{0, 1, 2, 3\}$ extends it validly to the next uncoloured component $C$ (\id{extend\_validPartialColoring\_of\_regime2}). If no such $c$ exists, each of the four colours encounters a $0$-shift whose non-$C$ positions all lie in coloured components matching $c$ (\id{Blocks2}), except for at least one alignment pairing $C$ against $c$. This handles disjunctive pair-clauses of arbitrary size $|D(E, s)| \ge 1$ uniformly without reducing hypergraph colouring to colouring $G_2(M)$, while the same hypothesis gives the reverse-distance degree bound of at most $3$ on $G_2(M)$ (\id{pair\_g2\_three\_degenerate\_of\_regime2}).
 
 \subsection*{Step 2: Reduction to the Two-Word Blocked-Colour Bound}
 Projecting $M$ relative to the target component $C$ (\id{symOf}) replaces every position in $C$ by the target symbol $*$ and non-$C$ components by their assigned colours or wildcards. This translates a blocked greedy extension into the equal-length blocked-colour bound (\id{SquareRegime2BoundAt}): a pair of length-$m$ wildcard-free masked words $(X, Y)$ with minimum target boundary distance $d^*$, target connectivity, shell reachability, and four distinct blocked colours must yield a contradiction. Two boundary cases close immediately: when $d^* = 0$, every target position lies on an endpoint (\id{two\_word\_dstar\_zero\_of\_blk\_reach}), and when $m \le 2d^* + 2$, every position in both words lies inside the shell $B(d^*)$ (\id{two\_word\_ccenter\_at\_most\_three}). All remaining cases satisfy $d^* \ge 1$ and $m \ge 2d^* + 3$.
@@ -441,7 +441,7 @@ In the decisive final bottleneck inside the self-period prefix contraction on $X
 While deciding realizability of a single correlation matrix shares the finite colouring structure of graph $k$-colourability \cite{Karp1972}, proving Theorem~\ref{thm:main} differs sharply from landmark computer-assisted proofs built around DRAT certificates (Table~\ref{tab:sat-compare}):
 \begin{enumerate}[label=(\arabic*)]
   \item Finite threshold vs.\ infinite family: Erd{\H{o}}s discrepancy at discrepancy bound $C = 2$ \cite{KonevLisitsa2015}, Boolean Pythagorean Triples \cite{Heule2016Pythagorean}, and Schur Number Five \cite{Heule2018Schur} settle arithmetic colouring obstructions above sharp finite thresholds ($N = 1161$ and $N = 160$, respectively, for discrepancy $2$ and Schur Number Five), producing massive UNSAT certificates (nearly $200\text{ TB}$ for Pythagorean Triples and $2\text{ PB}$ formally checked for Schur Number Five). Even Keller's conjecture in dimension $7$ \cite{Brakensiek2022Keller} reduced to ruling out cliques of size $128$ across three fixed finite graphs $G_{7,3}, G_{7,4}, G_{7,6}$. By contrast, \id{pair\_saturation\_q4} quantifies universally over every length $m \ge 1$ and every alphabet size $q$, so no finite SAT run can prove it.
-  \item Disjunctive overlap constraints: Standard hypergraph $k$-colouring \cite{ErdosHajnal1966} forbids monochromatic hyperedges directly, whereas $\mathcal{H}(M)$ combines $1$-bit equality components with disjunctive $0$-bit clauses whose $2$-edges are governed rigidly by Fine--Wilf periodicity and boundary distance.
+  \item Disjunctive overlap constraints: Standard hypergraph $k$-colouring \cite{ErdosHajnal1966} forbids monochromatic hyperedges directly, whereas $\mathcal{H}(M)$ combines $1$-bit equality components with disjunctive $0$-bit clauses whose forced pairwise edges in $G_2(M)$ are governed rigidly by Fine--Wilf periodicity and boundary distance.
 \end{enumerate}
 
 \begin{table}[t]
@@ -474,7 +474,7 @@ As of 8 December 2026, the open-problem Lean~4 benchmark platform Left to Solve 
 
 \subsection{Methodological Positioning and Open Problems}\label{subsec:positioning-open}
 
-Methodologically, the proof of Theorem~\ref{thm:main} lies inside the convex hull of elementary discrete techniques: equality-component quotienting, boundary-distance greedy elimination, Fine--Wilf periodicity, arbitrary-length word contractions, and SAT-guided invariant falsification. Its novelty stems from coupling these transparent mechanisms so that neither $2$-edges nor higher-arity disjunctive $0$-bit clauses can force a fifth colour at arbitrary length. For graph-colouring, hypergraph, and constraint-satisfaction research, the correlation-realizable classes $\{G_2(M)\}$ and $\{\mathcal{H}(M)\}$ form a concrete, word-generated family of $3$-degenerate graphs --- attaining extremal $3$-tree density $3n - 6$ via Zimin words --- paired with disjunctive pair-clause constraint systems obeying a sharp $\chi \le 4$ threshold. Three natural questions remain open:
+Methodologically, the proof of Theorem~\ref{thm:main} lies inside the convex hull of elementary discrete techniques: equality-component quotienting, boundary-distance greedy elimination, Fine--Wilf periodicity, arbitrary-length word contractions, and SAT-guided invariant falsification. Its novelty stems from coupling these transparent mechanisms so that neither edges of $G_2(M)$ nor multi-pair disjunctive $0$-bit clauses can force a fifth colour at arbitrary length. For graph-colouring, hypergraph, and constraint-satisfaction research, the correlation-realizable classes $\{G_2(M)\}$ and $\{\mathcal{H}(M)\}$ form a concrete, word-generated family of $3$-degenerate graphs --- attaining extremal $3$-tree density $3n - 6$ via Zimin words --- paired with disjunctive pair-clause constraint systems obeying a sharp $\chi \le 4$ threshold. Three natural questions remain open:
 \begin{enumerate}[label=(\arabic*)]
   \item Intrinsic characterization of correlation graphs: which finite $3$-degenerate graphs occur as $G_2(M)$ for a realizable word-pair correlation matrix $M$, and do boundary-distance simpliciality (\id{M2\_simplicial}, verified through $m \le 11$) and absence of $(K_5 - e)$ colour-forcing subgraphs (\id{D4\_lock}, verified through $m \le 12$) hold for every $m \ge 1$?
   \item Alphabet saturation for $k$-tuples of words: for $k \times k$ correlation matrices of $k$-tuples of distinct length-$m$ words, single-word autocorrelation saturates at $q^*(1) = 2$ and pair correlation at $q^*(2) = 4$; what is the exact saturation threshold $q^*(k)$ for $k \ge 3$?
@@ -518,6 +518,7 @@ Klein four-group of swap-and-reversal symmetries & Four-element group $\{I, T, V
 Masked word & Word over $\{*, ?, c_0, \dots, c_{q-1}\}$ (\id{PWord m q}) marking a target component with $*$, already-coloured positions with $c_i$, and optional wildcards with $?$. \\
 Overlap-equivalence edge & Undirected edge between two positions aligned by a self-overlap (\id{FullMatch1}) or cross-overlap (\id{FullMatchCross}) (\id{FullMatchEdge}). \\
 Overlap match & Suffix--prefix overlap indicator $\ov(u, v, s)$ testing $u[s + j] = v[j]$ for all $0 \le j < m - s$ \cite{GuibasOdlyzko1981Overlaps,Lothaire2002}. \\
+Pairwise conflict graph $G_2(M)$ & Simple undirected graph on $V(\mathcal{H}(M))$ whose edges are component pairs $\{C_1, C_2\}$ forced by $|D(E, s)| = 1$ at some $0$-bit $(E, s)$ (\id{G2Edge}). \\
 Period & Integer $p \ge 1$ such that $w[p + j] = w[j]$ whenever $p + j < m$ (\id{HasPeriod w p}, \id{FullMatch1}); coincides with $1$-bits of $\ac(w)$ for $0 < p < m$. \\
 Restricted Growth String (RGS) & Word $w \in \mathbb{N}^{2m}$ satisfying $w[i] \le 1 + \max_{j < i} w[j]$ (with $w[0] = 0$), enumerating set partitions up to symbol relabelling \cite{Milne1977}. \\
 Shell ($d^*$-boundary shell) & Set $B(d^*) = \{p : \slotDist(p) \le d^*\}$ of all positions at boundary distance at most $d^*$. \\
@@ -525,7 +526,6 @@ Shell reachability & Property (\id{Reach2}) that every coloured position connect
 Simplicial vertex & Vertex whose neighbours inside subgraph $S$ form a clique ($K_{|N_S(v)|}$); verified for all $20$ tight $3$-cores in $m = 5 \dots 9$. \\
 Simultaneous splice & Contraction (\id{TwoSidedMultiR1Splice}) deleting period $q_0$ from both $X$ and $Y$ simultaneously to reduce $m_X + m_Y$ by $2 q_0$ when $m_Y < 2 q_0$ and a cross-overlap spans the deleted middle segment. \\
 Target connectivity & Property (\id{StarConn}) that all target positions carrying $*$ lie in one connected component under overlap-equivalence edges (\id{FullMatchEdge}). \\
-$2$-edge subgraph $G_2(M)$ & Undirected graph on $V(\mathcal{H}(M))$ whose edges are component pairs $\{C_1, C_2\}$ forced by $|D(E, s)| = 1$ at some $0$-bit $(E, s)$ (\id{G2Edge}). \\
 UNSAT core & Minimal subset of assumption literals explaining why a SAT formula is unsatisfiable (extracted via \id{Glucose42.get\_core()}). \\
 Zimin words & Recursively defined words $Z_1 = bcb$, $Z_k = Z_{k-1} c_k Z_{k-1}$ \cite{Zimin1984}; paired as $a Z_k d$ they realize $3$-trees with $3n - 6$ edges and $\Delta = n - 1$. \\
 \end{longtable}
@@ -565,7 +565,7 @@ $V(\mathcal{H}(M))$ & Set of all equality components $\Sigma_m / {\sim_M}$ & \id
 $(\bar{X}, \bar{Y})$ & Canonical quotient word pair labelled by components & \id{quotWord} ($1$-word), \id{rep} \\
 $D(E, s)$ & Set of disagreeing component pairs at $0$-bit $(E, s)$ & \id{disagree} / \id{Clause} \\
 $\mathcal{H}(M)$ & $0$-shift mismatch constraint hypergraph & \id{ValidHypergraphColoring} \\
-$G_2(M),\ G_2(v)$ & $2$-edge subgraph (for pair $M$ or single word $v$) & \id{G2Edge}, \id{G2Edge1} \\
+$G_2(M),\ G_2(v)$ & Pairwise conflict graph (for pair $M$ or single word $v$) & \id{G2Edge}, \id{G2Edge1} \\
 $N_{G_2}(C)$ & Neighbourhood of component $C$ in $G_2(M)$ & \id{adj[c]} \\
 $N_E(C)$ & $G_2$-neighbours of $C$ witnessed in entry $E$ & \id{nbrE[(E, r)]} \\
 $D(C),\ K(C)$ & Diagonal union $N_{XX}(C) \cup N_{YY}(C)$ and cross union $N_{XY}(C) \cup N_{YX}(C)$ & \id{XX+YY}, \id{XY+YX} \\
