@@ -1,7 +1,11 @@
 /-
-  Core definitions, decidable equality instances, and overlap lemmas
+  Purpose: Core word, boolean correlation vector, and overlap-indicator definitions
   shared across single-word and pair-correlation formalizations.
-  Zero external dependencies (Lean 4 core only).
+  Main exports: `Word`, `BoolVec`, `Word.castLE`, `Word.reverse`, `overlapMatch`,
+  and associated equivalence and symmetry lemmas.
+  Key idea: Model finite words as `Fin m → Fin q`, prove pointwise decidable
+  equality, and characterize suffix–prefix overlap agreement and reversal.
+  Zero external dependencies (Lean 4 core only), zero `sorry`, zero `axiom`.
 -/
 
 namespace WordOverlapProofs
@@ -54,6 +58,7 @@ def Word.castLE {m q₁ q₂ : Nat} (h : q₁ ≤ q₂) (w : Word m q₁) : Word
 def Word.reverse {m q : Nat} (w : Word m q) : Word m q :=
   fun i => w ⟨m - 1 - i.val, by omega⟩
 
+/-- Word reversal is an involution. -/
 theorem Word.reverse_reverse {m q : Nat} (w : Word m q) :
     w.reverse.reverse = w := by
   funext i
@@ -63,11 +68,13 @@ theorem Word.reverse_reverse {m q : Nat} (w : Word m q) :
   dsimp
   omega
 
+/-- Word reversal is injective. -/
 theorem Word.reverse_injective {m q : Nat} {u v : Word m q}
     (h : u.reverse = v.reverse) : u = v := by
   have := congrArg Word.reverse h
   simpa [Word.reverse_reverse] using this
 
+/-- Embedding words into a larger alphabet via `Word.castLE` is injective. -/
 theorem Word.castLE_injective {m q₁ q₂ : Nat} (hq : q₁ ≤ q₂) {u v : Word m q₁}
     (h : u.castLE hq = v.castLE hq) : u = v := by
   funext i
@@ -83,6 +90,7 @@ def overlapMatch {m q : Nat} (u v : Word m q) (s : Fin m) : Bool :=
     else
       true
 
+/-- `overlapMatch u v s` is `true` iff `u[s + j] = v[j]` for every overlapping offset `j`. -/
 theorem overlapMatch_eq_true_iff {m q : Nat} {u v : Word m q} {s : Fin m} :
     overlapMatch u v s = true ↔
       ∀ (j : Nat) (hj : s.val + j < m), u ⟨s.val + j, hj⟩ = v ⟨j, by omega⟩ := by
@@ -101,6 +109,7 @@ theorem overlapMatch_eq_true_iff {m q : Nat} {u v : Word m q} {s : Fin m} :
     simp only [hj, ↓reduceDIte, decide_eq_true_eq]
     exact hall j hj
 
+/-- `overlapMatch u v s` is `false` iff some overlapping offset `j` satisfies `u[s + j] ≠ v[j]`. -/
 theorem overlapMatch_eq_false_iff {m q : Nat} {u v : Word m q} {s : Fin m} :
     overlapMatch u v s = false ↔
       ∃ (j : Nat) (hj : s.val + j < m), u ⟨s.val + j, hj⟩ ≠ v ⟨j, by omega⟩ := by
@@ -118,6 +127,7 @@ theorem overlapMatch_eq_false_iff {m q : Nat} {u v : Word m q} {s : Fin m} :
     | false => rfl
     | true => exact absurd (overlapMatch_eq_true_iff.mp h j hj) hne
 
+/-- Embedding both words into a larger alphabet preserves the overlap indicator. -/
 theorem overlapMatch_castLE {m q₁ q₂ : Nat} (hq : q₁ ≤ q₂)
     (u v : Word m q₁) (s : Fin m) :
     overlapMatch (u.castLE hq) (v.castLE hq) s = overlapMatch u v s := by

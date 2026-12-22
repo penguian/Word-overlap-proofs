@@ -4,13 +4,13 @@ This document defines a single standard vocabulary for `paper/word_overlap_pair_
 
 ## 1. Purpose and Design Principles
 
-The paper and the Lean 4 library drifted apart during simplification. The Lean 4 library now spans 31 files and 21,415 lines, including the root import file `WordOverlapProofs.lean` (30 lines) and 30 modules under `WordOverlapProofs/` (21,385 lines). Non-trusted Lean modules and declarations now follow the unified vocabulary below, while paper prose synchronization follows separately.
+The paper and the Lean 4 library drifted apart during simplification. The Lean 4 library now spans 31 files and 21,452 lines, including the root import file `WordOverlapProofs.lean` (30 lines) and 30 modules under `WordOverlapProofs/` (21,422 lines). Non-trusted Lean modules and declarations now follow the unified vocabulary below, while paper prose synchronization follows separately.
 
 Four principles govern every terminological choice in this standard:
 
 1. Literature alignment: adopt established terms from combinatorics on words and hypergraph vertex-colouring theory whenever they match the exact mathematical semantics.
 2. False-friend separation: never reuse an established term with altered semantics. This standard explicitly separates *masked word* from *partial word*, *disjunctive pair-clause* from *weak hyperedge*, and *forced conflict graph* from *2-section*.
-3. Trusted-base immutability: keep all identifiers frozen inside the 503-line trusted specification base (`Basic.lean`, `Pair/Defs.lean`, `Pair/HypergraphDefs.lean`, and `Pair/Hypergraph.lean`). Prose explains those identifiers in standard terms while non-trusted proof layers and documentation migrate toward the unified standard.
+3. Trusted-base immutability: keep all identifiers frozen inside the 541-line trusted specification base (`Basic.lean`, `Pair/Defs.lean`, `Pair/HypergraphDefs.lean`, and `Pair/Hypergraph.lean`). Prose and docstrings explain those identifiers in standard terms while non-trusted proof layers and documentation align directly with the unified standard.
 4. Retirement of historical jargon: phase out legacy development labels such as `Regime2`, `Visibility`, `Square`/`Rect`, `NoCrossF`, `SingleStarClose`, `dropSeg`, `a1b`/`a2b`, and out-of-order `R1`–`R5` tags, along with deleted mechanisms such as `TwoSidedMultiR1Splice`, `TriggerR4_CY_Ov`, and `single_star_normalize`.
 
 ## 2. Combinatorics on Words Terminology
@@ -81,7 +81,7 @@ In this proof, ordering equality components by non-decreasing *component boundar
 
 ## 4. Unified Standard for Paper and Lean 4 Code
 
-The five tables below map standard prose terms and mathematical symbols to the unified Lean 4 identifiers and their pre-rename names. Entries in Table 4.1 belong to the 503-line trusted specification base and stay frozen so kernel audits remain unchanged. Tables 4.2–4.5 record the active renamed Lean 4 identifiers in the non-trusted proof layers.
+The five tables below map standard prose terms and mathematical symbols to the unified Lean 4 identifiers and their pre-rename names. Entries in Table 4.1 belong to the 541-line trusted specification base and keep frozen identifiers so kernel audits remain unchanged. Tables 4.2–4.5 record the active renamed Lean 4 identifiers in the non-trusted proof layers.
 
 ### Table 4.1: Trusted Specification Base (Frozen)
 

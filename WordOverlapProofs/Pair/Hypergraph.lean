@@ -1,19 +1,21 @@
 /-
-  The 1-bit equality component hypergraph H(M), its 2-edge subgraph G_2(M),
-  and the main theorems for OEIS A152139 / A152959.
+  Purpose: Top-level public theorems for the mismatch constraint system `H(M)`,
+  its forced conflict graph `G_2(M)`, and alphabet saturation (OEIS A152139 / A152959).
+  Main exports: `g2_three_degenerate`, `pair_saturation_q4`.
+  Key idea: Re-export the unconditional proofs from `TwoSidedMain` using only the
+  trusted definitions in `Defs` and `HypergraphDefs`.
   Zero external dependencies (Lean 4 core only), zero `sorry`, zero `axiom`.
 -/
 import WordOverlapProofs.Pair.HypergraphDefs
-import WordOverlapProofs.Pair.MinDist
 import WordOverlapProofs.Pair.TwoSidedMain
 
 namespace WordOverlapProofs.Pair
 
 /-! ### Main Theorems -/
 
-/-- Main structural theorem: the 2-edge subgraph `G_2(M)` of any realizable
+/-- Main structural theorem: the forced conflict graph `G_2(M)` of any realizable
     correlation matrix is always 3-degenerate.
-    Derived from `square_regime2_bound` via `g2_three_degenerate_proved`. -/
+    Derived from `eq_len_blocked_bound` via `g2_three_degenerate_proved`. -/
 theorem g2_three_degenerate {m q : Nat} {M : CorrMatrix m}
     (hreal : Realizable m q M)
     (S : List (Component M)) (hne : S ≠ []) :

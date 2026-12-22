@@ -1,7 +1,12 @@
 /-
-  2x2 word correlation matrices, realizability, and the Rahmann–Rivals
-  4-element symmetry group {I, T, V, TV} (OEIS A152139 / A152959).
-  Zero external dependencies (Lean 4 core only).
+  Purpose: Define `2 × 2` pair correlation matrices, alphabet realizability, and
+  the Klein four-group of swap-and-reversal symmetries `{I, T, V, TV}`
+  (OEIS A152139 / A152959).
+  Main exports: `Entry`, `CorrMatrix`, `corrMatrixOf`, `Realizable`,
+  `SameCorrClass`, `realizable_mono`, `realizable_of_sameCorrClass`, `xy_zero_eq_false`.
+  Key idea: Pair swap `V` and simultaneous word reversal `T` preserve realizability
+  over every alphabet size `q`.
+  Zero external dependencies (Lean 4 core only), zero `sorry`, zero `axiom`.
 -/
 import WordOverlapProofs.Basic
 
@@ -20,6 +25,7 @@ structure CorrMatrix (m : Nat) where
   yx : BoolVec m
   yy : BoolVec m
 
+/-- Pointwise decidable equality on `CorrMatrix m`. -/
 instance instDecidableEqCorrMatrix {m : Nat} : DecidableEq (CorrMatrix m) := fun M₁ M₂ =>
   if hxx : M₁.xx = M₂.xx then
     if hxy : M₁.xy = M₂.xy then
@@ -31,6 +37,7 @@ instance instDecidableEqCorrMatrix {m : Nat} : DecidableEq (CorrMatrix m) := fun
     else isFalse fun h => hxy (congrArg CorrMatrix.xy h)
   else isFalse fun h => hxx (congrArg CorrMatrix.xx h)
 
+/-- Project entry `E` from a `2 × 2` correlation matrix `M`. -/
 def CorrMatrix.get {m : Nat} (M : CorrMatrix m) : Entry → BoolVec m
   | .XX => M.xx
   | .XY => M.xy
@@ -50,32 +57,38 @@ def corrMatrixOf {m q : Nat} (X Y : Word m q) : CorrMatrix m where
 def Realizable (m q : Nat) (M : CorrMatrix m) : Prop :=
   ∃ (X Y : Word m q), X ≠ Y ∧ corrMatrixOf X Y = M
 
-/-! ### The Rahmann–Rivals Symmetry Group `{I, T, V, TV}` -/
+/-! ### Klein Four-Group of Swap-and-Reversal Symmetries `{I, T, V, TV}` -/
 
+/-- Matrix transposition `M^T`, induced by simultaneous word reversal `(X^R, Y^R)`. -/
 def CorrMatrix.transpose {m : Nat} (M : CorrMatrix m) : CorrMatrix m where
   xx := M.xx
   xy := M.yx
   yx := M.xy
   yy := M.yy
 
+/-- Word-swap symmetry `M^V`, induced by exchanging `(X, Y)` with `(Y, X)`. -/
 def CorrMatrix.swapWords {m : Nat} (M : CorrMatrix m) : CorrMatrix m where
   xx := M.yy
   xy := M.yx
   yx := M.xy
   yy := M.xx
 
+/-- Composite symmetry `M^{TV}` combining transposition and word swap. -/
 def CorrMatrix.transposeSwap {m : Nat} (M : CorrMatrix m) : CorrMatrix m :=
   M.transpose.swapWords
 
+/-- Equivalence relation identifying matrices in the same correlation class `{M, M^T, M^V, M^{TV}}`. -/
 def SameCorrClass {m : Nat} (M₁ M₂ : CorrMatrix m) : Prop :=
   M₂ = M₁ ∨ M₂ = M₁.transpose ∨ M₂ = M₁.swapWords ∨ M₂ = M₁.transposeSwap
 
 /-! ### Monotonicity and Symmetry Invariance of Realizability -/
 
+/-- Embedding both words into a larger alphabet preserves their correlation matrix. -/
 theorem corrMatrixOf_castLE {m q₁ q₂ : Nat} (hq : q₁ ≤ q₂) (X Y : Word m q₁) :
     corrMatrixOf (X.castLE hq) (Y.castLE hq) = corrMatrixOf X Y := by
   ext s <;> exact overlapMatch_castLE hq _ _ s
 
+/-- Realizability is monotone in the alphabet size `q`. -/
 theorem realizable_mono {m q₁ q₂ : Nat} {M : CorrMatrix m}
     (hq : q₁ ≤ q₂) (h : Realizable m q₁ M) : Realizable m q₂ M := by
   rcases h with ⟨X, Y, hne, hM⟩
@@ -93,7 +106,7 @@ theorem corrMatrixOf_reverse {m q : Nat} (X Y : Word m q) :
   ext s <;> exact overlapMatch_reverse _ _ s
 
 /-- Realizability over any alphabet size `q` is invariant across the entire
-    Rahmann–Rivals correlation class `[M] = {M, M^T, M^V, M^{TV}}`. -/
+    correlation class `[M] = {M, M^T, M^V, M^{TV}}`. -/
 theorem realizable_of_sameCorrClass {m q : Nat} {M₁ M₂ : CorrMatrix m}
     (h : Realizable m q M₁) (hsame : SameCorrClass M₁ M₂) : Realizable m q M₂ := by
   rcases h with ⟨X, Y, hne, hM⟩
