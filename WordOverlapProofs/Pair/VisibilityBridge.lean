@@ -32,29 +32,20 @@ theorem pos_of_realizable {m q₀ : Nat} {M : CorrMatrix m}
     exact False.elim (hne (funext fun i => Fin.elim0 i))
   | succ _ => exact Nat.zero_lt_succ _
 
+private theorem self_zero_eq_true {m q : Nat} (W : Word m q) (hm : 0 < m) :
+    overlapMatch W W ⟨0, hm⟩ = true :=
+  overlapMatch_eq_true_iff.mpr fun j hj => by
+    rw [show (⟨(⟨0, hm⟩ : Fin m).val + j, hj⟩ : Fin m) = ⟨j, by omega⟩ from Fin.ext (by dsimp; omega)]
+
 theorem xx_zero_eq_true {m q₀ : Nat} {M : CorrMatrix m}
     (hreal : Realizable m q₀ M) (hm : 0 < m) : M.xx ⟨0, hm⟩ = true := by
   rcases hreal with ⟨X, _, _, hM⟩
-  have hmatch : overlapMatch X X ⟨0, hm⟩ = true :=
-    overlapMatch_eq_true_iff.mpr fun j hj => by
-      have hi : (⟨(⟨0, hm⟩ : Fin m).val + j, hj⟩ : Fin m) = ⟨j, by omega⟩ :=
-        Fin.ext (by dsimp; omega)
-      rw [hi]
-  change M.xx ⟨0, hm⟩ = true
-  rw [← hM]
-  exact hmatch
+  change M.xx ⟨0, hm⟩ = true; rw [← hM]; exact self_zero_eq_true X hm
 
 theorem yy_zero_eq_true {m q₀ : Nat} {M : CorrMatrix m}
     (hreal : Realizable m q₀ M) (hm : 0 < m) : M.yy ⟨0, hm⟩ = true := by
   rcases hreal with ⟨_, Y, _, hM⟩
-  have hmatch : overlapMatch Y Y ⟨0, hm⟩ = true :=
-    overlapMatch_eq_true_iff.mpr fun j hj => by
-      have hi : (⟨(⟨0, hm⟩ : Fin m).val + j, hj⟩ : Fin m) = ⟨j, by omega⟩ :=
-        Fin.ext (by dsimp; omega)
-      rw [hi]
-  change M.yy ⟨0, hm⟩ = true
-  rw [← hM]
-  exact hmatch
+  change M.yy ⟨0, hm⟩ = true; rw [← hM]; exact self_zero_eq_true Y hm
 
 theorem yx_zero_eq_false_of_realizable {m q₀ : Nat} {M : CorrMatrix m}
     (hreal : Realizable m q₀ M) (hm : 0 < m) : M.yx ⟨0, hm⟩ = false := by
@@ -173,6 +164,19 @@ inductive ColorConn {mX mY q : Nat} (X : PWord mX q) (Y : PWord mY q) (c : Fin q
   | step {u v w : VSlot mX mY} : ColorConn X Y c u v → FullMatchEdge X Y v w →
       pairAt X Y w = .col c → ColorConn X Y c u w
 
+theorem ColorConn.swap {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q} {c : Fin q}
+    {u v : VSlot mX mY} (hc : ColorConn X Y c u v) : ColorConn Y X c u.swap v.swap := by
+  induction hc with
+  | refl h => exact ColorConn.refl _ (by rw [pairAt_swap]; exact h)
+  | step _ he hw ih => exact ColorConn.step ih he.swap (by rw [pairAt_swap]; exact hw)
+
+theorem ColorConn.rev {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q} {c : Fin q}
+    {u v : VSlot mX mY} (hc : ColorConn X Y c u v) :
+    ColorConn X.reverse Y.reverse c u.rev v.rev := by
+  induction hc with
+  | refl h => exact ColorConn.refl _ (by rw [pairAt_rev]; exact h)
+  | step _ he hw ih => exact ColorConn.step ih he.rev (by rw [pairAt_rev]; exact hw)
+
 theorem fullMatch1_projX_of_xx {m q : Nat} (M : CorrMatrix m) (symOf : Component M → Sym q)
     {s : Fin m} (hxx : M.xx s = true) : FullMatch1 (projX M symOf) s.val := by
   intro j hj
@@ -278,90 +282,39 @@ theorem oneBitStep_eq_or_fullMatchEdge {m q₀ q : Nat} {M : CorrMatrix m}
     · exact Or.inr ⟨rfl, rfl⟩
     · exact Or.inl ⟨rfl, rfl⟩
 
-private theorem starConn_of_sameComp_aux {m q₀ q : Nat} {M : CorrMatrix m}
+private theorem sameComp_lift {m q₀ q : Nat} {M : CorrMatrix m}
     (hreal : Realizable m q₀ M) (symOf : Component M → Sym q)
-    {u v : Slot m} (hsame : SameComp M u v) :
-    ∀ {w : Slot m},
-      StarConn (projX M symOf) (projY M symOf) w u →
-      symOf (compOf M u) = .star →
-      StarConn (projX M symOf) (projY M symOf) w v := by
+    {R : Slot m → Prop} {Q : Slot m → Prop}
+    (hstep_lift : ∀ {a b : Slot m}, R a → Q b →
+      FullMatchEdge (projX M symOf) (projY M symOf) a b → R b)
+    {u v : Slot m} (hsame : SameComp M u v) (hru : R u) (hqu : Q u)
+    (hQ_comp : ∀ {a b : Slot m}, compOf M a = compOf M b → Q a → Q b) :
+    R v := by
   induction hsame with
-  | refl _ =>
-    intro w hw _
-    exact hw
-  | @step a b c hstep hbc ih =>
-    intro w hw ha_st
-    have hab_comp : compOf M a = compOf M b :=
-      Quotient.sound (SameComp.step hstep (SameComp.refl _))
-    have hb_st : symOf (compOf M b) = .star := by rw [← hab_comp]; exact ha_st
-    have hwb : StarConn (projX M symOf) (projY M symOf) w b := by
+  | refl _ => exact hru
+  | @step a b _ hstep _ ih =>
+    have hqb := hQ_comp (Quotient.sound (SameComp.step hstep (SameComp.refl _))) hqu
+    have hrb : R b := by
       rcases oneBitStep_eq_or_fullMatchEdge hreal symOf hstep with rfl | hedge
-      · exact hw
-      · refine StarConn.step hw hedge ?_
-        rw [pairAt_proj]
-        exact hb_st
-    exact ih hwb hb_st
+      · exact hru
+      · exact hstep_lift hru hqb hedge
+    exact ih hrb hqb
 
 theorem starConn_of_sameComp {m q₀ q : Nat} {M : CorrMatrix m}
     (hreal : Realizable m q₀ M) (symOf : Component M → Sym q)
     {u v : Slot m} (hu : symOf (compOf M u) = .star) (hsame : SameComp M u v) :
     StarConn (projX M symOf) (projY M symOf) u v :=
-  starConn_of_sameComp_aux hreal symOf hsame
-    (StarConn.refl u (by rw [pairAt_proj]; exact hu)) hu
-
-private theorem colorConn_of_sameComp_aux {m q₀ q : Nat} {M : CorrMatrix m}
-    (hreal : Realizable m q₀ M) (symOf : Component M → Sym q) (c : Fin q)
-    {u v : Slot m} (hsame : SameComp M u v) :
-    ∀ {w : Slot m},
-      ColorConn (projX M symOf) (projY M symOf) c w u →
-      symOf (compOf M u) = .col c →
-      ColorConn (projX M symOf) (projY M symOf) c w v := by
-  induction hsame with
-  | refl _ =>
-    intro w hw _
-    exact hw
-  | @step a b d hstep hbd ih =>
-    intro w hw ha_col
-    have hab_comp : compOf M a = compOf M b :=
-      Quotient.sound (SameComp.step hstep (SameComp.refl _))
-    have hb_col : symOf (compOf M b) = .col c := by rw [← hab_comp]; exact ha_col
-    have hwb : ColorConn (projX M symOf) (projY M symOf) c w b := by
-      rcases oneBitStep_eq_or_fullMatchEdge hreal symOf hstep with rfl | hedge
-      · exact hw
-      · refine ColorConn.step hw hedge ?_
-        rw [pairAt_proj]
-        exact hb_col
-    exact ih hwb hb_col
+  sameComp_lift hreal symOf
+    (fun ha hb he => StarConn.step ha he (by rw [pairAt_proj]; exact hb))
+    hsame (StarConn.refl u (by rw [pairAt_proj]; exact hu)) hu (fun heq h => by rwa [← heq])
 
 theorem colorConn_of_sameComp {m q₀ q : Nat} {M : CorrMatrix m}
     (hreal : Realizable m q₀ M) (symOf : Component M → Sym q) (c : Fin q)
     {u v : Slot m} (hu : symOf (compOf M u) = .col c) (hsame : SameComp M u v) :
     ColorConn (projX M symOf) (projY M symOf) c u v :=
-  colorConn_of_sameComp_aux hreal symOf c hsame
-    (ColorConn.refl u (by rw [pairAt_proj]; exact hu)) hu
-
-private theorem reach2_of_sameComp_aux {m q₀ q dstar : Nat} {M : CorrMatrix m}
-    (hreal : Realizable m q₀ M) (symOf : Component M → Sym q)
-    {v u : Slot m} (hsame : SameComp M v u) :
-    Reach2 (projX M symOf) (projY M symOf) dstar v →
-    symOf (compOf M v) ≠ .qmark →
-    Reach2 (projX M symOf) (projY M symOf) dstar u := by
-  induction hsame with
-  | refl _ =>
-    intro hv _
-    exact hv
-  | @step a b c hstep hbc ih =>
-    intro ha ha_nq
-    have hab_comp : compOf M a = compOf M b :=
-      Quotient.sound (SameComp.step hstep (SameComp.refl _))
-    have hb_nq : symOf (compOf M b) ≠ .qmark := by rw [← hab_comp]; exact ha_nq
-    have hb : Reach2 (projX M symOf) (projY M symOf) dstar b := by
-      rcases oneBitStep_eq_or_fullMatchEdge hreal symOf hstep with rfl | hedge
-      · exact ha
-      · refine Reach2.step a b ha hedge ?_
-        rw [pairAt_proj]
-        exact hb_nq
-    exact ih hb hb_nq
+  sameComp_lift hreal symOf
+    (fun ha hb he => ColorConn.step ha he (by rw [pairAt_proj]; exact hb))
+    hsame (ColorConn.refl u (by rw [pairAt_proj]; exact hu)) hu (fun heq h => by rwa [← heq])
 
 theorem reach2_of_compMinDist_le {m q₀ q dstar : Nat} {M : CorrMatrix m}
     (hreal : Realizable m q₀ M) (symOf : Component M → Sym q)
@@ -369,13 +322,12 @@ theorem reach2_of_compMinDist_le {m q₀ q dstar : Nat} {M : CorrMatrix m}
     (hle : compMinDist M (compOf M u) ≤ dstar) :
     Reach2 (projX M symOf) (projY M symOf) dstar u := by
   rcases compMinDist_achieved M (compOf M u) with ⟨v, hv_comp, hv_dist⟩
-  have hvsame : SameComp M v u := Quotient.exact hv_comp
   have hv_nq : symOf (compOf M v) ≠ .qmark := by rw [hv_comp]; exact hnq
-  have hv_shell : Reach2 (projX M symOf) (projY M symOf) dstar v := by
-    refine Reach2.shell v ?_ ?_
-    · rw [pairAt_proj]; exact hv_nq
-    · rw [vslotDist2_eq_slotDist2, hv_dist]; exact hle
-  exact reach2_of_sameComp_aux hreal symOf hvsame hv_shell hv_nq
+  exact sameComp_lift hreal symOf
+    (fun ha hb he => Reach2.step _ _ ha he (by rw [pairAt_proj]; exact hb))
+    (Quotient.exact hv_comp)
+    (Reach2.shell v (by rw [pairAt_proj]; exact hv_nq) (by rw [vslotDist2_eq_slotDist2, hv_dist]; exact hle))
+    hv_nq (fun heq h => by rwa [← heq])
 
 theorem hasMinStarDist2_proj {m q : Nat} {M : CorrMatrix m}
     (symOf : Component M → Sym q) {C : Component M}
@@ -421,197 +373,67 @@ theorem blocks2_of_zeroShift {m q₀ q : Nat} {M : CorrMatrix m}
       (symOf (compOf M pair.1) = .star ∧ symOf (compOf M pair.2) = .col c) ∨
       (symOf (compOf M pair.1) = .col c ∧ symOf (compOf M pair.2) = .star)) :
     Blocks2 (projX M symOf) (projY M symOf) c := by
+  have hself : ∀ {W : PWord m q} {s : Fin m}
+      (hs0 : s.val ≠ 0)
+      (h1 : ∀ (j : Nat) (hj : s.val + j < m),
+        W ⟨s.val + j, hj⟩ ≠ .qmark ∧ W ⟨j, by omega⟩ ≠ .qmark ∧
+        (W ⟨s.val + j, hj⟩ = W ⟨j, by omega⟩ ∨
+          (W ⟨s.val + j, hj⟩ = .star ∧ W ⟨j, by omega⟩ = .col c) ∨
+          (W ⟨s.val + j, hj⟩ = .col c ∧ W ⟨j, by omega⟩ = .star)))
+      (h2 : ∃ (j : Nat) (hj : s.val + j < m),
+        (W ⟨s.val + j, hj⟩ = .star ∧ W ⟨j, by omega⟩ = .col c) ∨
+        (W ⟨s.val + j, hj⟩ = .col c ∧ W ⟨j, by omega⟩ = .star)),
+      ∃ k, Blocks1 W c k := by
+    intro W s hs0 h1 h2
+    refine ⟨s.val, Nat.pos_of_ne_zero hs0, s.isLt, ?_, ?_⟩
+    · intro j hj
+      have hj' : s.val + j < m := by omega
+      rcases h1 j hj' with ⟨hnq1, hnq2, hrel⟩
+      rw [show (⟨j + s.val, hj⟩ : Fin m) = ⟨s.val + j, hj'⟩ from Fin.ext (by dsimp; omega)]
+      refine ⟨hnq2, hnq1, ?_⟩
+      rcases hrel with heq | hsc | hcs
+      · exact Or.inl heq.symm
+      · exact Or.inr (Or.inr hsc.symm)
+      · exact Or.inr (Or.inl hcs.symm)
+    · rcases h2 with ⟨j, hj', hexj⟩
+      refine ⟨j, by omega, ?_⟩
+      rw [show (⟨j + s.val, by omega⟩ : Fin m) = ⟨s.val + j, hj'⟩ from Fin.ext (by dsimp; omega)]
+      exact hexj.symm.imp And.symm And.symm
   have hm : 0 < m := pos_of_realizable hreal
   cases E with
   | XX =>
-    have hs0 : s.val ≠ 0 := by
-      intro h0
-      have hs_fin : s = ⟨0, hm⟩ := Fin.ext h0
-      change M.xx s = false at hzero
-      rw [hs_fin, xx_zero_eq_true hreal hm] at hzero
-      exact Bool.noConfusion hzero
-    refine Or.inl ⟨s.val, Nat.pos_of_ne_zero hs0, s.isLt, ?_, ?_⟩
-    · intro j hj
-      have hj' : s.val + j < m := by omega
-      rcases hall j hj' with ⟨hnq1, hnq2, hrel⟩
-      have hjx : (⟨j + s.val, hj⟩ : Fin m) = ⟨s.val + j, hj'⟩ := Fin.ext (by dsimp; omega)
-      simp only [projX, alignedSlots] at hnq1 hnq2 hrel ⊢
-      rw [hjx]
-      refine ⟨hnq2, hnq1, ?_⟩
-      rcases hrel with heq | hsc | hcs
-      · exact Or.inl heq.symm
-      · exact Or.inr (Or.inr hsc.symm)
-      · exact Or.inr (Or.inl hcs.symm)
-    · rcases hex with ⟨j, hj', hexj⟩
-      have hj : j + s.val < m := by omega
-      have hjx : (⟨j + s.val, hj⟩ : Fin m) = ⟨s.val + j, hj'⟩ := Fin.ext (by dsimp; omega)
-      refine ⟨j, hj, ?_⟩
-      simp only [projX, alignedSlots] at hexj ⊢
-      rw [hjx]
-      rcases hexj with hsc | hcs
-      · exact Or.inr hsc.symm
-      · exact Or.inl hcs.symm
+    exact Or.inl (hself (fun h0 => by
+        change M.xx s = false at hzero
+        rw [show s = ⟨0, hm⟩ from Fin.ext h0, xx_zero_eq_true hreal hm] at hzero
+        exact Bool.noConfusion hzero)
+      hall hex)
   | YY =>
-    have hs0 : s.val ≠ 0 := by
-      intro h0
-      have hs_fin : s = ⟨0, hm⟩ := Fin.ext h0
-      change M.yy s = false at hzero
-      rw [hs_fin, yy_zero_eq_true hreal hm] at hzero
-      exact Bool.noConfusion hzero
-    refine Or.inr (Or.inl ⟨s.val, Nat.pos_of_ne_zero hs0, s.isLt, ?_, ?_⟩)
-    · intro j hj
-      have hj' : s.val + j < m := by omega
-      rcases hall j hj' with ⟨hnq1, hnq2, hrel⟩
-      have hjy : (⟨j + s.val, hj⟩ : Fin m) = ⟨s.val + j, hj'⟩ := Fin.ext (by dsimp; omega)
-      simp only [projY, alignedSlots] at hnq1 hnq2 hrel ⊢
-      rw [hjy]
-      refine ⟨hnq2, hnq1, ?_⟩
-      rcases hrel with heq | hsc | hcs
-      · exact Or.inl heq.symm
-      · exact Or.inr (Or.inr hsc.symm)
-      · exact Or.inr (Or.inl hcs.symm)
-    · rcases hex with ⟨j, hj', hexj⟩
-      have hj : j + s.val < m := by omega
-      have hjy : (⟨j + s.val, hj⟩ : Fin m) = ⟨s.val + j, hj'⟩ := Fin.ext (by dsimp; omega)
-      refine ⟨j, hj, ?_⟩
-      simp only [projY, alignedSlots] at hexj ⊢
-      rw [hjy]
-      rcases hexj with hsc | hcs
-      · exact Or.inr hsc.symm
-      · exact Or.inl hcs.symm
+    exact Or.inr (Or.inl (hself (fun h0 => by
+        change M.yy s = false at hzero
+        rw [show s = ⟨0, hm⟩ from Fin.ext h0, yy_zero_eq_true hreal hm] at hzero
+        exact Bool.noConfusion hzero)
+      hall hex))
   | XY =>
     refine Or.inr (Or.inr ⟨(s.val : Int), ?_, ?_⟩)
     · intro x hx y hy hrel
-      have hxsy : x = s.val + y := by omega
-      have hj : s.val + y < m := by omega
-      have hx_eq : (⟨x, hx⟩ : Fin m) = ⟨s.val + y, hj⟩ := Fin.ext hxsy
-      rw [hx_eq]
-      exact hall y hj
+      rw [show (⟨x, hx⟩ : Fin m) = ⟨s.val + y, by omega⟩ from Fin.ext (by dsimp; omega)]
+      exact hall y (by omega)
     · rcases hex with ⟨j, hj, hexj⟩
       exact ⟨s.val + j, hj, j, by omega, by omega, hexj⟩
   | YX =>
     refine Or.inr (Or.inr ⟨-(s.val : Int), ?_, ?_⟩)
     · intro x hx y hy hrel
-      have hysx : y = s.val + x := by omega
-      have hj : s.val + x < m := by omega
-      have hy_eq : (⟨y, hy⟩ : Fin m) = ⟨s.val + x, hj⟩ := Fin.ext hysx
-      rw [hy_eq]
-      rcases hall x hj with ⟨hnq1, hnq2, hrel'⟩
+      rw [show (⟨y, hy⟩ : Fin m) = ⟨s.val + x, by omega⟩ from Fin.ext (by dsimp; omega)]
+      rcases hall x (by omega) with ⟨hnq1, hnq2, hrel'⟩
       refine ⟨hnq2, hnq1, ?_⟩
       rcases hrel' with heq | hsc | hcs
       · exact Or.inl heq.symm
       · exact Or.inr (Or.inr hsc.symm)
       · exact Or.inr (Or.inl hcs.symm)
     · rcases hex with ⟨j, hj, hexj⟩
-      refine ⟨j, by omega, s.val + j, hj, by omega, ?_⟩
-      rcases hexj with hsc | hcs
-      · exact Or.inr hsc.symm
-      · exact Or.inl hcs.symm
+      exact ⟨j, by omega, s.val + j, hj, by omega, hexj.symm.imp And.symm And.symm⟩
 
 /-! ### Part 3: Unified Square Pure-Word Ceiling (`SquareRegime2BoundAt`) -/
-
-private theorem sym_col_inj_bridge {q : Nat} {c₁ c₂ : Fin q}
-    (h : (Sym.col c₁ : Sym q) = .col c₂) : c₁ = c₂ := by
-  cases h
-  rfl
-
-private theorem sym_star_ne_col_bridge {q : Nat} {c : Fin q}
-    (h : (Sym.star : Sym q) = .col c) : False := by
-  cases h
-
-/-- Boundary pigeonhole for `d* = 0`, requiring `Reach2` only on slots carrying the
-    four blocked colours `c₀, c₁, c₂, c₃`. -/
-theorem two_word_dstar_zero_of_blk_reach {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
-    (hmin : HasMinStarDist2 X Y 0)
-    {c₀ c₁ c₂ c₃ : Fin q}
-    (h01 : c₀ ≠ c₁) (h02 : c₀ ≠ c₂) (h03 : c₀ ≠ c₃)
-    (h12 : c₁ ≠ c₂) (h13 : c₁ ≠ c₃) (h23 : c₂ ≠ c₃)
-    (hr0 : ∀ u : VSlot mX mY, pairAt X Y u = .col c₀ → Reach2 X Y 0 u)
-    (hr1 : ∀ u : VSlot mX mY, pairAt X Y u = .col c₁ → Reach2 X Y 0 u)
-    (hr2 : ∀ u : VSlot mX mY, pairAt X Y u = .col c₂ → Reach2 X Y 0 u)
-    (hr3 : ∀ u : VSlot mX mY, pairAt X Y u = .col c₃ → Reach2 X Y 0 u)
-    (hb0 : Blocks2 X Y c₀) (hb1 : Blocks2 X Y c₁)
-    (hb2 : Blocks2 X Y c₂) (hb3 : Blocks2 X Y c₃) : False := by
-  have hcol_shell : ∀ {c : Fin q},
-      (∀ u : VSlot mX mY, pairAt X Y u = .col c → Reach2 X Y 0 u) →
-      Blocks2 X Y c →
-      ∃ v : VSlot mX mY, vslotDist2 mX mY v = 0 ∧ pairAt X Y v = .col c := by
-    intro c hrc hbc
-    rcases blocks2_color_occurs hbc with ⟨u, hu⟩
-    rcases reach2_preserves_sym (hrc u hu) with ⟨v, hv0, hveq⟩
-    exact ⟨v, by omega, hveq.trans hu⟩
-  rcases hmin.1 with ⟨vstar, hvstar_st, hvstar_d0⟩
-  rcases hcol_shell hr0 hb0 with ⟨v₀, hv0_d, hv0_c⟩
-  rcases hcol_shell hr1 hb1 with ⟨v₁, hv1_d, hv1_c⟩
-  rcases hcol_shell hr2 hb2 with ⟨v₂, hv2_d, hv2_c⟩
-  rcases hcol_shell hr3 hb3 with ⟨v₃, hv3_d, hv3_c⟩
-  let toB : VSlot mX mY → Nat
-    | .inl i => if i.val = 0 then 0 else 1
-    | .inr j => if j.val = 0 then 2 else 3
-  have toB_lt : ∀ v, toB v < 4 := fun v => by
-    cases v with
-    | inl i => dsimp [toB]; split <;> omega
-    | inr j => dsimp [toB]; split <;> omega
-  have toB_eq_imp : ∀ {v w : VSlot mX mY},
-      vslotDist2 mX mY v = 0 → vslotDist2 mX mY w = 0 → toB v = toB w → v = w := by
-    intro v w hv hw heq
-    cases v with
-    | inl iv =>
-      cases w with
-      | inl iw =>
-        dsimp [vslotDist2, slotDist] at hv hw
-        dsimp [toB] at heq
-        by_cases h1 : iv.val = 0 <;> by_cases h2 : iw.val = 0
-        · exact congrArg Sum.inl (Fin.ext (by omega))
-        · simp [h1, h2] at heq
-        · simp [h1, h2] at heq
-        · exact congrArg Sum.inl (Fin.ext (by omega))
-      | inr jw =>
-        dsimp [toB] at heq
-        split at heq <;> split at heq <;> omega
-    | inr jv =>
-      cases w with
-      | inl iw =>
-        dsimp [toB] at heq
-        split at heq <;> split at heq <;> omega
-      | inr jw =>
-        dsimp [vslotDist2, slotDist] at hv hw
-        dsimp [toB] at heq
-        by_cases h1 : jv.val = 0 <;> by_cases h2 : jw.val = 0
-        · exact congrArg Sum.inr (Fin.ext (by omega))
-        · simp [h1, h2] at heq
-        · simp [h1, h2] at heq
-        · exact congrArg Sum.inr (Fin.ext (by omega))
-  have hs_ne : ∀ {w : VSlot mX mY} {c : Fin q},
-      vslotDist2 mX mY w = 0 → pairAt X Y w = .col c → toB vstar ≠ toB w := by
-    intro w c hw hwc heq
-    have := toB_eq_imp hvstar_d0 hw heq
-    subst this
-    rw [hvstar_st] at hwc
-    exact sym_star_ne_col_bridge hwc
-  have hc_ne : ∀ {v w : VSlot mX mY} {ca cb : Fin q},
-      vslotDist2 mX mY v = 0 → vslotDist2 mX mY w = 0 →
-      ca ≠ cb → pairAt X Y v = .col ca → pairAt X Y w = .col cb → toB v ≠ toB w := by
-    intro v w ca cb hv hw hne hvc hwc heq
-    have := toB_eq_imp hv hw heq
-    subst this
-    exact hne (sym_col_inj_bridge (hvc.symm.trans hwc))
-  have hbs := toB_lt vstar
-  have hb0' := toB_lt v₀
-  have hb1' := toB_lt v₁
-  have hb2' := toB_lt v₂
-  have hb3' := toB_lt v₃
-  have hs0 := hs_ne hv0_d hv0_c
-  have hs1 := hs_ne hv1_d hv1_c
-  have hs2 := hs_ne hv2_d hv2_c
-  have hs3 := hs_ne hv3_d hv3_c
-  have h01' := hc_ne hv0_d hv1_d h01 hv0_c hv1_c
-  have h02' := hc_ne hv0_d hv2_d h02 hv0_c hv2_c
-  have h03' := hc_ne hv0_d hv3_d h03 hv0_c hv3_c
-  have h12' := hc_ne hv1_d hv2_d h12 hv1_c hv2_c
-  have h13' := hc_ne hv1_d hv3_d h13 hv1_c hv3_c
-  have h23' := hc_ne hv2_d hv3_d h23 hv2_c hv3_c
-  omega
 
 /-- Pure-word square Regime 2 target at fixed `(m, dstar)`:
     given `?`-free `(X, Y)` of length `m ≥ 2*d* + 3` (`d* ≥ 1`), connected `*`-component,
@@ -775,7 +597,7 @@ theorem pair_m2_strong_of_regime2 {m q₀ : Nat} {M : CorrMatrix m}
         by_cases hC : compOf M u = C
         · simp [hC] at hu
         · simp only [hC, ↓reduceIte] at hu
-          exact ⟨hC, sym_col_inj_bridge hu⟩
+          exact ⟨hC, Sym.col_inj hu⟩
       have hrep_ne : ∀ {A B : Component M}, A ≠ B → compRep M A ≠ compRep M B :=
         fun hne heq => hne (compRep_injective heq)
       have hreach : ∀ u : VSlot m m,
@@ -943,7 +765,7 @@ theorem extend_validPartialColoring_of_regime2 {m q₀ : Nat} {M : CorrMatrix m}
       by_cases hP : P (compOf M u)
       · exact hP
       · simp only [hP, ↓reduceIte] at hu
-        have hv := congrArg Fin.val (sym_col_inj_bridge hu)
+        have hv := congrArg Fin.val (Sym.col_inj hu)
         dsimp at hv
         omega
   have hreach : ∀ u : VSlot m m,
@@ -984,12 +806,12 @@ theorem extend_validPartialColoring_of_regime2 {m q₀ : Nat} {M : CorrMatrix m}
       · simp only [hC, ↓reduceIte] at hw
         by_cases hP : P (compOf M w)
         · simp only [hP, ↓reduceIte] at hw
-          have hv' := congrArg Fin.val (sym_col_inj_bridge hw)
+          have hv' := congrArg Fin.val (Sym.col_inj hw)
           have hfin4 := (c (compOf M w)).isLt
           dsimp at hv'
           omega
         · simp only [hP, ↓reduceIte] at hw
-          have hv' := congrArg Fin.val (sym_col_inj_bridge hw)
+          have hv' := congrArg Fin.val (Sym.col_inj hw)
           dsimp at hv'
           exact hv'
     have hru := hrep_of hu
@@ -1101,7 +923,6 @@ theorem extend_validPartialColoring_of_regime2 {m q₀ : Nat} {M : CorrMatrix m}
     (hb_of_cv ⟨2, by decide⟩) (hb_of_cv ⟨3, by decide⟩)
 
 open Classical in
-open Classical in
 private noncomputable def countUncolored {m : Nat} (M : CorrMatrix m) (P : Component M → Prop) :
     Nat → Nat
   | 0 => 0
@@ -1111,55 +932,41 @@ private noncomputable def countUncolored {m : Nat} (M : CorrMatrix m) (P : Compo
         if P (compOf M (finToSlot ⟨n, hn⟩)) then 0 else 1
       else 0
 
+open Classical in
 private theorem countUncolored_lt_of_extend {m : Nat} (M : CorrMatrix m)
     {P P' : Component M → Prop} (hsub : ∀ D, P D → P' D)
     {C : Component M} (hnot : ¬ P C) (hP' : P' C) :
     ∀ n : Nat, (compRep M C).val < n →
       countUncolored M P' n < countUncolored M P n := by
-  have hmono : ∀ n : Nat, countUncolored M P' n ≤ countUncolored M P n := by
-    intro n
+  have step_le : ∀ k : Nat,
+      (if hk : k < 2 * m then if P' (compOf M (finToSlot ⟨k, hk⟩)) then 0 else 1 else 0) ≤
+      (if hk : k < 2 * m then if P (compOf M (finToSlot ⟨k, hk⟩)) then 0 else 1 else 0) := by
+    intro k
+    by_cases hk : k < 2 * m
+    · simp only [hk, ↓reduceDIte]
+      by_cases hp : P (compOf M (finToSlot ⟨k, hk⟩))
+      · simp [hp, hsub _ hp]
+      · by_cases hp' : P' (compOf M (finToSlot ⟨k, hk⟩)) <;> simp [hp, hp']
+    · simp [hk]
+  have hmono : ∀ n : Nat, countUncolored M P' n ≤ countUncolored M P n := fun n => by
     induction n with
     | zero => exact Nat.le_refl 0
-    | succ k ih =>
-      unfold countUncolored
-      by_cases hk : k < 2 * m
-      · simp only [hk, ↓reduceDIte]
-        by_cases hp : P (compOf M (finToSlot ⟨k, hk⟩))
-        · have hp' := hsub _ hp
-          simp only [hp, hp', ↓reduceIte]
-          omega
-        · simp only [hp, ↓reduceIte]
-          by_cases hp' : P' (compOf M (finToSlot ⟨k, hk⟩)) <;> simp [hp'] <;> omega
-      · simp only [hk, ↓reduceDIte]
-        omega
+    | succ k ih => unfold countUncolored; have := step_le k; omega
   intro n
   induction n with
-  | zero =>
-    intro hk
-    omega
+  | zero => intro hk; omega
   | succ k ih =>
     intro hk
     unfold countUncolored
     by_cases heq : (compRep M C).val = k
     · have hk2m : k < 2 * m := by rw [← heq]; exact (compRep M C).isLt
-      have hfin : (⟨k, hk2m⟩ : Fin (2 * m)) = compRep M C := Fin.ext heq.symm
       have hcomp : compOf M (finToSlot ⟨k, hk2m⟩) = C := by
-        rw [hfin]; exact compOf_compRep M C
-      have hm := hmono k
+        rw [show (⟨k, hk2m⟩ : Fin (2 * m)) = compRep M C from Fin.ext heq.symm]
+        exact compOf_compRep M C
+      have := hmono k
       simp only [hk2m, ↓reduceDIte, hcomp, hnot, hP', ↓reduceIte]
       omega
-    · have hlt : (compRep M C).val < k := by omega
-      have hih := ih hlt
-      by_cases hk2m : k < 2 * m
-      · simp only [hk2m, ↓reduceDIte]
-        by_cases hp : P (compOf M (finToSlot ⟨k, hk2m⟩))
-        · have hp' := hsub _ hp
-          simp only [hp, hp', ↓reduceIte]
-          omega
-        · simp only [hp, ↓reduceIte]
-          by_cases hp' : P' (compOf M (finToSlot ⟨k, hk2m⟩)) <;> simp [hp'] <;> omega
-      · simp only [hk2m, ↓reduceDIte]
-        omega
+    · have := ih (by omega); have := step_le k; omega
 
 open Classical in
 private theorem pair_saturation_q4_loop {m q₀ : Nat} {M : CorrMatrix m}

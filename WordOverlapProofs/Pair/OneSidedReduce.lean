@@ -9,45 +9,14 @@
        instance to `RectSingleStarInv`.
     3. `Y`-only border contraction (`rect_Y_contract_to_min`) reducing `Y` to minimal
        length `mY ≥ L = mX - d* - 1` with no `Y`-period `1 ≤ pY ≤ mY - L`.
-    4. Closure of State 0 (`mY = mX`, `rect_state0_at_most_three`) and
-       State 1 (`mY > mX`, `∀ p ≤ mY - d* - 2, ¬ FullMatch1 Y p`, `rect_state1_at_most_three`)
-       via `single_star_inv_at_most_three`.
+    4. Reduction of State 1 (`mY > mX`, `∀ p ≤ mY - d* - 2, ¬ FullMatch1 Y p`) to
+       a square `RectSingleStarInv` (`rect_state1_reduce_to_square`).
 
   Zero external dependencies (Lean 4 core only), zero `sorry`, zero `axiom`.
 -/
 import WordOverlapProofs.Pair.SingleStarClose
 
 namespace WordOverlapProofs.Pair
-
-private theorem sym_col_inj_os {q : Nat} {c₁ c₂ : Fin q}
-    (h : (Sym.col c₁ : Sym q) = .col c₂) : c₁ = c₂ := by
-  cases h; rfl
-
-private theorem sym_star_ne_col_os {q : Nat} {c : Fin q}
-    (h : (Sym.star : Sym q) = .col c) : False := by
-  cases h
-
-private theorem sym_col_ne_star_os {q : Nat} {c : Fin q}
-    (h : (Sym.col c : Sym q) = .star) : False := by
-  cases h
-
-private theorem fullMatchEdge_symm_os {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
-    {u v : VSlot mX mY} (h : FullMatchEdge X Y u v) : FullMatchEdge X Y v u := by
-  rcases h with ⟨i₁, i₂, p, hp0, hfm, hi, hpair⟩ |
-      ⟨j₁, j₂, p, hp0, hfm, hj, hpair⟩ |
-      ⟨i, j, delta, hfc, hrel, hpair⟩
-  · refine Or.inl ⟨i₁, i₂, p, hp0, hfm, hi, ?_⟩
-    rcases hpair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-    · exact Or.inr ⟨rfl, rfl⟩
-    · exact Or.inl ⟨rfl, rfl⟩
-  · refine Or.inr (Or.inl ⟨j₁, j₂, p, hp0, hfm, hj, ?_⟩)
-    rcases hpair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-    · exact Or.inr ⟨rfl, rfl⟩
-    · exact Or.inl ⟨rfl, rfl⟩
-  · refine Or.inr (Or.inr ⟨i, j, delta, hfc, hrel, ?_⟩)
-    rcases hpair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-    · exact Or.inr ⟨rfl, rfl⟩
-    · exact Or.inl ⟨rfl, rfl⟩
 
 /-! ### Part 1: Single-Word `StarConn1`, Pure Star-Set Lemma, and `UVZ`-at-`i_max` Forcing -/
 
@@ -381,11 +350,11 @@ theorem starConn1_no_xx_star_succ :
           hX'd hX'lt him'_eq hX'gt hconn' i' hi'_lt hX'i' hfm'_i'
 
 /-- **One-Sided Multi-Star `UVZ`-at-`i_max` Forcing**:
-    under `S ⊆ X`, `i_min = d*`, `d* < i_max ≤ m - d* - 3`, `StarConn`, `Reach2`, and
+    under `S ⊆ X`, `i_min = d*`, `d* ≤ i_max ≤ m - d* - 3`, `StarConn`, `Reach2`, and
     unreached `ColorConn`, four blocked colours force `FullMatchCross X Y (i_max + 1)`. -/
 theorem one_sided_forces_uvz_at_imax {m q dstar i_max : Nat} {X Y : PWord m q}
     (hd1 : 1 ≤ dstar) (hm : 2 * dstar + 3 ≤ m)
-    (hlt_im : dstar < i_max) (him_hi : i_max ≤ m - dstar - 3)
+    (hd_le_im : dstar ≤ i_max) (him_hi : i_max ≤ m - dstar - 3)
     (hnoY : ∀ j : Fin m, Y j ≠ .star)
     (hXd : X ⟨dstar, by omega⟩ = .star)
     (hlt : ∀ i : Fin m, i.val < dstar → X i ≠ .star)
@@ -410,8 +379,15 @@ theorem one_sided_forces_uvz_at_imax {m q dstar i_max : Nat} {X Y : PWord m q}
   intro hnofc
   have hsconn1 : ∀ a b : Fin m, X a = .star → X b = .star → StarConn1 X a b :=
     fun a b ha hb => starConn1_of_noY hnoY (hsconn (.inl a) (.inl b) ha hb)
-  have hno_succ : ∀ (i : Nat) (hi : i < m), X ⟨i, hi⟩ = .star → ¬ FullMatch1 X (i + 1) :=
-    starConn1_no_xx_star_succ m X hd1 hm hlt_im him_hi hXd hlt hXmax hgt hsconn1
+  have hno_succ : ∀ (i : Nat) (hi : i < m), X ⟨i, hi⟩ = .star → ¬ FullMatch1 X (i + 1) := by
+    by_cases hlt_im : dstar < i_max
+    · exact starConn1_no_xx_star_succ m X hd1 hm hlt_im him_hi hXd hlt hXmax hgt hsconn1
+    · intro i hi hst hfm
+      have hi_eq : i = dstar := by
+        apply Classical.byContradiction; intro hne
+        exact (by omega : i < dstar ∨ i_max < i).elim (hlt ⟨i, hi⟩ · hst) (hgt ⟨i, hi⟩ · hst)
+      subst i
+      exact hgt ⟨dstar + (dstar + 1), by omega⟩ (by dsimp; omega) ((hfm dstar (by omega)).symm.trans hst)
   let A (u : VSlot m m) : Prop :=
     ∃ (i : Nat) (hi : i < m), u = .inl ⟨i, hi⟩ ∧ 0 < i ∧ X ⟨i - 1, by omega⟩ = .star
   have hA_disj_shell : ∀ u, A u → ¬ (vslotDist2 m m u ≤ dstar) := by
@@ -483,7 +459,7 @@ theorem one_sided_forces_uvz_at_imax {m q dstar i_max : Nat} {X Y : PWord m q}
     intro u hu hr
     induction hr with
     | shell _ _ hle => exact hA_disj_shell _ hu hle
-    | step a _ _ he _ ih => exact ih (hA_closed hu (fullMatchEdge_symm_os he))
+    | step a _ _ he _ ih => exact ih (hA_closed hu (FullMatchEdge.symm he))
   let u_im : VSlot m m := .inl ⟨i_max + 1, by omega⟩
   have hu_im_A : A u_im := ⟨i_max + 1, by omega, rfl, by omega, hXmax⟩
   have hnr : ¬ Reach2 X Y dstar u_im := hA_unreach u_im hu_im_A
@@ -553,13 +529,13 @@ theorem one_sided_forces_uvz_at_imax {m q dstar i_max : Nat} {X Y : PWord m q}
               have hXjs1_c : X ⟨j + 1 + s, by omega⟩ = .col c := by
                 rcases hrel with heq | ⟨hst', _⟩ | ⟨hc', _⟩
                 · exact heq.symm
-                · exact absurd hst' sym_col_ne_star_os
-                · exact absurd (sym_col_inj_os hc'.symm) hce
+                · exact absurd hst' Sym.col_ne_star
+                · exact absurd (Sym.col_inj hc'.symm) hce
               rcases hc_in_A (.inl ⟨j + 1 + s, by omega⟩) hXjs1_c with ⟨i', hi', heq_i, _, hst'⟩
               have hiv : j + 1 + s = i' := congrArg Fin.val (Sum.inl.inj heq_i)
               have hidx_js : (⟨i' - 1, by omega⟩ : Fin m) = ⟨j + s, hj⟩ := Fin.ext (by dsimp; omega)
               rw [hidx_js, hcol_j] at hst'
-              exact sym_col_ne_star_os hst'
+              exact Sym.col_ne_star hst'
             left
             have hidx_end : (⟨m - 1, by omega⟩ : Fin m) = ⟨j + s, hj⟩ := Fin.ext (by dsimp; omega)
             rw [hidx_end]; exact hcol_j
@@ -573,13 +549,13 @@ theorem one_sided_forces_uvz_at_imax {m q dstar i_max : Nat} {X Y : PWord m q}
             have hXj1_c : X ⟨j + 1, by omega⟩ = .col c := by
               rcases hrel with heq | ⟨_, hc'⟩ | ⟨_, hst'⟩
               · exact heq
-              · exact absurd (sym_col_inj_os hc'.symm) hce
-              · exact absurd hst' sym_col_ne_star_os
+              · exact absurd (Sym.col_inj hc'.symm) hce
+              · exact absurd hst' Sym.col_ne_star
             rcases hc_in_A (.inl ⟨j + 1, by omega⟩) hXj1_c with ⟨i', hi', heq_i, _, hst'⟩
             have hiv : j + 1 = i' := congrArg Fin.val (Sum.inl.inj heq_i)
             have hidx_j : (⟨i' - 1, by omega⟩ : Fin m) = ⟨j, by omega⟩ := Fin.ext (by dsimp; omega)
             rw [hidx_j, hcol_j] at hst'
-            exact sym_col_ne_star_os hst'
+            exact Sym.col_ne_star hst'
         · rcases blocks1_exists_star hbY with ⟨j, hj⟩
           exact absurd hj (hnoY j)
         · rcases hbC.2 with ⟨x, hx, y, hy, hrel, ⟨hst, hcol_y⟩ | ⟨_, hst⟩⟩
@@ -592,8 +568,8 @@ theorem one_sided_forces_uvz_at_imax {m q dstar i_max : Nat} {X Y : PWord m q}
               have hYy1_c : Y ⟨y + 1, by omega⟩ = .col c := by
                 rcases hpr with heq | ⟨hst', _⟩ | ⟨hc', _⟩
                 · exact heq.symm
-                · exact absurd hst' sym_col_ne_star_os
-                · exact absurd (sym_col_inj_os hc'.symm) hce
+                · exact absurd hst' Sym.col_ne_star
+                · exact absurd (Sym.col_inj hc'.symm) hce
               rcases hc_in_A (.inr ⟨y + 1, by omega⟩) hYy1_c with ⟨_, _, heq, _, _⟩
               cases heq
             right
@@ -605,11 +581,11 @@ theorem one_sided_forces_uvz_at_imax {m q dstar i_max : Nat} {X Y : PWord m q}
         (P₁ := fun a => X ⟨m - 1, by omega⟩ = .col a)
         (P₂ := fun a => Y ⟨m - 1, by omega⟩ = .col a)
         (fun a b ha hb => ha.trans hb.symm)
-        (fun a b ha hb => sym_col_inj_os (ha.symm.trans hb))
-        (fun a b d ha hb _ => Or.inl (sym_col_inj_os (ha.symm.trans hb)))
+        (fun a b ha hb => Sym.col_inj (ha.symm.trans hb))
+        (fun a b d ha hb _ => Or.inl (Sym.col_inj (ha.symm.trans hb)))
         (hclass c₀ hb0) (hclass c₁ hb1) (hclass c₂ hb2) (hclass c₃ hb3) with
       ⟨_, b, d, _, _, hbd, _, hb_P2, hd_P2⟩
-    exact hbd (sym_col_inj_os (hb_P2.symm.trans hd_P2))
+    exact hbd (Sym.col_inj (hb_P2.symm.trans hd_P2))
 
 /-! ### Part 2: `RectSingleStarInv` and `X`-Only Border Contraction -/
 
@@ -714,6 +690,63 @@ private theorem rect_X_gap_isolated {mX mY q dstar i_max p₀ : Nat}
         · omega
       · cases h1
   · exact hno_gap i hi hge hlt
+
+private theorem isolated_gap_push_reach_unreach {mX mY mX' mY' q dstar : Nat}
+    {X : PWord mX q} {Y : PWord mY q} {X' : PWord mX' q} {Y' : PWord mY' q}
+    {c₀ c₁ c₂ c₃ : Fin q}
+    (Gap : VSlot mX mY → Prop)
+    (π : VSlot mX mY → VSlot mX' mY') (ι : VSlot mX' mY' → VSlot mX mY)
+    (hπ_ι : ∀ u, π (ι u) = u) (hι_not_gap : ∀ u, ¬ Gap (ι u))
+    (hpair_π : ∀ u, ¬ Gap u → pairAt X' Y' (π u) = pairAt X Y u)
+    (hnq' : ∀ u, pairAt X' Y' u ≠ .qmark)
+    (hgap_deg : ∀ u, Gap u → ∀ v, ¬ FullMatchEdge X Y u v)
+    (hedge_push : ∀ {a b}, ¬ Gap a → ¬ Gap b → FullMatchEdge X Y a b →
+      π a = π b ∨ FullMatchEdge X' Y' (π a) (π b))
+    (hshell_push : ∀ a, pairAt X Y a ≠ .qmark → vslotDist2 mX mY a ≤ dstar →
+      ¬ Gap a → Reach2 X' Y' dstar (π a))
+    (hreach : ∀ u, (pairAt X Y u = .col c₀ ∨ pairAt X Y u = .col c₁ ∨
+      pairAt X Y u = .col c₂ ∨ pairAt X Y u = .col c₃) → Reach2 X Y dstar u)
+    (hunreach : ∀ c : Fin q, c ≠ c₀ → c ≠ c₁ → c ≠ c₂ → c ≠ c₃ →
+      ∀ u, pairAt X Y u = .col c → ¬ Reach2 X Y dstar u →
+        ∀ v, pairAt X Y v = .col c → ColorConn X Y c u v) :
+    (∀ u, (pairAt X' Y' u = .col c₀ ∨ pairAt X' Y' u = .col c₁ ∨
+      pairAt X' Y' u = .col c₂ ∨ pairAt X' Y' u = .col c₃) → Reach2 X' Y' dstar u) ∧
+    (∀ c : Fin q, c ≠ c₀ → c ≠ c₁ → c ≠ c₂ → c ≠ c₃ →
+      ∀ u, pairAt X' Y' u = .col c → ¬ Reach2 X' Y' dstar u →
+        ∀ v, pairAt X' Y' v = .col c → ColorConn X' Y' c u v) := by
+  have hreach_push : ∀ u, Reach2 X Y dstar u → ¬ Gap u → Reach2 X' Y' dstar (π u) := by
+    intro u hr
+    induction hr with
+    | shell a hnq_a hle => exact fun hna => hshell_push a hnq_a hle hna
+    | step a b _ he _ ih =>
+      intro hnb
+      have hna : ¬ Gap a := fun hga => hgap_deg a hga b he
+      rcases hedge_push hna hnb he with heq | he'
+      · exact heq ▸ ih hna
+      · exact Reach2.step _ _ (ih hna) he' (hnq' (π b))
+  have hpair_ι : ∀ u, pairAt X Y (ι u) = pairAt X' Y' u := fun u => by
+    rw [← hpair_π (ι u) (hι_not_gap u), hπ_ι]
+  refine ⟨fun u hcol => ?_, fun c hc0 hc1 hc2 hc3 u hu hnr v hv => ?_⟩
+  · rw [← hpair_ι] at hcol
+    simpa [hπ_ι] using hreach_push (ι u) (hreach (ι u) hcol) (hι_not_gap u)
+  · have hu_orig : pairAt X Y (ι u) = .col c := by rw [hpair_ι]; exact hu
+    have hv_orig : pairAt X Y (ι v) = .col c := by rw [hpair_ι]; exact hv
+    have hnr_orig : ¬ Reach2 X Y dstar (ι u) := fun hr =>
+      hnr (by simpa [hπ_ι] using hreach_push (ι u) hr (hι_not_gap u))
+    have hcc := hunreach c hc0 hc1 hc2 hc3 (ι u) hu_orig hnr_orig (ι v) hv_orig
+    have hpush_cc : ∀ {a b}, ¬ Gap a → ColorConn X Y c a b →
+        ¬ Gap b ∧ ColorConn X' Y' c (π a) (π b) := by
+      intro a b hna hpath
+      induction hpath with
+      | refl ha => exact ⟨hna, ColorConn.refl (π a) (by rw [hpair_π _ hna]; exact ha)⟩
+      | @step x y _ hedge hy ih =>
+        rcases ih with ⟨hnx, hcc_x⟩
+        have hny : ¬ Gap y := fun hgy => hgap_deg y hgy x hedge.symm
+        have hy' : pairAt X' Y' (π y) = .col c := by rw [hpair_π _ hny]; exact hy
+        rcases hedge_push hnx hny hedge with heq | he'
+        · exact ⟨hny, heq ▸ hcc_x⟩
+        · exact ⟨hny, ColorConn.step hcc_x he' hy'⟩
+    simpa [hπ_ι] using (hpush_cc (hι_not_gap u) hcc).2
 
 private theorem one_sided_X_contract_step {mX mY q dstar i_max p₀ : Nat}
     {X : PWord mX q} {Y : PWord mY q}
@@ -830,7 +863,7 @@ private theorem one_sided_X_contract_step {mX mY q dstar i_max p₀ : Nat}
     | step a b _ he _ _ =>
       intro hgb
       exact (rect_X_gap_isolated hX_le_Y hd1 hmX' hlt_im (by omega) hnoY hXd hXmax hp₀_pos hp₀_le_im
-        hmin hno_gap b hgb).2.1 a (fullMatchEdge_symm_os he)
+        hmin hno_gap b hgb).2.1 a (FullMatchEdge.symm he)
   have hpair_π : ∀ u, ¬ GapX u → pairAt X' Y (π u) = pairAt X Y u := by
     intro u hng
     cases u with
@@ -902,7 +935,7 @@ private theorem one_sided_X_contract_step {mX mY q dstar i_max p₀ : Nat}
       · exact hstep_X hp0 hfm hi.symm hna hnb
       · rcases hstep_X hp0 hfm hi.symm hnb hna with heq | he'
         · exact Or.inl heq.symm
-        · exact Or.inr (fullMatchEdge_symm_os he')
+        · exact Or.inr (FullMatchEdge.symm he')
     · right
       rcases hpair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
       · exact Or.inr (Or.inl ⟨j₁, j₂, p, hp0, hfm, hj, Or.inl ⟨rfl, rfl⟩⟩)
@@ -931,93 +964,31 @@ private theorem one_sided_X_contract_step {mX mY q dstar i_max p₀ : Nat}
       · rcases hpair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
         · rw [hπx]; exact Or.inr (Or.inr ⟨⟨i', hi'⟩, jy, delta - (p₀ : Int), hfc', by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩)
         · rw [hπx]; exact Or.inr (Or.inr ⟨⟨i', hi'⟩, jy, delta - (p₀ : Int), hfc', by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩)
-  have hreach_push : ∀ u, Reach2 X Y dstar u → ¬ GapX u → Reach2 X' Y dstar (π u) := by
-    intro u hr
-    induction hr with
-    | shell a hnq_a hle =>
-      intro hna
+  have ⟨hreach', hunreach'⟩ := isolated_gap_push_reach_unreach GapX π ι hπ_ι
+    (fun u ⟨i, _, heq, hge, _⟩ => by
+      cases u with
+      | inl x =>
+        have hv : i = x.val := congrArg Fin.val (Sum.inl.inj heq.symm)
+        have := x.isLt; dsimp [mX'] at *; omega
+      | inr _ => cases heq)
+    hpair_π hnq'
+    (fun u hgu v => (rect_X_gap_isolated hX_le_Y hd1 hmX' hlt_im (by omega)
+      hnoY hXd hXmax hp₀_pos hp₀_le_im hmin hno_gap u hgu).2.1 v)
+    (fun hna hnb he => hedge_push hna hnb he)
+    (fun a hnq_a hle hna => by
       cases a with
       | inr j => exact Reach2.shell _ hnq_a hle
       | inl i =>
         by_cases h1 : i.val < mX'
         · rw [hπ_X_lt i h1]
-          apply Reach2.shell
-          · exact hnq (.inl i)
-          · dsimp [vslotDist2, slotDist] at hle ⊢
-            have : i.val ≤ dstar := by dsimp [mX'] at *; omega
-            omega
-        · have hip : p₀ ≤ i.val := by
-            apply Classical.byContradiction; intro hlt0
-            exact hna ⟨i.val, i.isLt, rfl, by omega, by omega⟩
-          have hnq_pi : pairAt X' Y (π (.inl i)) ≠ .qmark := by
-            rw [hpair_π (.inl i) hna]; exact hnq_a
+          exact Reach2.shell _ (hnq (.inl i)) (by
+            dsimp [vslotDist2, slotDist, mX'] at hle ⊢; omega)
+        · have hip : p₀ ≤ i.val := Classical.byContradiction fun hlt0 =>
+            hna ⟨i.val, i.isLt, rfl, by omega, by omega⟩
+          have hnq_pi : pairAt X' Y (π (.inl i)) ≠ .qmark := by rw [hpair_π (.inl i) hna]; exact hnq_a
           rw [hπ_X_ge i (by omega)] at hnq_pi ⊢
-          apply Reach2.shell _ hnq_pi
-          dsimp [vslotDist2, slotDist, mX'] at hle ⊢
-          omega
-    | step a b _ he _ ih =>
-      intro hnb
-      have hna : ¬ GapX a := by
-        intro hga
-        exact absurd he ((rect_X_gap_isolated hX_le_Y hd1 hmX' hlt_im (by omega)
-          hnoY hXd hXmax hp₀_pos hp₀_le_im hmin hno_gap a hga).2.1 b)
-      have hra := ih hna
-      rcases hedge_push hna hnb he with heq | he'
-      · rwa [← heq]
-      · exact Reach2.step _ _ hra he' (hnq' (π b))
-  have hreach' : ∀ u : VSlot mX' mY,
-      (pairAt X' Y u = .col c₀ ∨ pairAt X' Y u = .col c₁ ∨
-       pairAt X' Y u = .col c₂ ∨ pairAt X' Y u = .col c₃) →
-      Reach2 X' Y dstar u := by
-    intro u hcol
-    have hng : ¬ GapX (ι u) := by
-      rintro ⟨i, _, heq, hge, _⟩
-      cases u with
-      | inl x =>
-        have hv : i = x.val := congrArg Fin.val (Sum.inl.inj heq.symm)
-        have := x.isLt
-        omega
-      | inr _ => cases heq
-    have hcol_orig : pairAt X Y (ι u) = .col c₀ ∨ pairAt X Y (ι u) = .col c₁ ∨
-        pairAt X Y (ι u) = .col c₂ ∨ pairAt X Y (ι u) = .col c₃ := by
-      cases u with
-      | inl _ => exact hcol
-      | inr _ => exact hcol
-    have hr := hreach_push (ι u) (hreach (ι u) hcol_orig) hng
-    rwa [hπ_ι] at hr
-  have hunreach' : ∀ c : Fin q, c ≠ c₀ → c ≠ c₁ → c ≠ c₂ → c ≠ c₃ →
-      ∀ u : VSlot mX' mY, pairAt X' Y u = .col c → ¬ Reach2 X' Y dstar u →
-        ∀ v : VSlot mX' mY, pairAt X' Y v = .col c → ColorConn X' Y c u v := by
-    intro c hc0 hc1 hc2 hc3 u hu hnr v hv
-    have hng_u : ¬ GapX (ι u) := by
-      rintro ⟨i, _, heq, hge, _⟩
-      cases u with
-      | inl x =>
-        have hv' : i = x.val := congrArg Fin.val (Sum.inl.inj heq.symm)
-        have := x.isLt
-        dsimp [mX'] at *; omega
-      | inr _ => cases heq
-    have hnr_orig : ¬ Reach2 X Y dstar (ι u) := fun hr =>
-      hnr (by simpa [hπ_ι] using hreach_push (ι u) hr hng_u)
-    have hcc := hunreach c hc0 hc1 hc2 hc3 (ι u) (by cases u <;> exact hu) hnr_orig
-        (ι v) (by cases v <;> exact hv)
-    have hpush_cc : ∀ {a b : VSlot mX mY}, ¬ GapX a → ColorConn X Y c a b →
-        ¬ GapX b ∧ ColorConn X' Y c (π a) (π b) := by
-      intro a b hna hpath
-      induction hpath with
-      | refl ha => exact ⟨hna, ColorConn.refl (π a) (by rw [hpair_π _ hna]; exact ha)⟩
-      | @step x y _ hedge hy ih =>
-        rcases ih with ⟨hnx, hcc_x⟩
-        have hny : ¬ GapX y := fun hgy =>
-          (rect_X_gap_isolated hX_le_Y hd1 hmX' hlt_im (by omega) hnoY hXd hXmax hp₀_pos hp₀_le_im
-            hmin hno_gap y hgy).2.1 x (fullMatchEdge_symm_os hedge)
-        have hy' : pairAt X' Y (π y) = .col c := by rw [hpair_π _ hny]; exact hy
-        rcases hedge_push hnx hny hedge with heq | he'
-        · refine ⟨hny, ?_⟩
-          rw [← heq]; exact hcc_x
-        · exact ⟨hny, ColorConn.step hcc_x he' hy'⟩
-    have hres := (hpush_cc hng_u hcc).2
-    rwa [hπ_ι, hπ_ι] at hres
+          exact Reach2.shell _ hnq_pi (by dsimp [vslotDist2, slotDist, mX'] at hle ⊢; omega))
+    hreach hunreach
   have hblocks' : ∀ {c : Fin q}, (c = c₀ ∨ c = c₁ ∨ c = c₂ ∨ c = c₃) →
       Blocks2 X Y c → Blocks2 X' Y c := by
     intro c hc_mem hb
@@ -1055,8 +1026,8 @@ private theorem one_sided_X_contract_step {mX mY q dstar i_max p₀ : Nat}
             have hidx : (⟨j + p₀, by omega⟩ : Fin mX) = ⟨j + s, hj⟩ := Fin.ext (by dsimp; omega)
             rw [hidx] at heq
             rcases hj_pair with ⟨h1, h2⟩ | ⟨h1, h2⟩
-            · rw [h1, h2] at heq; exact sym_star_ne_col_os heq
-            · rw [h1, h2] at heq; exact sym_col_ne_star_os heq
+            · rw [h1, h2] at heq; exact Sym.star_ne_col heq
+            · rw [h1, h2] at heq; exact Sym.col_ne_star heq
           · by_cases hs_lt : s < p₀
             · let s' := p₀ - s
               refine Or.inl ⟨s', by omega, by dsimp [mX']; omega, ?_, ?_⟩
@@ -1402,7 +1373,7 @@ private theorem rect_Y_contract_step {mX mY q dstar pY : Nat}
       exact (rect_Y_gap_isolated hinv hpY_pos hpY_le hmin a hga).1 hle
     | step a b _ he _ _ =>
       intro hgb
-      exact (rect_Y_gap_isolated hinv hpY_pos hpY_le hmin b hgb).2 a (fullMatchEdge_symm_os he)
+      exact (rect_Y_gap_isolated hinv hpY_pos hpY_le hmin b hgb).2 a (FullMatchEdge.symm he)
   have hpair_π : ∀ u, ¬ GapY u → pairAt X Y' (π u) = pairAt X Y u := by
     intro u hng
     cases u with
@@ -1476,7 +1447,7 @@ private theorem rect_Y_contract_step {mX mY q dstar pY : Nat}
       · exact hstep_Y hp0 hfm hj.symm hna hnb
       · rcases hstep_Y hp0 hfm hj.symm hnb hna with heq | he'
         · exact Or.inl heq.symm
-        · exact Or.inr (fullMatchEdge_symm_os he')
+        · exact Or.inr (FullMatchEdge.symm he')
     · right
       have hcr := rect_uvz_cross_range (by omega) (by omega) hnoY hXd hfc
       have hsub : (∃ (j' : Nat) (hj' : j' < mY'), π (.inr jy) = .inr ⟨j', hj'⟩ ∧
@@ -1502,84 +1473,31 @@ private theorem rect_Y_contract_step {mX mY q dstar pY : Nat}
       · rcases hpair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
         · rw [hπy]; exact Or.inr (Or.inr ⟨ix, ⟨j', hj'⟩, delta + (pY : Int), hfc', by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩)
         · rw [hπy]; exact Or.inr (Or.inr ⟨ix, ⟨j', hj'⟩, delta + (pY : Int), hfc', by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩)
-  have hreach_push : ∀ u, Reach2 X Y dstar u → ¬ GapY u → Reach2 X Y' dstar (π u) := by
-    intro u hr
-    induction hr with
-    | shell a hnq_a hle =>
-      intro hna
+  have ⟨hreach', hunreach'⟩ := isolated_gap_push_reach_unreach GapY π ι hπ_ι
+    (fun u ⟨j, _, heq, hge, _⟩ => by
+      cases u with
+      | inl _ => cases heq
+      | inr w =>
+        have hv := congrArg Fin.val (Sum.inr.inj heq.symm)
+        have := w.isLt; dsimp [mY'] at *; omega)
+    hpair_π hnq'
+    (fun u hgu v => (rect_Y_gap_isolated hinv hpY_pos hpY_le hmin u hgu).2 v)
+    (fun hna hnb he => hedge_push hna hnb he)
+    (fun a hnq_a hle hna => by
       cases a with
       | inl i => exact Reach2.shell _ hnq_a hle
       | inr j =>
         by_cases h1 : j.val < mY'
         · rw [hπ_Y_lt j h1]
-          refine Reach2.shell (.inr ⟨j.val, h1⟩) ?_ ?_
-          · dsimp [pairAt, Y']; exact hinv.hnq (.inr ⟨j.val, by dsimp [mY'] at *; omega⟩)
-          · dsimp [vslotDist2, slotDist, mY'] at hle ⊢
-            omega
-        · have hjp : pY ≤ j.val := by
-            apply Classical.byContradiction; intro hlt0
-            exact hna ⟨j.val, j.isLt, rfl, by omega, by omega⟩
-          have hnq_pi : pairAt X Y' (π (.inr j)) ≠ .qmark := by
-            rw [hpair_π (.inr j) hna]; exact hnq_a
+          exact Reach2.shell (.inr ⟨j.val, h1⟩)
+            (hinv.hnq (.inr ⟨j.val, by dsimp [mY'] at *; omega⟩))
+            (by dsimp [vslotDist2, slotDist, mY'] at hle ⊢; omega)
+        · have hjp : pY ≤ j.val := Classical.byContradiction fun hlt0 =>
+            hna ⟨j.val, j.isLt, rfl, by omega, by omega⟩
+          have hnq_pi : pairAt X Y' (π (.inr j)) ≠ .qmark := by rw [hpair_π (.inr j) hna]; exact hnq_a
           rw [hπ_Y_hi j (by omega)] at hnq_pi ⊢
-          apply Reach2.shell _ hnq_pi
-          dsimp [vslotDist2, slotDist, mY'] at hle ⊢
-          omega
-    | step a b _ he _ ih =>
-      intro hnb
-      have hna : ¬ GapY a := fun hga =>
-        (rect_Y_gap_isolated hinv hpY_pos hpY_le hmin a hga).2 b he
-      have hra := ih hna
-      rcases hedge_push hna hnb he with heq | he'
-      · rwa [← heq]
-      · exact Reach2.step _ _ hra he' (hnq' (π b))
-  have hreach' : ∀ u : VSlot mX mY',
-      (pairAt X Y' u = .col c₀ ∨ pairAt X Y' u = .col c₁ ∨
-       pairAt X Y' u = .col c₂ ∨ pairAt X Y' u = .col c₃) →
-      Reach2 X Y' dstar u := by
-    intro u hcol
-    have hng : ¬ GapY (ι u) := by
-      rintro ⟨j, _, heq, hge, _⟩
-      cases u with
-      | inl _ => cases heq
-      | inr w =>
-        have hv := congrArg Fin.val (Sum.inr.inj heq.symm)
-        have := w.isLt
-        dsimp [mY'] at *; omega
-    have hr := hreach_push (ι u) (hinv.hreach (ι u) (by cases u <;> exact hcol)) hng
-    rwa [hπ_ι] at hr
-  have hunreach' : ∀ c : Fin q, c ≠ c₀ → c ≠ c₁ → c ≠ c₂ → c ≠ c₃ →
-      ∀ u : VSlot mX mY', pairAt X Y' u = .col c → ¬ Reach2 X Y' dstar u →
-        ∀ v : VSlot mX mY', pairAt X Y' v = .col c → ColorConn X Y' c u v := by
-    intro c hc0 hc1 hc2 hc3 u hu hnr v hv
-    have hng_u : ¬ GapY (ι u) := by
-      rintro ⟨j, _, heq, hge, _⟩
-      cases u with
-      | inl _ => cases heq
-      | inr w =>
-        have hv' := congrArg Fin.val (Sum.inr.inj heq.symm)
-        have := w.isLt
-        dsimp [mY'] at *; omega
-    have hnr_orig : ¬ Reach2 X Y dstar (ι u) := fun hr =>
-      hnr (by simpa [hπ_ι] using hreach_push (ι u) hr hng_u)
-    have hcc := hinv.hunreach c hc0 hc1 hc2 hc3 (ι u) (by cases u <;> exact hu) hnr_orig
-        (ι v) (by cases v <;> exact hv)
-    have hpush_cc : ∀ {a b : VSlot mX mY}, ¬ GapY a → ColorConn X Y c a b →
-        ¬ GapY b ∧ ColorConn X Y' c (π a) (π b) := by
-      intro a b hna hpath
-      induction hpath with
-      | refl ha => exact ⟨hna, ColorConn.refl (π a) (by rw [hpair_π _ hna]; exact ha)⟩
-      | @step x y _ hedge hy ih =>
-        rcases ih with ⟨hnx, hcc_x⟩
-        have hny : ¬ GapY y := fun hgy =>
-          (rect_Y_gap_isolated hinv hpY_pos hpY_le hmin y hgy).2 x (fullMatchEdge_symm_os hedge)
-        have hy' : pairAt X Y' (π y) = .col c := by rw [hpair_π _ hny]; exact hy
-        rcases hedge_push hnx hny hedge with heq | he'
-        · refine ⟨hny, ?_⟩
-          rw [← heq]; exact hcc_x
-        · exact ⟨hny, ColorConn.step hcc_x he' hy'⟩
-    have hres := (hpush_cc hng_u hcc).2
-    rwa [hπ_ι, hπ_ι] at hres
+          exact Reach2.shell _ hnq_pi (by dsimp [vslotDist2, slotDist, mY'] at hle ⊢; omega))
+    hinv.hreach hinv.hunreach
   have hblocks' : ∀ {c : Fin q}, (c = c₀ ∨ c = c₁ ∨ c = c₂ ∨ c = c₃) →
       Blocks2 X Y c → Blocks2 X Y' c := by
     intro c hc_mem hb
@@ -1639,18 +1557,7 @@ theorem rect_Y_contract_to_min :
       exact ih (mY - pY) (by omega) X _ hinv' hb0' hb1' hb2' hb3'
     · exact ⟨mY, Y, hinv, fun p hp0 hple hfm => hper ⟨p, hp0, hple, hfm⟩, hb0, hb1, hb2, hb3⟩
 
-/-! ### Part 4: Closure of State 0 (`mY = mX`) and State 1 (`mY > mX`, no `p ≤ mY - d* - 2`) -/
-
-theorem rect_state0_at_most_three {m q dstar : Nat} {X Y : PWord m q}
-    {c₀ c₁ c₂ c₃ : Fin q}
-    (h01 : c₀ ≠ c₁) (h02 : c₀ ≠ c₂) (h03 : c₀ ≠ c₃)
-    (h12 : c₁ ≠ c₂) (h13 : c₁ ≠ c₃) (h23 : c₂ ≠ c₃)
-    (hinv : RectSingleStarInv X Y dstar c₀ c₁ c₂ c₃)
-    (hb0 : Blocks2 X Y c₀) (hb1 : Blocks2 X Y c₁)
-    (hb2 : Blocks2 X Y c₂) (hb3 : Blocks2 X Y c₃) : False := by
-  have hss : SingleStarInv X Y dstar c₀ c₁ c₂ c₃ :=
-    ⟨hinv.hd1, hinv.hmX, hinv.hstar, hinv.hnq, hinv.huvz, hinv.hreach, hinv.hunreach⟩
-  exact single_star_inv_at_most_three m X Y hss h01 h02 h03 h12 h13 h23 hb0 hb1 hb2 hb3
+/-! ### Part 4: Reduction of State 1 (`mY > mX`, no `p ≤ mY - d* - 2`) to Square -/
 
 private theorem rect_state1_gap_isolated {mX mY q dstar : Nat}
     {X : PWord mX q} {Y : PWord mY q} {c₀ c₁ c₂ c₃ : Fin q}
@@ -1703,7 +1610,7 @@ private theorem rect_state1_gap_isolated {mX mY q dstar : Nat}
     intro hr
     cases hr with
     | shell _ _ hdis => exact hsh hdis
-    | step a _ _ he _ => exact hdeg a (fullMatchEdge_symm_os he)
+    | step a _ _ he _ => exact hdeg a (FullMatchEdge.symm he)
   refine ⟨hsh, hdeg, hnr, ?_⟩
   intro v hnv heq
   have hnq_u : pairAt X Y (.inr ⟨j, hj⟩) ≠ .qmark := hinv.hnq (.inr ⟨j, hj⟩)
@@ -1731,15 +1638,16 @@ private theorem rect_state1_gap_isolated {mX mY q dstar : Nat}
         exact absurd hedge (hdeg b)
     exact hnv ⟨j, hj, hcc_eq v hcc, hge, hle⟩
 
-theorem rect_state1_at_most_three {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
+theorem rect_state1_reduce_to_square {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
     {c₀ c₁ c₂ c₃ : Fin q}
-    (h01 : c₀ ≠ c₁) (h02 : c₀ ≠ c₂) (h03 : c₀ ≠ c₃)
-    (h12 : c₁ ≠ c₂) (h13 : c₁ ≠ c₃) (h23 : c₂ ≠ c₃)
     (hinv : RectSingleStarInv X Y dstar c₀ c₁ c₂ c₃)
     (hmXY : mX < mY)
     (hno_per : ∀ p : Nat, 0 < p → p ≤ mY - dstar - 2 → ¬ FullMatch1 Y p)
     (hb0 : Blocks2 X Y c₀) (hb1 : Blocks2 X Y c₁)
-    (hb2 : Blocks2 X Y c₂) (hb3 : Blocks2 X Y c₃) : False := by
+    (hb2 : Blocks2 X Y c₂) (hb3 : Blocks2 X Y c₃) :
+    ∃ Y' : PWord mX q,
+      RectSingleStarInv X Y' dstar c₀ c₁ c₂ c₃ ∧
+      Blocks2 X Y' c₀ ∧ Blocks2 X Y' c₁ ∧ Blocks2 X Y' c₂ ∧ Blocks2 X Y' c₃ := by
   have hd1 := hinv.hd1
   have hmX := hinv.hmX
   let L := mX - dstar - 1
@@ -1911,69 +1819,24 @@ theorem rect_state1_at_most_three {mX mY q dstar : Nat} {X : PWord mX q} {Y : PW
           exact Or.inr (Or.inr ⟨ix, ⟨jy.val, by dsimp [L] at *; omega⟩, delta, hfc', hrel, Or.inl ⟨rfl, rfl⟩⟩)
         · rw [hπy]
           exact Or.inr (Or.inr ⟨ix, ⟨jy.val, by dsimp [L] at *; omega⟩, delta, hfc', hrel, Or.inr ⟨rfl, rfl⟩⟩)
-  have hreach_push : ∀ u, Reach2 X Y dstar u → ¬ Gap1 u → Reach2 X Y' dstar (π u) := by
-    intro u hr
-    induction hr with
-    | shell a hnq_a hle =>
-      intro hna
+  have ⟨hreach', hunreach'⟩ := isolated_gap_push_reach_unreach Gap1 π ι hπ_ι hι_not_gap
+    hpair_π hnq'
+    (fun u hgu v => (rect_state1_gap_isolated hinv hmXY hno_per u hgu).2.1 v)
+    (fun hna hnb he => Or.inr (hedge_push hna hnb he))
+    (fun a hnq_a hle hna => by
       cases a with
       | inl i => exact Reach2.shell _ hnq_a hle
       | inr j =>
         by_cases hj : j.val < L
         · rw [hπ_Y_lo j hj]
-          apply Reach2.shell _ (by dsimp [pairAt]; rw [hY'_lo _ _ hj]; exact hnq_a)
-          dsimp [vslotDist2, slotDist, L] at hle ⊢
-          have : j.val ≤ dstar := by omega
-          omega
-        · have hj_hi : mY - dstar - 1 ≤ j.val := by
-            apply Classical.byContradiction; intro hlt0
-            exact hna ⟨j.val, j.isLt, rfl, by omega, by omega⟩
-          have hnq_pi : pairAt X Y' (π (.inr j)) ≠ .qmark := by
-            rw [hpair_π (.inr j) hna]; exact hnq_a
+          exact Reach2.shell _ (by dsimp [pairAt]; rw [hY'_lo _ _ hj]; exact hnq_a)
+            (by dsimp [vslotDist2, slotDist, L] at hle ⊢; omega)
+        · have hj_hi : mY - dstar - 1 ≤ j.val := Classical.byContradiction fun hlt0 =>
+            hna ⟨j.val, j.isLt, rfl, by omega, by omega⟩
+          have hnq_pi : pairAt X Y' (π (.inr j)) ≠ .qmark := by rw [hpair_π (.inr j) hna]; exact hnq_a
           rw [hπ_Y_hi j hj] at hnq_pi ⊢
-          apply Reach2.shell _ hnq_pi
-          dsimp [vslotDist2, slotDist] at hle ⊢
-          omega
-    | step a b _ he _ ih =>
-      intro hnb
-      have hna : ¬ Gap1 a := fun hga =>
-        (rect_state1_gap_isolated hinv hmXY hno_per a hga).2.1 b he
-      exact Reach2.step _ _ (ih hna) (hedge_push hna hnb he) (hnq' (π b))
-  have hreach' : ∀ u : VSlot mX mX,
-      (pairAt X Y' u = .col c₀ ∨ pairAt X Y' u = .col c₁ ∨
-       pairAt X Y' u = .col c₂ ∨ pairAt X Y' u = .col c₃) →
-      Reach2 X Y' dstar u := by
-    intro u hcol
-    have hng := hι_not_gap u
-    have hu_eq : pairAt X Y (ι u) = pairAt X Y' u := by
-      rw [← hpair_π _ hng, hπ_ι]
-    rw [← hu_eq] at hcol
-    have hr := hreach_push (ι u) (hinv.hreach (ι u) hcol) hng
-    rwa [hπ_ι] at hr
-  have hunreach' : ∀ c : Fin q, c ≠ c₀ → c ≠ c₁ → c ≠ c₂ → c ≠ c₃ →
-      ∀ u : VSlot mX mX, pairAt X Y' u = .col c → ¬ Reach2 X Y' dstar u →
-        ∀ v : VSlot mX mX, pairAt X Y' v = .col c → ColorConn X Y' c u v := by
-    intro c hc0 hc1 hc2 hc3 u hu hnr v hv
-    have hng_u := hι_not_gap u
-    have hng_v := hι_not_gap v
-    have hu_orig : pairAt X Y (ι u) = .col c := by rw [← hpair_π _ hng_u, hπ_ι]; exact hu
-    have hv_orig : pairAt X Y (ι v) = .col c := by rw [← hpair_π _ hng_v, hπ_ι]; exact hv
-    have hnr_orig : ¬ Reach2 X Y dstar (ι u) := fun hr =>
-      hnr (by simpa [hπ_ι] using hreach_push (ι u) hr hng_u)
-    have hcc := hinv.hunreach c hc0 hc1 hc2 hc3 (ι u) hu_orig hnr_orig (ι v) hv_orig
-    have hpush_cc : ∀ {a b : VSlot mX mY}, ¬ Gap1 a → ColorConn X Y c a b →
-        ¬ Gap1 b ∧ ColorConn X Y' c (π a) (π b) := by
-      intro a b hna hpath
-      induction hpath with
-      | refl ha => exact ⟨hna, ColorConn.refl (π a) (by rw [hpair_π _ hna]; exact ha)⟩
-      | @step x y _ hedge hy ih =>
-        rcases ih with ⟨hnx, hcc_x⟩
-        have hny : ¬ Gap1 y := fun hgy =>
-          (rect_state1_gap_isolated hinv hmXY hno_per y hgy).2.1 x (fullMatchEdge_symm_os hedge)
-        have hy' : pairAt X Y' (π y) = .col c := by rw [hpair_π _ hny]; exact hy
-        exact ⟨hny, ColorConn.step hcc_x (hedge_push hnx hny hedge) hy'⟩
-    have hres := (hpush_cc hng_u hcc).2
-    rwa [hπ_ι, hπ_ι] at hres
+          exact Reach2.shell _ hnq_pi (by dsimp [vslotDist2, slotDist] at hle ⊢; omega))
+    hinv.hreach hinv.hunreach
   have hblocks' : ∀ {c : Fin q}, (c = c₀ ∨ c = c₁ ∨ c = c₂ ∨ c = c₃) →
       Blocks2 X Y c → Blocks2 X Y' c := by
     intro c hc_mem hb
@@ -2044,10 +1907,8 @@ theorem rect_state1_at_most_three {mX mY q dstar : Nat} {X : PWord mX q} {Y : PW
         rw [hY'_hi l hl hl_nl]
         exact hbC.1 k hk (l + (mY - mX)) (by omega) (by dsimp [delta'] at *; omega)
       · exact absurd hyst (hnoY ⟨y, hy⟩)
-  exact single_star_inv_at_most_three mX X Y'
-    ⟨hd1, hmX, hstar', hnq', huvz', hreach', hunreach'⟩
-    h01 h02 h03 h12 h13 h23
-    (hblocks' (Or.inl rfl) hb0) (hblocks' (Or.inr (Or.inl rfl)) hb1)
-    (hblocks' (Or.inr (Or.inr (Or.inl rfl))) hb2) (hblocks' (Or.inr (Or.inr (Or.inr rfl))) hb3)
+  exact ⟨Y', ⟨hd1, hmX, by omega, hstar', hnq', huvz', hreach', hunreach'⟩,
+    hblocks' (Or.inl rfl) hb0, hblocks' (Or.inr (Or.inl rfl)) hb1,
+    hblocks' (Or.inr (Or.inr (Or.inl rfl))) hb2, hblocks' (Or.inr (Or.inr (Or.inr rfl))) hb3⟩
 
 end WordOverlapProofs.Pair

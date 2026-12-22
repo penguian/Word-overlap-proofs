@@ -77,155 +77,147 @@ theorem r1_min_new {mX mY q dstar pX : Nat} {X : PWord mX q} {Y : PWord mY q}
   rcases hwit with ⟨u', hu'st, hu'le⟩
   exact ⟨⟨u', hu'st, Nat.le_antisymm hu'le (hge_dstar u' hu'st)⟩, hge_dstar⟩
 
-private def R1ReachProp {mX mY q : Nat} (dstar pX : Nat)
-    (X : PWord mX q) (Y : PWord mY q) : VSlot mX mY → Prop
+private def R1Prop {mX mY q : Nat} (pX : Nat)
+    (X : PWord mX q) (Y : PWord mY q) (P : VSlot (mX - pX) mY → Prop) : VSlot mX mY → Prop
   | .inl i =>
-      (∀ hi_lt : i.val < mX - pX, SoftReach2 (r1X' pX X) Y dstar (.inl ⟨i.val, hi_lt⟩)) ∧
-      (∀ _ : pX ≤ i.val, SoftReach2 (r1X' pX X) Y dstar (.inl ⟨i.val - pX, by omega⟩)) ∧
+      (∀ hi_lt : i.val < mX - pX, P (.inl ⟨i.val, hi_lt⟩)) ∧
+      (∀ _ : pX ≤ i.val, P (.inl ⟨i.val - pX, by omega⟩)) ∧
       (mX - pX ≤ i.val → i.val < pX →
         ∃ (d : Int) (j : Fin mY), StarCrossShift X Y d ∧ HitsGap mX mY pX d ∧
-          (i.val : Int) = (j.val : Int) + d ∧ SoftReach2 (r1X' pX X) Y dstar (.inr j))
-  | .inr j => SoftReach2 (r1X' pX X) Y dstar (.inr j)
+          (i.val : Int) = (j.val : Int) + d ∧ P (.inr j))
+  | .inr j => P (.inr j)
 
-private theorem r1_step_reach_XX {mX mY q dstar pX : Nat} {X : PWord mX q} {Y : PWord mY q}
+private theorem r1_step_XX {mX mY q pX : Nat} {X : PWord mX q} {Y : PWord mY q}
+    {P : VSlot (mX - pX) mY → Prop}
+    (hP : ∀ {u v}, P u → SoftEdge (r1X' pX X) Y u v → P v)
     (hpX_pos : 0 < pX) (hpX_fm : FullMatch1 X pX)
     (hpX_min : ∀ p : Nat, 0 < p → p < pX → ¬ FullMatch1 X p)
-    (hnq_new : ∀ u : VSlot (mX - pX) mY, pairAt (r1X' pX X) Y u ≠ .qmark)
     {i₁ i₂ : Fin mX} {p : Nat} (hp0 : 0 < p) (hfm : FullMatch1 X p) (hib : i₂.val = i₁.val + p)
     {a b : VSlot mX mY} (hpair : (a = .inl i₁ ∧ b = .inl i₂) ∨ (a = .inl i₂ ∧ b = .inl i₁))
-    (iha : R1ReachProp dstar pX X Y a) :
-    R1ReachProp dstar pX X Y b := by
+    (iha : R1Prop pX X Y P a) :
+    R1Prop pX X Y P b := by
   have hXp_fm_pX : FullMatch1 (r1X' pX X) pX := fun i hi => hpX_fm i (by omega)
-  have hnqX : ∀ i : Fin (mX - pX), r1X' pX X i ≠ .qmark := fun i => hnq_new (.inl i)
   have hlt_mX : p < mX := by omega
-  rcases r4y_Y_to_Yp_fm hpX_pos hpX_fm hpX_min hp0 hlt_mX hfm with hp_eq | ⟨hppX, hpm', hXp_fm⟩ | ⟨hppX, hpm', k, hpk⟩
+  rcases fullMatch1_prefix_decomp hpX_pos hpX_fm hpX_min hp0 hlt_mX hfm with
+      hp_eq | ⟨hppX, hpm', hXp_fm⟩ | ⟨hppX, hpm', k, hpk⟩
   · have hi1_lt : i₁.val < mX - pX := by have := i₂.isLt; omega
     have hi2_ge : pX ≤ i₂.val := by omega
     rcases hpair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-    · have h1 := iha.1 hi1_lt
-      refine ⟨fun hi2_lt => ?_, fun _ => ?_, fun _ _ => by omega⟩
-      · exact SoftReach2.step _ _ h1 (Or.inl ⟨⟨i₁.val, hi1_lt⟩, ⟨i₂.val, hi2_lt⟩, pX, hpX_pos, hXp_fm_pX, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩) (hnq_new _)
+    · refine ⟨fun hi2_lt => ?_, fun _ => ?_, fun _ _ => by omega⟩
+      · exact hP (iha.1 hi1_lt) (Or.inl ⟨⟨i₁.val, hi1_lt⟩, ⟨i₂.val, hi2_lt⟩, pX, hpX_pos, hXp_fm_pX, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩)
       · have hidx : (⟨i₁.val, hi1_lt⟩ : Fin (mX - pX)) = ⟨i₂.val - pX, by omega⟩ := Fin.ext (by dsimp; omega)
-        rwa [← hidx]
-    · have h2 := iha.2.1 hi2_ge
-      refine ⟨fun _ => ?_, fun hi1_ge => ?_, fun _ _ => by omega⟩
+        rw [← hidx]; exact iha.1 hi1_lt
+    · refine ⟨fun _ => ?_, fun hi1_ge => ?_, fun _ _ => by omega⟩
       · have hidx : (⟨i₂.val - pX, by omega⟩ : Fin (mX - pX)) = ⟨i₁.val, hi1_lt⟩ := Fin.ext (by dsimp; omega)
-        rwa [← hidx]
-      · exact SoftReach2.step _ _ h2 (Or.inl ⟨⟨i₁.val - pX, by omega⟩, ⟨i₂.val - pX, by omega⟩, pX, hpX_pos, hXp_fm_pX, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩) (hnq_new _)
+        rw [← hidx]; exact iha.2.1 hi2_ge
+      · exact hP (iha.2.1 hi2_ge) (Or.inl ⟨⟨i₁.val - pX, by omega⟩, ⟨i₂.val - pX, by omega⟩, pX, hpX_pos, hXp_fm_pX, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩)
   · have hi1_lt : i₁.val < mX - pX := by have := i₂.isLt; omega
     have hi2_ge : pX ≤ i₂.val := by omega
     rcases hpair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-    · have hstep_ge : SoftReach2 (r1X' pX X) Y dstar (.inl ⟨i₂.val - pX, by omega⟩) :=
-        SoftReach2.step _ _ (iha.1 hi1_lt) (Or.inl ⟨⟨i₁.val, hi1_lt⟩, ⟨i₂.val - pX, by omega⟩, p - pX, by omega, hXp_fm, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩) (hnq_new _)
+    · have hstep_ge : P (.inl ⟨i₂.val - pX, by omega⟩) :=
+        hP (iha.1 hi1_lt) (Or.inl ⟨⟨i₁.val, hi1_lt⟩, ⟨i₂.val - pX, by omega⟩, p - pX, by omega, hXp_fm, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩)
       refine ⟨fun hi2_lt => ?_, fun _ => hstep_ge, fun _ _ => by omega⟩
-      exact SoftReach2.step _ _ hstep_ge (Or.inl ⟨⟨i₂.val - pX, by omega⟩, ⟨i₂.val, hi2_lt⟩, pX, hpX_pos, hXp_fm_pX, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩) (hnq_new _)
-    · have hstep_lt : SoftReach2 (r1X' pX X) Y dstar (.inl ⟨i₁.val, hi1_lt⟩) :=
-        SoftReach2.step _ _ (iha.2.1 hi2_ge) (Or.inl ⟨⟨i₁.val, hi1_lt⟩, ⟨i₂.val - pX, by omega⟩, p - pX, by omega, hXp_fm, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩) (hnq_new _)
+      exact hP hstep_ge (Or.inl ⟨⟨i₂.val - pX, by omega⟩, ⟨i₂.val, hi2_lt⟩, pX, hpX_pos, hXp_fm_pX, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩)
+    · have hstep_lt : P (.inl ⟨i₁.val, hi1_lt⟩) :=
+        hP (iha.2.1 hi2_ge) (Or.inl ⟨⟨i₁.val, hi1_lt⟩, ⟨i₂.val - pX, by omega⟩, p - pX, by omega, hXp_fm, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩)
       refine ⟨fun _ => hstep_lt, fun hi1_ge => ?_, fun _ _ => by omega⟩
-      exact SoftReach2.step _ _ hstep_lt (Or.inl ⟨⟨i₁.val - pX, by omega⟩, ⟨i₁.val, hi1_lt⟩, pX, hpX_pos, hXp_fm_pX, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩) (hnq_new _)
+      exact hP hstep_lt (Or.inl ⟨⟨i₁.val - pX, by omega⟩, ⟨i₁.val, hi1_lt⟩, pX, hpX_pos, hXp_fm_pX, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩)
   · have hpk' : k * pX = p := by rw [Nat.mul_comm]; exact hpk.symm
     rcases hpair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-    · refine ⟨fun hi2_lt => ?_, fun hi2_ge => ?_, fun hg1 hg2 => by omega⟩
+    · refine ⟨fun hi2_lt => ?_, fun hi2_ge => ?_, fun _ _ => by omega⟩
       · have hi1_lt : i₁.val < mX - pX := by omega
-        have hidx : (⟨i₁.val + k * pX, by omega⟩ : Fin (mX - pX)) = ⟨i₂.val, hi2_lt⟩ := Fin.ext (by dsimp; omega)
-        rw [← hidx]
-        exact softReach2_walk_X_r (r1X' pX X) Y hpX_pos hXp_fm_pX hnqX k i₁.val (by omega) (iha.1 hi1_lt)
+        rw [← (Fin.ext (by dsimp; omega) : (⟨i₁.val + k * pX, by omega⟩ : Fin (mX - pX)) = ⟨i₂.val, hi2_lt⟩)]
+        exact softEdge_walk_X_r (r1X' pX X) Y P hP hpX_pos hXp_fm_pX k i₁.val (by omega) (iha.1 hi1_lt)
       · have hi2_isLt := i₂.isLt
         by_cases hi1_lt : i₁.val < mX - pX
         · have hk1 : (k - 1) * pX + pX = p := by rw [← hpk']; cases k with | zero => omega | succ k' => simp [Nat.succ_mul]
-          have hidx : (⟨i₁.val + (k - 1) * pX, by omega⟩ : Fin (mX - pX)) = ⟨i₂.val - pX, by omega⟩ := Fin.ext (by dsimp; omega)
-          rw [← hidx]
-          exact softReach2_walk_X_r (r1X' pX X) Y hpX_pos hXp_fm_pX hnqX (k - 1) i₁.val (by omega) (iha.1 hi1_lt)
+          rw [← (Fin.ext (by dsimp; omega) : (⟨i₁.val + (k - 1) * pX, by omega⟩ : Fin (mX - pX)) = ⟨i₂.val - pX, by omega⟩)]
+          exact softEdge_walk_X_r (r1X' pX X) Y P hP hpX_pos hXp_fm_pX (k - 1) i₁.val (by omega) (iha.1 hi1_lt)
         · have hi1_ge : pX ≤ i₁.val := by
             have hk_pos : 1 ≤ k := by cases k with | zero => simp at hpk; omega | succ _ => omega
-            have hi2_lt := i₂.isLt
             omega
-          have hidx : (⟨(i₁.val - pX) + k * pX, by omega⟩ : Fin (mX - pX)) = ⟨i₂.val - pX, by omega⟩ := Fin.ext (by dsimp; omega)
-          rw [← hidx]
-          exact softReach2_walk_X_r (r1X' pX X) Y hpX_pos hXp_fm_pX hnqX k (i₁.val - pX) (by omega) (iha.2.1 hi1_ge)
-    · refine ⟨fun hi1_lt => ?_, fun hi1_ge => ?_, fun hg1 hg2 => by omega⟩
+          rw [← (Fin.ext (by dsimp; omega) : (⟨(i₁.val - pX) + k * pX, by omega⟩ : Fin (mX - pX)) = ⟨i₂.val - pX, by omega⟩)]
+          exact softEdge_walk_X_r (r1X' pX X) Y P hP hpX_pos hXp_fm_pX k (i₁.val - pX) (by omega) (iha.2.1 hi1_ge)
+    · refine ⟨fun hi1_lt => ?_, fun hi1_ge => ?_, fun _ _ => by omega⟩
       · by_cases hi2_lt : i₂.val < mX - pX
-        · have hidx : (⟨i₂.val - k * pX, by omega⟩ : Fin (mX - pX)) = ⟨i₁.val, hi1_lt⟩ := Fin.ext (by dsimp; omega)
-          rw [← hidx]
-          exact softReach2_walk_X_l (r1X' pX X) Y hpX_pos hXp_fm_pX hnqX k i₂.val (by omega) hi2_lt (iha.1 hi2_lt)
+        · rw [← (Fin.ext (by dsimp; omega) : (⟨i₂.val - k * pX, by omega⟩ : Fin (mX - pX)) = ⟨i₁.val, hi1_lt⟩)]
+          exact softEdge_walk_X_l (r1X' pX X) Y P hP hpX_pos hXp_fm_pX k i₂.val (by omega) hi2_lt (iha.1 hi2_lt)
         · have hi2_ge : pX ≤ i₂.val := by
             have hk_pos : 1 ≤ k := by cases k with | zero => simp at hpk; omega | succ _ => omega
             omega
           have hk1 : (k - 1) * pX + pX = p := by rw [← hpk']; cases k with | zero => omega | succ k' => simp [Nat.succ_mul]
-          have hidx : (⟨(i₂.val - pX) - (k - 1) * pX, by omega⟩ : Fin (mX - pX)) = ⟨i₁.val, hi1_lt⟩ := Fin.ext (by dsimp; omega)
-          rw [← hidx]
-          exact softReach2_walk_X_l (r1X' pX X) Y hpX_pos hXp_fm_pX hnqX (k - 1) (i₂.val - pX) (by omega) (by have := i₂.isLt; omega) (iha.2.1 hi2_ge)
+          rw [← (Fin.ext (by dsimp; omega) : (⟨(i₂.val - pX) - (k - 1) * pX, by omega⟩ : Fin (mX - pX)) = ⟨i₁.val, hi1_lt⟩)]
+          exact softEdge_walk_X_l (r1X' pX X) Y P hP hpX_pos hXp_fm_pX (k - 1) (i₂.val - pX) (by omega) (by have := i₂.isLt; omega) (iha.2.1 hi2_ge)
       · have hi2_ge : pX ≤ i₂.val := by
           have hk_pos : 1 ≤ k := by cases k with | zero => simp at hpk; omega | succ _ => omega
-          have hi2_lt := i₂.isLt
-          omega
-        have hidx : (⟨(i₂.val - pX) - k * pX, by omega⟩ : Fin (mX - pX)) = ⟨i₁.val - pX, by omega⟩ := Fin.ext (by dsimp; omega)
-        rw [← hidx]
-        exact softReach2_walk_X_l (r1X' pX X) Y hpX_pos hXp_fm_pX hnqX k (i₂.val - pX) (by omega) (by have := i₂.isLt; omega) (iha.2.1 hi2_ge)
+          have := i₂.isLt; omega
+        rw [← (Fin.ext (by dsimp; omega) : (⟨(i₂.val - pX) - k * pX, by omega⟩ : Fin (mX - pX)) = ⟨i₁.val - pX, by omega⟩)]
+        exact softEdge_walk_X_l (r1X' pX X) Y P hP hpX_pos hXp_fm_pX k (i₂.val - pX) (by omega) (by have := i₂.isLt; omega) (iha.2.1 hi2_ge)
 
-private theorem r1_step_reach_XY {mX mY q dstar pX : Nat} {X : PWord mX q} {Y : PWord mY q}
+private theorem r1_step_XY {mX mY q dstar pX : Nat} {X : PWord mX q} {Y : PWord mY q}
     {c₀ c₁ c₂ c₃ : Fin q}
+    {P : VSlot (mX - pX) mY → Prop}
+    (hP : ∀ {u v}, P u → SoftEdge (r1X' pX X) Y u v → P v)
     (hinv : RectTwoSidedInv X Y dstar c₀ c₁ c₂ c₃)
     (hpX_le : pX ≤ mX) (hpX_fm : FullMatch1 X pX) (hXX : StarXXShift X dstar pX)
     (hgap_uniq : ∀ d₁ d₂ : Int, d₁ < d₂ → StarCrossShift X Y d₁ → StarCrossShift X Y d₂ →
       HitsGap mX mY pX d₁ → HitsGap mX mY pX d₂ → ¬ SameRegion mX mY d₁ d₂)
-    (hnq_new : ∀ u : VSlot (mX - pX) mY, pairAt (r1X' pX X) Y u ≠ .qmark)
     {i : Fin mX} {j : Fin mY} {d : Int} (hfc : FullMatchCross X Y d)
     (hrel : (i.val : Int) - d = (j.val : Int))
     {a b : VSlot mX mY} (hpair : (a = .inl i ∧ b = .inr j) ∨ (a = .inr j ∧ b = .inl i))
-    (iha : R1ReachProp dstar pX X Y a) :
-    R1ReachProp dstar pX X Y b := by
-  have hnqY : ∀ v : Fin mY, Y v ≠ .qmark := fun v => hnq_new (.inr v)
+    (iha : R1Prop pX X Y P a) :
+    R1Prop pX X Y P b := by
   rcases hpair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
   · by_cases hi_lt : i.val < mX - pX
-    · exact SoftReach2.step _ _ (iha.1 hi_lt)
+    · exact hP (iha.1 hi_lt)
         (Or.inr (Or.inr ⟨⟨i.val, hi_lt⟩, j, d, r1_hsfc_L hpX_le hfc, by dsimp; exact hrel, Or.inl ⟨rfl, rfl⟩⟩))
-        (hnq_new _)
     · by_cases hi_ge : pX ≤ i.val
-      · exact SoftReach2.step _ _ (iha.2.1 hi_ge)
+      · exact hP (iha.2.1 hi_ge)
           (Or.inr (Or.inr ⟨⟨i.val - pX, by omega⟩, j, d - (pX : Int), r1_hsfc_R hpX_fm hfc, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩))
-          (hnq_new _)
-      · have hg1 : mX - pX ≤ i.val := by omega
-        have hg2 : i.val < pX := by omega
-        rcases iha.2.2 hg1 hg2 with ⟨d₁, j₁, hsc1, hgap1, hrel1, hj1_r⟩
-        have hgap2 : HitsGap mX mY pX d := by
-          have := j.isLt
-          exact ⟨by omega, by omega⟩
+      · rcases iha.2.2 (by omega) (by omega) with ⟨d₁, j₁, hsc1, hgap1, hrel1, hj1_p⟩
+        have hgap2 : HitsGap mX mY pX d := by have := j.isLt; exact ⟨by omega, by omega⟩
         have hsc2 : StarCrossShift X Y d := fullMatchCross_hitsGap_is_star hXX hinv.hstarY hfc hgap2
         by_cases hdeq : d₁ = d
-        · have hj_eq : j₁ = j := Fin.ext (by omega)
-          rw [← hj_eq]; exact hj1_r
+        · rw [← (Fin.ext (by omega) : j₁ = j)]; exact hj1_p
         · by_cases hd12 : d₁ < d
           · have hdiff := hgap_uniq d₁ d hd12 hsc1 hsc2 hgap1 hgap2
             have hfmY := fullMatchCross_diff_region_makes_fmY hd12 hsc1.1 hfc hdiff
             let p : Nat := (d - d₁).toNat
-            have hp0 : 0 < p := by dsimp [p]; omega
-            have hidx : (⟨j.val + p, by dsimp [p]; have := j₁.isLt; omega⟩ : Fin mY) = j₁ :=
-              Fin.ext (by dsimp [p]; omega)
-            rw [← hidx] at hj1_r
-            have hidx2 : (⟨j.val + p - 1 * p, by omega⟩ : Fin mY) = j := Fin.ext (by dsimp; omega)
-            have hres := softReach2_walk_Y_l (r1X' pX X) Y hp0 hfmY hnqY 1 (j.val + p) (by omega) (by have := j₁.isLt; omega) hj1_r
-            rwa [hidx2] at hres
+            rw [← (Fin.ext (by dsimp [p]; omega) : (⟨j.val + p, by dsimp [p]; have := j₁.isLt; omega⟩ : Fin mY) = j₁)] at hj1_p
+            have hres := softEdge_walk_Y_l (r1X' pX X) Y P hP (by omega) hfmY 1 (j.val + p) (by omega) (by have := j₁.isLt; omega) hj1_p
+            rwa [(Fin.ext (by simp) : (⟨j.val + p - 1 * p, by omega⟩ : Fin mY) = j)] at hres
           · have hd21 : d < d₁ := by omega
             have hdiff := hgap_uniq d d₁ hd21 hsc2 hsc1 hgap2 hgap1
             have hfmY := fullMatchCross_diff_region_makes_fmY hd21 hfc hsc1.1 hdiff
             let p : Nat := (d₁ - d).toNat
-            have hp0 : 0 < p := by dsimp [p]; omega
-            have hidx : (⟨j₁.val + 1 * p, by dsimp [p]; have := j.isLt; omega⟩ : Fin mY) = j :=
-              Fin.ext (by dsimp [p]; omega)
-            rw [← hidx]
-            exact softReach2_walk_Y_r (r1X' pX X) Y hp0 hfmY hnqY 1 j₁.val (by dsimp [p]; have := j.isLt; omega) hj1_r
-  · refine ⟨fun hi_lt => ?_, fun hi_ge => ?_, fun hg1 hg2 => ?_⟩
-    · exact SoftReach2.step _ _ iha
-        (Or.inr (Or.inr ⟨⟨i.val, hi_lt⟩, j, d, r1_hsfc_L hpX_le hfc, by dsimp; exact hrel, Or.inr ⟨rfl, rfl⟩⟩))
-        (hnq_new _)
-    · exact SoftReach2.step _ _ iha
-        (Or.inr (Or.inr ⟨⟨i.val - pX, by omega⟩, j, d - (pX : Int), r1_hsfc_R hpX_fm hfc, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩))
-        (hnq_new _)
-    · have hgap : HitsGap mX mY pX d := by
-        have := j.isLt
-        exact ⟨by omega, by omega⟩
+            rw [← (Fin.ext (by simp [p]; omega) : (⟨j₁.val + 1 * p, by dsimp [p]; have := j.isLt; omega⟩ : Fin mY) = j)]
+            exact softEdge_walk_Y_r (r1X' pX X) Y P hP (by omega) hfmY 1 j₁.val (by omega) hj1_p
+  · refine ⟨fun hi_lt => ?_, fun hi_ge => ?_, fun _ _ => ?_⟩
+    · exact hP iha (Or.inr (Or.inr ⟨⟨i.val, hi_lt⟩, j, d, r1_hsfc_L hpX_le hfc, by exact hrel, Or.inr ⟨rfl, rfl⟩⟩))
+    · exact hP iha (Or.inr (Or.inr ⟨⟨i.val - pX, by omega⟩, j, d - (pX : Int), r1_hsfc_R hpX_fm hfc, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩))
+    · have hgap : HitsGap mX mY pX d := by have := j.isLt; exact ⟨by omega, by omega⟩
       exact ⟨d, j, fullMatchCross_hitsGap_is_star hXX hinv.hstarY hfc hgap, hgap, by omega, iha⟩
+
+private theorem r1_step_prop {mX mY q dstar pX : Nat} {X : PWord mX q} {Y : PWord mY q}
+    {c₀ c₁ c₂ c₃ : Fin q}
+    {P : VSlot (mX - pX) mY → Prop}
+    (hP : ∀ {u v}, P u → SoftEdge (r1X' pX X) Y u v → P v)
+    (hinv : RectTwoSidedInv X Y dstar c₀ c₁ c₂ c₃)
+    (hpX_pos : 0 < pX) (hpX_le : pX ≤ mX) (hpX_fm : FullMatch1 X pX)
+    (hpX_min : ∀ p : Nat, 0 < p → p < pX → ¬ FullMatch1 X p)
+    (hXX : StarXXShift X dstar pX)
+    (hgap_uniq : ∀ d₁ d₂ : Int, d₁ < d₂ → StarCrossShift X Y d₁ → StarCrossShift X Y d₂ →
+      HitsGap mX mY pX d₁ → HitsGap mX mY pX d₂ → ¬ SameRegion mX mY d₁ d₂)
+    {a b : VSlot mX mY} (hedge : FullMatchEdge X Y a b)
+    (iha : R1Prop pX X Y P a) :
+    R1Prop pX X Y P b := by
+  rcases hedge with ⟨i₁, i₂, p, hp0, hfm, hib, hpair⟩ |
+      ⟨j₁, j₂, p, hp0, hfm, hjb, hpair⟩ | ⟨i, j, d, hfc, hrel, hpair⟩
+  · exact r1_step_XX hP hpX_pos hpX_fm hpX_min hp0 hfm hib hpair iha
+  · rcases hpair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+    · exact hP iha (Or.inr (Or.inl ⟨j₁, j₂, p, hp0, hfm, hjb, Or.inl ⟨rfl, rfl⟩⟩))
+    · exact hP iha (Or.inr (Or.inl ⟨j₁, j₂, p, hp0, hfm, hjb, Or.inr ⟨rfl, rfl⟩⟩))
+  · exact r1_step_XY hP hinv hpX_le hpX_fm hXX hgap_uniq hfc hrel hpair iha
 
 private theorem r1_reach2_transfer {mX mY q dstar pX : Nat} {X : PWord mX q} {Y : PWord mY q}
     {c₀ c₁ c₂ c₃ : Fin q}
@@ -241,42 +233,25 @@ private theorem r1_reach2_transfer {mX mY q dstar pX : Nat} {X : PWord mX q} {Y 
       (pairAt (r1X' pX X) Y u = .col c₀ ∨ pairAt (r1X' pX X) Y u = .col c₁ ∨
        pairAt (r1X' pX X) Y u = .col c₂ ∨ pairAt (r1X' pX X) Y u = .col c₃) →
       SoftReach2 (r1X' pX X) Y dstar u := by
-  have hreach_prop : ∀ {u : VSlot mX mY}, Reach2 X Y dstar u → R1ReachProp dstar pX X Y u := by
+  have hreach_prop : ∀ {u : VSlot mX mY}, Reach2 X Y dstar u →
+      R1Prop pX X Y (SoftReach2 (r1X' pX X) Y dstar) u := by
     intro u hr
     induction hr with
-    | shell u hnq hud =>
+    | shell u _ hud =>
       cases u with
       | inr j => exact SoftReach2.shell (.inr j) (hnq_new (.inr j)) hud
       | inl i =>
         have hi_isLt := i.isLt
-        refine ⟨fun hi_lt => ?_, fun hi_ge => ?_, fun hg1 hg2 => ?_⟩
-        · refine SoftReach2.shell (.inl ⟨i.val, hi_lt⟩) (hnq_new _) ?_
-          dsimp [vslotDist2, slotDist] at hud ⊢; omega
-        · refine SoftReach2.shell (.inl ⟨i.val - pX, by omega⟩) (hnq_new _) ?_
-          dsimp [vslotDist2, slotDist] at hud ⊢; omega
+        refine ⟨fun hi_lt => ?_, fun hi_ge => ?_, fun _ _ => ?_⟩
+        · exact SoftReach2.shell (.inl ⟨i.val, hi_lt⟩) (hnq_new _) (by dsimp [vslotDist2, slotDist] at hud ⊢; omega)
+        · exact SoftReach2.shell (.inl ⟨i.val - pX, by omega⟩) (hnq_new _) (by dsimp [vslotDist2, slotDist] at hud ⊢; omega)
         · dsimp [vslotDist2, slotDist] at hud; omega
-    | step u v _ hedge _ ih =>
-      rcases hedge with ⟨i₁, i₂, p, hp0, hfm, hib, hpair⟩ |
-          ⟨j₁, j₂, p, hp0, hfm, hjb, hpair⟩ | ⟨i, j, d, hfc, hrel, hpair⟩
-      · exact r1_step_reach_XX hpX_pos hpX_fm hpX_min hnq_new hp0 hfm hib hpair ih
-      · rcases hpair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-        · exact SoftReach2.step _ _ ih (Or.inr (Or.inl ⟨j₁, j₂, p, hp0, hfm, hjb, Or.inl ⟨rfl, rfl⟩⟩)) (hnq_new _)
-        · exact SoftReach2.step _ _ ih (Or.inr (Or.inl ⟨j₁, j₂, p, hp0, hfm, hjb, Or.inr ⟨rfl, rfl⟩⟩)) (hnq_new _)
-      · exact r1_step_reach_XY hinv hpX_le hpX_fm hXX hgap_uniq hnq_new hfc hrel hpair ih
+    | step _ _ _ hedge _ ih =>
+      exact r1_step_prop (softReach2_step_of_softEdge hnq_new) hinv hpX_pos hpX_le hpX_fm hpX_min hXX hgap_uniq hedge ih
   intro u hu
   cases u with
   | inr j => exact hreach_prop (hinv.hreach (.inr j) hu)
   | inl i => exact (hreach_prop (hinv.hreach (.inl ⟨i.val, by omega⟩) hu)).1 i.isLt
-
-private def R1StarProp {mX mY q : Nat} (pX : Nat)
-    (X : PWord mX q) (Y : PWord mY q) (u₀ : VSlot (mX - pX) mY) : VSlot mX mY → Prop
-  | .inl i =>
-      (∀ hi_lt : i.val < mX - pX, SoftStarConn (r1X' pX X) Y u₀ (.inl ⟨i.val, hi_lt⟩)) ∧
-      (∀ _ : pX ≤ i.val, SoftStarConn (r1X' pX X) Y u₀ (.inl ⟨i.val - pX, by omega⟩)) ∧
-      (mX - pX ≤ i.val → i.val < pX →
-        ∃ (d : Int) (j : Fin mY), StarCrossShift X Y d ∧ HitsGap mX mY pX d ∧
-          (i.val : Int) = (j.val : Int) + d ∧ Y j = .star ∧ SoftStarConn (r1X' pX X) Y u₀ (.inr j))
-  | .inr j => SoftStarConn (r1X' pX X) Y u₀ (.inr j)
 
 private theorem r1_starConn_transfer {mX mY q dstar pX : Nat} {X : PWord mX q} {Y : PWord mY q}
     {c₀ c₁ c₂ c₃ : Fin q}
@@ -286,168 +261,36 @@ private theorem r1_starConn_transfer {mX mY q dstar pX : Nat} {X : PWord mX q} {
     (hXX : StarXXShift X dstar pX)
     (hgap_uniq : ∀ d₁ d₂ : Int, d₁ < d₂ → StarCrossShift X Y d₁ → StarCrossShift X Y d₂ →
       HitsGap mX mY pX d₁ → HitsGap mX mY pX d₂ → ¬ SameRegion mX mY d₁ d₂)
-    (hmX' : 2 * dstar + 1 ≤ mX - pX) :
+    (_hmX' : 2 * dstar + 1 ≤ mX - pX) :
     ∀ u v : VSlot (mX - pX) mY,
       pairAt (r1X' pX X) Y u = .star → pairAt (r1X' pX X) Y v = .star →
       SoftStarConn (r1X' pX X) Y u v := by
   have hXp_fm_pX : FullMatch1 (r1X' pX X) pX := fun i hi => hpX_fm i (by omega)
-  have hstar_at : ∀ {a b : VSlot mX mY}, StarConn X Y a b → pairAt X Y b = .star := by
-    intro a b hc; induction hc with | refl h => exact h | step _ _ h => exact h
-  have hinv_star : ∀ (u₀ : VSlot (mX - pX) mY) (hu0 : pairAt (r1X' pX X) Y u₀ = .star)
-      {a b : VSlot mX mY}, R1StarProp pX X Y u₀ a → StarConn X Y a b → R1StarProp pX X Y u₀ b := by
-    intro u₀ hu0 a b ha hsc
+  have hinv_star : ∀ (u₀ : VSlot (mX - pX) mY) {a b : VSlot mX mY},
+      R1Prop pX X Y (SoftStarConn (r1X' pX X) Y u₀) a → StarConn X Y a b →
+      R1Prop pX X Y (SoftStarConn (r1X' pX X) Y u₀) b := by
+    intro u₀ a b ha hsc
     induction hsc with
     | refl _ => exact ha
-    | @step x y hcx hedge hwy ih =>
-      have hX_st_ge : ∀ i : Fin mX, pX ≤ i.val → X i = .star →
-          r1X' pX X ⟨i.val - pX, by omega⟩ = .star := by
-        intro i hi_ge hst
-        dsimp [r1X', r4Y']
-        have h1 := hpX_fm (i.val - pX) (by omega)
-        have hidx : (⟨i.val - pX + pX, by omega⟩ : Fin mX) = i := Fin.ext (by dsimp; omega)
-        rw [hidx] at h1; exact h1.trans hst
-      rcases hedge with ⟨i₁, i₂, p, hp0, hfm, hib, hpair⟩ |
-          ⟨j₁, j₂, p, hp0, hfm, hjb, hpair⟩ | ⟨i, j, d, hfc, hrel, hpair⟩
-      · have hlt_mX : p < mX := by omega
-        rcases r4y_Y_to_Yp_fm hpX_pos hpX_fm hpX_min hp0 hlt_mX hfm with hp_eq | ⟨hppX, hpm', hXp_fm⟩ | ⟨hppX, hpm', k, hpk⟩
-        · have hi1_lt : i₁.val < mX - pX := by have := i₂.isLt; omega
-          have hi2_ge : pX ≤ i₂.val := by omega
-          rcases hpair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-          · refine ⟨fun hi2_lt => ?_, fun _ => ?_, fun _ _ => by omega⟩
-            · exact SoftStarConn.step (ih.1 hi1_lt)
-                (Or.inl ⟨⟨i₁.val, hi1_lt⟩, ⟨i₂.val, hi2_lt⟩, pX, hpX_pos, hXp_fm_pX, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩)
-                hwy
-            · have hidx : (⟨i₁.val, hi1_lt⟩ : Fin (mX - pX)) = ⟨i₂.val - pX, by omega⟩ := Fin.ext (by dsimp; omega)
-              rw [← hidx]; exact ih.1 hi1_lt
-          · refine ⟨fun _ => ?_, fun hi1_ge => ?_, fun _ _ => by omega⟩
-            · have hidx : (⟨i₂.val - pX, by omega⟩ : Fin (mX - pX)) = ⟨i₁.val, hi1_lt⟩ := Fin.ext (by dsimp; omega)
-              rw [← hidx]; exact ih.2.1 hi2_ge
-            · exact SoftStarConn.step (ih.2.1 hi2_ge)
-                (Or.inl ⟨⟨i₁.val - pX, by omega⟩, ⟨i₂.val - pX, by omega⟩, pX, hpX_pos, hXp_fm_pX, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩)
-                (hX_st_ge i₁ hi1_ge hwy)
-        · have hi1_lt : i₁.val < mX - pX := by have := i₂.isLt; omega
-          have hi2_ge : pX ≤ i₂.val := by omega
-          rcases hpair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-          · have hstep_ge : SoftStarConn (r1X' pX X) Y u₀ (.inl ⟨i₂.val - pX, by omega⟩) :=
-              SoftStarConn.step (ih.1 hi1_lt)
-                (Or.inl ⟨⟨i₁.val, hi1_lt⟩, ⟨i₂.val - pX, by omega⟩, p - pX, by omega, hXp_fm, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩)
-                (hX_st_ge i₂ hi2_ge hwy)
-            refine ⟨fun hi2_lt => ?_, fun _ => hstep_ge, fun _ _ => by omega⟩
-            exact SoftStarConn.step hstep_ge
-              (Or.inl ⟨⟨i₂.val - pX, by omega⟩, ⟨i₂.val, hi2_lt⟩, pX, hpX_pos, hXp_fm_pX, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩)
-              hwy
-          · have hstep_lt : SoftStarConn (r1X' pX X) Y u₀ (.inl ⟨i₁.val, hi1_lt⟩) :=
-              SoftStarConn.step (ih.2.1 hi2_ge)
-                (Or.inl ⟨⟨i₁.val, hi1_lt⟩, ⟨i₂.val - pX, by omega⟩, p - pX, by omega, hXp_fm, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩)
-                hwy
-            refine ⟨fun _ => hstep_lt, fun hi1_ge => ?_, fun _ _ => by omega⟩
-            exact SoftStarConn.step hstep_lt
-              (Or.inl ⟨⟨i₁.val - pX, by omega⟩, ⟨i₁.val, hi1_lt⟩, pX, hpX_pos, hXp_fm_pX, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩)
-              (hX_st_ge i₁ hi1_ge hwy)
-        · have hpk' : k * pX = p := by rw [Nat.mul_comm]; exact hpk.symm
-          rcases hpair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-          · have hst1 := hstar_at hcx
-            refine ⟨fun hi2_lt => ?_, fun hi2_ge => ?_, fun hg1 hg2 => by omega⟩
-            · have hi1_lt : i₁.val < mX - pX := by omega
-              have hidx : (⟨i₁.val + k * pX, by omega⟩ : Fin (mX - pX)) = ⟨i₂.val, hi2_lt⟩ := Fin.ext (by dsimp; omega)
-              rw [← hidx]
-              exact softStarConn_walk_X_r (r1X' pX X) Y hpX_pos hXp_fm_pX u₀ k i₁.val (by omega) hst1 (ih.1 hi1_lt) (by omega)
-            · have hi2_isLt := i₂.isLt
-              by_cases hi1_lt : i₁.val < mX - pX
-              · have hk1 : (k - 1) * pX + pX = p := by rw [← hpk']; cases k with | zero => omega | succ k' => simp [Nat.succ_mul]
-                have hidx : (⟨i₁.val + (k - 1) * pX, by omega⟩ : Fin (mX - pX)) = ⟨i₂.val - pX, by omega⟩ := Fin.ext (by dsimp; omega)
-                rw [← hidx]
-                exact softStarConn_walk_X_r (r1X' pX X) Y hpX_pos hXp_fm_pX u₀ (k - 1) i₁.val (by omega) hst1 (ih.1 hi1_lt) (by omega)
-              · have hi1_ge : pX ≤ i₁.val := by
-                  have hk_pos : 1 ≤ k := by cases k with | zero => simp at hpk; omega | succ _ => omega
-                  omega
-                have hidx : (⟨(i₁.val - pX) + k * pX, by omega⟩ : Fin (mX - pX)) = ⟨i₂.val - pX, by omega⟩ := Fin.ext (by dsimp; omega)
-                rw [← hidx]
-                exact softStarConn_walk_X_r (r1X' pX X) Y hpX_pos hXp_fm_pX u₀ k (i₁.val - pX) (by omega)
-                  (hX_st_ge i₁ hi1_ge hst1) (ih.2.1 hi1_ge) (by omega)
-          · have hst2 := hstar_at hcx
-            refine ⟨fun hi1_lt => ?_, fun hi1_ge => ?_, fun hg1 hg2 => by omega⟩
-            · by_cases hi2_lt : i₂.val < mX - pX
-              · have hidx : (⟨i₂.val - k * pX, by omega⟩ : Fin (mX - pX)) = ⟨i₁.val, hi1_lt⟩ := Fin.ext (by dsimp; omega)
-                rw [← hidx]
-                exact softStarConn_walk_X_l (r1X' pX X) Y hpX_pos hXp_fm_pX u₀ k i₂.val (by omega) hi2_lt hst2 (ih.1 hi2_lt)
-              · have hi2_ge : pX ≤ i₂.val := by
-                  have hk_pos : 1 ≤ k := by cases k with | zero => simp at hpk; omega | succ _ => omega
-                  omega
-                have hk1 : (k - 1) * pX + pX = p := by rw [← hpk']; cases k with | zero => omega | succ k' => simp [Nat.succ_mul]
-                have hidx : (⟨(i₂.val - pX) - (k - 1) * pX, by omega⟩ : Fin (mX - pX)) = ⟨i₁.val, hi1_lt⟩ := Fin.ext (by dsimp; omega)
-                rw [← hidx]
-                exact softStarConn_walk_X_l (r1X' pX X) Y hpX_pos hXp_fm_pX u₀ (k - 1) (i₂.val - pX) (by omega)
-                  (by have := i₂.isLt; omega) (hX_st_ge i₂ hi2_ge hst2) (ih.2.1 hi2_ge)
-            · have hi2_ge : pX ≤ i₂.val := by
-                have hk_pos : 1 ≤ k := by cases k with | zero => simp at hpk; omega | succ _ => omega
-                have hi2_lt := i₂.isLt
-                omega
-              have hidx : (⟨(i₂.val - pX) - k * pX, by omega⟩ : Fin (mX - pX)) = ⟨i₁.val - pX, by omega⟩ := Fin.ext (by dsimp; omega)
-              rw [← hidx]
-              exact softStarConn_walk_X_l (r1X' pX X) Y hpX_pos hXp_fm_pX u₀ k (i₂.val - pX) (by omega)
-                (by have := i₂.isLt; omega) (hX_st_ge i₂ hi2_ge hst2) (ih.2.1 hi2_ge)
-      · rcases hpair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-        · exact SoftStarConn.step ih (Or.inr (Or.inl ⟨j₁, j₂, p, hp0, hfm, hjb, Or.inl ⟨rfl, rfl⟩⟩)) hwy
-        · exact SoftStarConn.step ih (Or.inr (Or.inl ⟨j₁, j₂, p, hp0, hfm, hjb, Or.inr ⟨rfl, rfl⟩⟩)) hwy
-      · rcases hpair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-        · by_cases hi_lt : i.val < mX - pX
-          · exact SoftStarConn.step (ih.1 hi_lt) (Or.inr (Or.inr ⟨⟨i.val, hi_lt⟩, j, d, r1_hsfc_L hpX_le hfc, by dsimp; exact hrel, Or.inl ⟨rfl, rfl⟩⟩)) hwy
-          · by_cases hi_ge : pX ≤ i.val
-            · exact SoftStarConn.step (ih.2.1 hi_ge) (Or.inr (Or.inr ⟨⟨i.val - pX, by omega⟩, j, d - (pX : Int), r1_hsfc_R hpX_fm hfc, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩)) hwy
-            · have hg1 : mX - pX ≤ i.val := by omega
-              have hg2 : i.val < pX := by omega
-              rcases ih.2.2 hg1 hg2 with ⟨d₁, j₁, hsc1, hgap1, hrel1, hj1_st, hj1_sc⟩
-              have hgap2 : HitsGap mX mY pX d := by have := j.isLt; exact ⟨by omega, by omega⟩
-              have hsc2 : StarCrossShift X Y d := fullMatchCross_hitsGap_is_star hXX hinv.hstarY hfc hgap2
-              by_cases hdeq : d₁ = d
-              · have hj_eq : j₁ = j := Fin.ext (by omega)
-                rw [← hj_eq]; exact hj1_sc
-              · by_cases hd12 : d₁ < d
-                · have hdiff := hgap_uniq d₁ d hd12 hsc1 hsc2 hgap1 hgap2
-                  have hfmY := fullMatchCross_diff_region_makes_fmY hd12 hsc1.1 hfc hdiff
-                  let p : Nat := (d - d₁).toNat
-                  have hp0 : 0 < p := by dsimp [p]; omega
-                  have hidx : (⟨j.val + p, by dsimp [p]; have := j₁.isLt; omega⟩ : Fin mY) = j₁ := Fin.ext (by dsimp [p]; omega)
-                  rw [← hidx] at hj1_sc hj1_st
-                  have hidx2 : (⟨j.val + p - 1 * p, by omega⟩ : Fin mY) = j := Fin.ext (by dsimp; omega)
-                  have hres := softStarConn_walk_Y_l (r1X' pX X) Y hp0 hfmY u₀ 1 (j.val + p) (by omega) (by have := j₁.isLt; omega) hj1_st hj1_sc
-                  rwa [hidx2] at hres
-                · have hd21 : d < d₁ := by omega
-                  have hdiff := hgap_uniq d d₁ hd21 hsc2 hsc1 hgap2 hgap1
-                  have hfmY := fullMatchCross_diff_region_makes_fmY hd21 hfc hsc1.1 hdiff
-                  let p : Nat := (d₁ - d).toNat
-                  have hp0 : 0 < p := by dsimp [p]; omega
-                  have hidx : (⟨j₁.val + 1 * p, by dsimp [p]; have := j.isLt; omega⟩ : Fin mY) = j := Fin.ext (by dsimp [p]; omega)
-                  rw [← hidx]
-                  exact softStarConn_walk_Y_r (r1X' pX X) Y hp0 hfmY u₀ 1 j₁.val (j₁.isLt) hj1_st hj1_sc (by dsimp [p]; have := j.isLt; omega)
-        · refine ⟨fun hi_lt => ?_, fun hi_ge => ?_, fun hg1 hg2 => ?_⟩
-          · exact SoftStarConn.step ih (Or.inr (Or.inr ⟨⟨i.val, hi_lt⟩, j, d, r1_hsfc_L hpX_le hfc, by dsimp; exact hrel, Or.inr ⟨rfl, rfl⟩⟩)) hwy
-          · exact SoftStarConn.step ih (Or.inr (Or.inr ⟨⟨i.val - pX, by omega⟩, j, d - (pX : Int), r1_hsfc_R hpX_fm hfc, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩)) (hX_st_ge i hi_ge hwy)
-          · have hgap : HitsGap mX mY pX d := by have := j.isLt; exact ⟨by omega, by omega⟩
-            exact ⟨d, j, fullMatchCross_hitsGap_is_star hXX hinv.hstarY hfc hgap, hgap, by omega, hstar_at hcx, ih⟩
+    | step _ hedge _ ih =>
+      exact r1_step_prop softStarConn_step_of_softEdge hinv hpX_pos hpX_le hpX_fm hpX_min hXX hgap_uniq hedge ih
   intro u v hu hv
   cases u with
   | inr j =>
-    have hinit : R1StarProp pX X Y (.inr j) (.inr j) := SoftStarConn.refl (.inr j) hu
+    have hinit : R1Prop pX X Y (SoftStarConn (r1X' pX X) Y (.inr j)) (.inr j) := SoftStarConn.refl (.inr j) hu
     cases v with
-    | inr j' => exact hinv_star (.inr j) hu hinit (hinv.hsconn (.inr j) (.inr j') hu hv)
-    | inl i' => exact (hinv_star (.inr j) hu hinit (hinv.hsconn (.inr j) (.inl ⟨i'.val, by omega⟩) hu hv)).1 i'.isLt
+    | inr j' => exact hinv_star (.inr j) hinit (hinv.hsconn (.inr j) (.inr j') hu hv)
+    | inl i' => exact (hinv_star (.inr j) hinit (hinv.hsconn (.inr j) (.inl ⟨i'.val, by omega⟩) hu hv)).1 i'.isLt
   | inl i =>
     have hi_isLt := i.isLt
-    have hmX'_pos : 0 < mX - pX := by omega
-    have hinit : R1StarProp pX X Y (.inl i) (.inl ⟨i.val, by omega⟩) := by
-      refine ⟨fun _ => SoftStarConn.refl (.inl i) hu, fun hge => ?_, fun hg1 hg2 => by dsimp at hg1; omega⟩
-      refine SoftStarConn.step (SoftStarConn.refl (.inl i) hu)
-        (Or.inl ⟨⟨i.val - pX, by dsimp at hge; omega⟩, i, pX, hpX_pos, hXp_fm_pX, by dsimp at hge ⊢; omega, Or.inr ⟨rfl, rfl⟩⟩) ?_
-      dsimp [pairAt, r1X', r4Y']
-      have h1 := hpX_fm (i.val - pX) (by dsimp at hge; omega)
-      have hidx : (⟨i.val - pX + pX, by dsimp at hge; omega⟩ : Fin mX) = ⟨i.val, by omega⟩ :=
-        Fin.ext (by dsimp at hge ⊢; omega)
-      rw [hidx] at h1; exact h1.trans hu
+    have hinit : R1Prop pX X Y (SoftStarConn (r1X' pX X) Y (.inl i)) (.inl ⟨i.val, by omega⟩) :=
+      ⟨fun _ => SoftStarConn.refl (.inl i) hu,
+       fun hge => softStarConn_step_of_softEdge (SoftStarConn.refl (.inl i) hu)
+         (Or.inl ⟨⟨i.val - pX, by dsimp at hge; omega⟩, i, pX, hpX_pos, hXp_fm_pX, by dsimp at hge ⊢; omega, Or.inr ⟨rfl, rfl⟩⟩),
+       fun hg1 _ => by dsimp at hg1; omega⟩
     cases v with
-    | inr j' => exact hinv_star (.inl i) hu hinit (hinv.hsconn (.inl ⟨i.val, by omega⟩) (.inr j') hu hv)
-    | inl i' => exact (hinv_star (.inl i) hu hinit (hinv.hsconn (.inl ⟨i.val, by omega⟩) (.inl ⟨i'.val, by omega⟩) hu hv)).1 i'.isLt
+    | inr j' => exact hinv_star (.inl i) hinit (hinv.hsconn (.inl ⟨i.val, by omega⟩) (.inr j') hu hv)
+    | inl i' => exact (hinv_star (.inl i) hinit (hinv.hsconn (.inl ⟨i.val, by omega⟩) (.inl ⟨i'.val, by omega⟩) hu hv)).1 i'.isLt
 
 private theorem r1_hnq_new {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q} {dstar pX : Nat}
     {c₀ c₁ c₂ c₃ : Fin q}

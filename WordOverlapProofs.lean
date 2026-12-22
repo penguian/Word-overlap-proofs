@@ -16,7 +16,6 @@ import WordOverlapProofs.Pair.UniversalPush
 import WordOverlapProofs.Pair.VisibilityBridge
 import WordOverlapProofs.Pair.NoCrossF
 import WordOverlapProofs.Pair.CrossOverlap
-import WordOverlapProofs.Pair.SingleStar
 import WordOverlapProofs.Pair.SingleStarClose
 import WordOverlapProofs.Pair.OneSidedReduce
 import WordOverlapProofs.Pair.OneSidedClose

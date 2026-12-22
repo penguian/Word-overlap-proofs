@@ -21,7 +21,7 @@ namespace WordOverlapProofs.Pair
 /-- Contraction contract for trigger `R1_CX`. -/
 def R1Contract : Prop :=
   ∀ {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q} {c₀ c₁ c₂ c₃ : Fin q},
-    RectTwoSidedInv X Y dstar c₀ c₁ c₂ c₃ → mY ≤ mX → TriggerR1_CX X Y dstar →
+    RectTwoSidedInv X Y dstar c₀ c₁ c₂ c₃ → TriggerR1_CX X Y dstar →
     False ∨ ∃ (mX' mY' : Nat) (X' : PWord mX' q) (Y' : PWord mY' q),
       mX' + mY' < mX + mY ∧ RectTwoSidedInv X' Y' dstar c₀ c₁ c₂ c₃
 
@@ -39,13 +39,16 @@ private theorem anyRectTrigger_step
     (htrig : AnyRectTrigger X Y dstar) :
     False ∨ ∃ (mX' mY' : Nat) (X' : PWord mX' q) (Y' : PWord mY' q),
       mX' + mY' < mX + mY ∧ RectTwoSidedInv X' Y' dstar c₀ c₁ c₂ c₃ := by
-  rcases htrig with h1 | h2 | h5 | h3 | h4s | h4c
-  · exact hR1 hinv hmy h1
+  rcases htrig with h1 | h2 | h5 | h3 | h4s | h1yx
+  · exact hR1 hinv h1
   · exact rect_r2_emb_splice_contract hinv h2
   · exact rect_r5_straddle_pref_contract hinv h5
   · exact hR3 hinv hmy h3
   · exact rect_r4_sim_splice_contract hinv hmy h4s
-  · exact rect_r4_cy_ov_contract hinv hmy h4c
+  · rcases hR1 (rectTwoSidedInv_swap hinv) h1yx with
+        hfalse | ⟨mY', mX', Y', X', hlt, hinv'⟩
+    · exact Or.inl hfalse
+    · exact Or.inr ⟨mY', mX', Y', X', by omega, hinv'⟩
 
 private theorem rect_two_sided_ccenter_false
     {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q} {c₀ c₁ c₂ c₃ : Fin q}
@@ -159,7 +162,7 @@ theorem pair_saturation_q4_of_r1_r3
     (fun dstar => square_regime2_bound_of_r1_r3 hR1 hR3 m dstar)
 
 private theorem r1Contract_proved : R1Contract :=
-  fun hinv _ htrig => rect_r1_cx_contract hinv htrig
+  fun hinv htrig => rect_r1_cx_contract hinv htrig
 
 private theorem r3Contract_proved : R3Contract := fun hinv hmy htrig => by
   rcases r3_case_split hinv hmy htrig with hc1 | hr1yx | hc1_rev

@@ -11,15 +11,6 @@ import WordOverlapProofs.Pair.VisibilityHorizon
 
 namespace WordOverlapProofs.Pair
 
-private theorem sym_col_inj_up {q : Nat} {c₁ c₂ : Fin q} (h : (Sym.col c₁ : Sym q) = .col c₂) :
-    c₁ = c₂ := by
-  cases h
-  rfl
-
-private theorem sym_star_ne_col_up {q : Nat} {c : Fin q} (h : (Sym.star : Sym q) = .col c) :
-    False := by
-  cases h
-
 /-! ### Overlap Width, End Bounds, and Cyclic Propagation -/
 
 /-- Exact number of aligned pairs in cross-shift `S(delta)` between `PWord mX q` and `PWord mY q`. -/
@@ -58,118 +49,34 @@ theorem blocksCross_other_col {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
   rcases (hb.1 x hx y hy hrel).2.2 with heq | ⟨hst, hcol⟩ | ⟨hcol, hst⟩
   · rw [heq]
   · constructor
-    · intro h; rw [hst] at h; exact absurd h sym_star_ne_col_up
-    · intro h; exact absurd (sym_col_inj_up (h.symm.trans hcol)) hne
+    · intro h; rw [hst] at h; exact absurd h Sym.star_ne_col
+    · intro h; exact absurd (Sym.col_inj (h.symm.trans hcol)) hne
   · constructor
-    · intro h; exact absurd (sym_col_inj_up (h.symm.trans hcol)) hne
-    · intro h; rw [hst] at h; exact absurd h sym_star_ne_col_up
+    · intro h; exact absurd (Sym.col_inj (h.symm.trans hcol)) hne
+    · intro h; rw [hst] at h; exact absurd h Sym.star_ne_col
 
-open Classical in
-/-- If a predicate on `{0, ..., t - 1}` is closed under `+r mod t`, then it is constant on
-    every residue class modulo `Nat.gcd t r`. Uses `fine_wilf` on a binary indicator word
-    of length `t + r`. -/
-private theorem cyclic_closure_gcd {t r : Nat} (ht : 0 < t) (hr : 0 < r)
-    {P : Nat → Prop}
-    (hstep : ∀ i : Nat, i < t → P i → P ((i + r) % t)) :
-    ∀ a b : Nat, a < t → b < t → a % Nat.gcd t r = b % Nat.gcd t r → P a → P b := by
-  have hiter : ∀ (n i : Nat), i < t → P i → P ((i + n * r) % t) := by
+/-- If a predicate on `{0, ..., t - 1}` is closed under `(i + r) % t ↦ i`, then it is
+    also closed forward under `i ↦ (i + r) % t` (by iterating `t - 1` steps). -/
+private theorem cyclic_sub_to_add {t r : Nat} (ht : 0 < t)
+    {P : Nat → Prop} (hsub : ∀ i : Nat, i < t → P ((i + r) % t) → P i) :
+    ∀ i : Nat, i < t → P i → P ((i + r) % t) := by
+  have hiter : ∀ (n i : Nat), i < t → P ((i + n * r) % t) → P i := by
     intro n
     induction n with
-    | zero =>
-      intro i hi hp
-      simpa [Nat.mod_eq_of_lt hi] using hp
+    | zero => intro i hi hp; simpa [Nat.mod_eq_of_lt hi] using hp
     | succ n ih =>
       intro i hi hp
-      have hprev := ih i hi hp
-      have hn := hstep ((i + n * r) % t) (Nat.mod_lt _ ht) hprev
-      have hmod : ((i + n * r) % t + r) % t = (i + (n + 1) * r) % t := by
-        rw [Nat.mod_add_mod, Nat.succ_mul]
-        congr 1
-        omega
-      rw [hmod] at hn
-      exact hn
-  have hback : ∀ i : Nat, i < t → P ((i + r) % t) → P i := by
-    intro i hi hp
-    have h1 := hiter (t - 1) ((i + r) % t) (Nat.mod_lt _ ht) hp
-    have hmod : ((i + r) % t + (t - 1) * r) % t = i := by
-      rw [Nat.mod_add_mod]
-      have heq : i + r + (t - 1) * r = i + r * t := by
-        have hmul : (t - 1 + 1) * r = t * r := by rw [Nat.sub_add_cancel ht]
-        rw [Nat.succ_mul] at hmul
-        rw [Nat.mul_comm r t]
-        omega
-      rw [heq, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hi]
-    rw [hmod] at h1
-    exact h1
-  let W : Word (t + r) 2 := fun k => ⟨if P (k.val % t) then 1 else 0, by
-    by_cases h : P (k.val % t) <;> simp [h]⟩
-  have hWt : HasPeriod W t := by
-    intro j hj
-    dsimp [W]
-    have hmod : (t + j) % t = j % t := by
-      have : t + j = j + 1 * t := by omega
-      rw [this, Nat.add_mul_mod_self_right]
-    simp [hmod]
-  have hWr : HasPeriod W r := by
-    intro j hj
-    have hjt : j < t := by omega
-    have hmod_j : j % t = j := Nat.mod_eq_of_lt hjt
-    have hmod_rj : (r + j) % t = (j + r) % t := by congr 1; omega
-    dsimp [W]
-    rw [hmod_j, hmod_rj]
-    congr 1
-    by_cases hpj : P j
-    · have hp_step := hstep j hjt hpj
-      simp [hpj, hp_step]
-    · have hp_step : ¬ P ((j + r) % t) := fun h => hpj (hback j hjt h)
-      simp [hpj, hp_step]
-  have hW_fw : HasPeriod W (Nat.gcd t r) := by
-    have hlen : t + r - Nat.gcd t r ≤ t + r := Nat.sub_le _ _
-    exact fine_wilf hWt hWr ht hr hlen
-  intro a b ha hb hmod hpa
-  have heq := hasPeriod_eq_of_mod_eq hW_fw ⟨a, Nat.lt_of_lt_of_le ha (Nat.le_add_right t r)⟩
-    ⟨b, Nat.lt_of_lt_of_le hb (Nat.le_add_right t r)⟩ (by simpa using hmod)
-  dsimp [W] at heq
-  rw [Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb] at heq
-  simp only [Fin.mk.injEq] at heq
-  by_cases hpb : P b
-  · exact hpb
-  · simp [hpa, hpb] at heq
-
-private theorem cyclic_closure_sub_gcd {t r : Nat} (ht : 0 < t) (hr : 0 < r)
-    {P : Nat → Prop}
-    (hsub : ∀ i : Nat, i < t → P ((i + r) % t) → P i) :
-    ∀ a b : Nat, a < t → b < t → a % Nat.gcd t r = b % Nat.gcd t r → P a → P b := by
-  have hiter_sub : ∀ (n i : Nat), i < t → P ((i + n * r) % t) → P i := by
-    intro n
-    induction n with
-    | zero =>
-      intro i hi hp
-      simpa [Nat.mod_eq_of_lt hi] using hp
-    | succ n ih =>
-      intro i hi hp
-      have h1 : P (((i + r) % t + n * r) % t) := by
-        have hmod : ((i + r) % t + n * r) % t = (i + (n + 1) * r) % t := by
-          rw [Nat.mod_add_mod, Nat.succ_mul]
-          congr 1
-          omega
-        rw [hmod]
-        exact hp
-      exact hsub i hi (ih ((i + r) % t) (Nat.mod_lt _ ht) h1)
-  have hstep : ∀ i : Nat, i < t → P i → P ((i + r) % t) := by
-    intro i hi hp
-    apply hiter_sub (t - 1) ((i + r) % t) (Nat.mod_lt _ ht)
-    have hmod : ((i + r) % t + (t - 1) * r) % t = i := by
-      rw [Nat.mod_add_mod]
-      have heq : i + r + (t - 1) * r = i + r * t := by
-        have hmul : (t - 1 + 1) * r = t * r := by rw [Nat.sub_add_cancel ht]
-        rw [Nat.succ_mul] at hmul
-        rw [Nat.mul_comm r t]
-        omega
-      rw [heq, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hi]
-    rw [hmod]
-    exact hp
-  exact cyclic_closure_gcd ht hr hstep
+      apply hsub i hi
+      apply ih ((i + r) % t) (Nat.mod_lt _ ht)
+      rwa [show ((i + r) % t + n * r) % t = (i + (n + 1) * r) % t by
+        rw [Nat.mod_add_mod, Nat.succ_mul]; congr 1; omega]
+  intro i hi hp
+  apply hiter (t - 1) ((i + r) % t) (Nat.mod_lt _ ht)
+  have heq : i + r + (t - 1) * r = i + r * t := by
+    have hmul : (t - 1 + 1) * r = t * r := by rw [Nat.sub_add_cancel ht]
+    rw [Nat.succ_mul] at hmul; rw [Nat.mul_comm r t]; omega
+  rwa [show ((i + r) % t + (t - 1) * r) % t = i by
+    rw [Nat.mod_add_mod, heq, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hi]]
 
 /-! ### Part 3: Universal `3`-Cross Push Lemma (Staggered & Equal-Length) -/
 
@@ -256,26 +163,9 @@ private theorem three_cross_staggered_right {mX mY q dstar : Nat}
     · exact (hX_dir.symm.trans heq).symm
     · exact hcol
     · exact absurd hst hY_nq
-  have hC₃_gcd := cyclic_closure_sub_gcd hp_pos hr_pos hC₃_step
-  have hC₃_iff_next : ∀ u : Nat, u < p → (C₃ u ↔ C₃ ((u + r) % p)) := by
-    intro u hu
-    have hmod : u % Nat.gcd p r = ((u + r) % p) % Nat.gcd p r := by
-      have hd_p : Nat.gcd p r ∣ p := Nat.gcd_dvd_left p r
-      have hd_r : Nat.gcd p r ∣ r := Nat.gcd_dvd_right p r
-      have h1 : ((u + r) % p) % Nat.gcd p r = (u + r) % Nat.gcd p r :=
-        Nat.mod_mod_of_dvd (u + r) hd_p
-      rcases hd_r with ⟨kr, hkr⟩
-      let g := Nat.gcd p r
-      have hg_eq : g = Nat.gcd p r := rfl
-      have h2 : (u + r) % g = u % g := by
-        have heq_r : r = kr * g := by
-          calc r = Nat.gcd p r * kr := hkr
-            _ = kr * g := by rw [hg_eq, Nat.mul_comm]
-        rw [heq_r]
-        exact Nat.add_mul_mod_self_right u kr g
-      exact (h1.trans h2).symm
-    exact ⟨fun h => hC₃_gcd u ((u + r) % p) hu (Nat.mod_lt _ hp_pos) hmod h,
-           fun h => hC₃_step u hu h⟩
+  have hC₃_add := cyclic_sub_to_add hp_pos hC₃_step
+  have hC₃_iff_next : ∀ u : Nat, u < p → (C₃ u ↔ C₃ ((u + r) % p)) :=
+    fun u hu => ⟨hC₃_add u hu, hC₃_step u hu⟩
   rcases hb3.2 with ⟨xw, hxw, yw, hyw, hrelw, ⟨hx_st, hy_c3⟩ | ⟨hx_c3, hy_st⟩⟩
   · have hyr_lt : yw + r < L := by dsimp [L, d2n, r]; omega
     have hCy : C₃ (yw % p) := ⟨Nat.mod_lt _ hp_pos, fun _ => (hY_mod yw (by omega)).mp hy_c3⟩
@@ -292,7 +182,7 @@ private theorem three_cross_staggered_right {mX mY q dstar : Nat}
     have hidx_x : (⟨d2n + (yw + r), by dsimp [L, d2n] at hyr_lt ⊢; omega⟩ : Fin mX) = ⟨xw, hxw⟩ :=
       Fin.ext (by dsimp [d2n, r]; omega)
     rw [hidx_x, hx_st] at hX_xw
-    exact sym_star_ne_col_up hX_xw
+    exact Sym.star_ne_col hX_xw
   · have hyr_lt : yw + r < L := by dsimp [L, d2n, r]; omega
     have hidx_x : (⟨d2n + (yw + r), by dsimp [L, d2n] at hyr_lt ⊢; omega⟩ : Fin mX) = ⟨xw, hxw⟩ :=
       Fin.ext (by dsimp [d2n, r]; omega)
@@ -309,7 +199,7 @@ private theorem three_cross_staggered_right {mX mY q dstar : Nat}
     have hYw_c3 : Y ⟨yw, hyw⟩ = .col c₃ :=
       (hY_mod yw (by omega)).mpr (hCy.2 (by have := Nat.mod_lt yw hp_pos; omega))
     rw [hy_st] at hYw_c3
-    exact sym_star_ne_col_up hYw_c3
+    exact Sym.star_ne_col hYw_c3
 
 /-- **Universal Staggered `3`-Cross Push Lemma**:
     If `S(d1)[c1]`, `S(d2)[c2]`, `S(d3)[c3]` (`d1 < d2 < d3`) block three distinct colours

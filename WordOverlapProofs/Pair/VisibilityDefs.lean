@@ -59,6 +59,15 @@ theorem Sym.toFin_injective {q : Nat} {a b : Sym q} (h : a.toFin = b.toFin) : a 
       omega
     | qmark => rfl
 
+theorem Sym.col_inj {q : Nat} {c₁ c₂ : Fin q} (h : (Sym.col c₁ : Sym q) = .col c₂) : c₁ = c₂ := by
+  cases h; rfl
+
+theorem Sym.star_ne_col {q : Nat} {c : Fin q} (h : (Sym.star : Sym q) = .col c) : False := by
+  cases h
+
+theorem Sym.col_ne_star {q : Nat} {c : Fin q} (h : (Sym.col c : Sym q) = .star) : False := by
+  cases h
+
 /-- Embed a partial word `PWord m q` as a total word `Word m (q + 2)`. -/
 def PWord.toWord {m q : Nat} (X : PWord m q) : Word m (q + 2) :=
   fun i => (X i).toFin
@@ -117,6 +126,16 @@ theorem fullMatch1_of_dvd {m q : Nat} {X : PWord m q} {d p : Nat}
   rw [fullMatch1_iff_hasPeriod] at hd ⊢
   exact hasPeriod_of_dvd hd hdvd
 
+theorem FullMatch1.reverse {m q p : Nat} {X : PWord m q} (hfm : FullMatch1 X p) :
+    FullMatch1 X.reverse p := by
+  intro j hj
+  dsimp [PWord.reverse]
+  have heq := hfm (m - 1 - (j + p)) (by omega)
+  have h1 : (⟨m - 1 - (j + p) + p, by omega⟩ : Fin m) = ⟨m - 1 - j, by omega⟩ :=
+    Fin.ext (by dsimp; omega)
+  rw [h1] at heq
+  exact heq.symm
+
 /-- Self-shift `XX(s)` blocks colour `c` in `X` (`0 < s < m`, `?`-free window,
     all pairs either equal or `(*, c)`/`(c, *)`, and at least one `(*, c)`/`(c, *)` pair). -/
 def Blocks1 {m q : Nat} (X : PWord m q) (c : Fin q) (s : Nat) : Prop :=
@@ -141,6 +160,33 @@ theorem blocks1_pair_rel {m q : Nat} {X : PWord m q} {c : Fin q} {s : Nat}
       (X ⟨j, by omega⟩ = .star ∧ X ⟨j + s, hj⟩ = .col c) ∨
       (X ⟨j, by omega⟩ = .col c ∧ X ⟨j + s, hj⟩ = .star) :=
   (hb.2.2.1 j hj).2.2
+
+theorem blocks1_reverse {m q s : Nat} {X : PWord m q} {c : Fin q}
+    (hb : Blocks1 X c s) : Blocks1 X.reverse c s := by
+  refine ⟨hb.1, hb.2.1, ?_, ?_⟩
+  · intro j hj
+    have hrel := hb.2.2.1 (m - 1 - s - j) (by omega)
+    dsimp [PWord.reverse]
+    have ha : (⟨m - 1 - j, by omega⟩ : Fin m) = ⟨(m - 1 - s - j) + s, by omega⟩ :=
+      Fin.ext (by dsimp; omega)
+    have hb_idx : (⟨m - 1 - (j + s), by omega⟩ : Fin m) = ⟨m - 1 - s - j, by omega⟩ :=
+      Fin.ext (by dsimp; omega)
+    rw [ha, hb_idx]
+    rcases hrel with ⟨hnq1, hnq2, hcase⟩
+    refine ⟨hnq2, hnq1, ?_⟩
+    rcases hcase with heq | ⟨hst, hc⟩ | ⟨hc, hst⟩
+    · exact Or.inl heq.symm
+    · exact Or.inr (Or.inr ⟨hc, hst⟩)
+    · exact Or.inr (Or.inl ⟨hst, hc⟩)
+  · rcases hb.2.2.2 with ⟨j, hj, hw⟩
+    refine ⟨m - 1 - s - j, by omega, ?_⟩
+    dsimp [PWord.reverse]
+    have ha : (⟨m - 1 - (m - 1 - s - j), by omega⟩ : Fin m) = ⟨j + s, hj⟩ :=
+      Fin.ext (by dsimp; omega)
+    have hb_idx : (⟨m - 1 - (m - 1 - s - j + s), by omega⟩ : Fin m) = ⟨j, by omega⟩ :=
+      Fin.ext (by dsimp; omega)
+    rw [ha, hb_idx]
+    exact hw.symm.imp And.symm And.symm
 
 /-- Minimum star boundary distance in a single word. -/
 def HasMinStarDist1 {m q : Nat} (X : PWord m q) (dstar : Nat) : Prop :=
@@ -219,6 +265,144 @@ inductive StarConn {mX mY q : Nat} (X : PWord mX q) (Y : PWord mY q) :
   | refl (u : VSlot mX mY) : pairAt X Y u = .star → StarConn X Y u u
   | step {u v w : VSlot mX mY} : StarConn X Y u v → FullMatchEdge X Y v w →
       pairAt X Y w = .star → StarConn X Y u w
+
+/-! ### Shared Swap and Reversal Primitives -/
+
+/-- Swap the word sides of a slot (`Fin mX ⊕ Fin mY ↦ Fin mY ⊕ Fin mX`). -/
+def VSlot.swap {mX mY : Nat} : VSlot mX mY → VSlot mY mX
+  | .inl i => .inr i
+  | .inr j => .inl j
+
+@[simp]
+theorem VSlot.swap_invol {mX mY : Nat} (u : VSlot mX mY) : u.swap.swap = u := by
+  cases u <;> rfl
+
+theorem pairAt_swap {mX mY q : Nat} (X : PWord mX q) (Y : PWord mY q) (u : VSlot mX mY) :
+    pairAt Y X u.swap = pairAt X Y u := by
+  cases u <;> rfl
+
+theorem vslotDist2_swap {mX mY : Nat} (u : VSlot mX mY) :
+    vslotDist2 mY mX u.swap = vslotDist2 mX mY u := by
+  cases u <;> rfl
+
+theorem FullMatchCross.swap {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
+    {delta : Int} (hfc : FullMatchCross X Y delta) : FullMatchCross Y X (-delta) :=
+  ⟨fun heq hd0 => hfc.1 heq.symm (by omega),
+   fun y hy x hx hrel => (hfc.2 x hx y hy (by omega)).symm⟩
+
+theorem FullMatchEdge.symm {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
+    {u v : VSlot mX mY} (h : FullMatchEdge X Y u v) : FullMatchEdge X Y v u := by
+  rcases h with ⟨i₁, i₂, p, hp0, hfm, hi, hp⟩ | ⟨j₁, j₂, p, hp0, hfm, hj, hp⟩ |
+      ⟨i, j, delta, hfc, hrel, hp⟩
+  · exact Or.inl ⟨i₁, i₂, p, hp0, hfm, hi, hp.symm.imp And.symm And.symm⟩
+  · exact Or.inr (Or.inl ⟨j₁, j₂, p, hp0, hfm, hj, hp.symm.imp And.symm And.symm⟩)
+  · exact Or.inr (Or.inr ⟨i, j, delta, hfc, hrel, hp.symm.imp And.symm And.symm⟩)
+
+theorem FullMatchEdge.swap {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
+    {u v : VSlot mX mY} (h : FullMatchEdge X Y u v) : FullMatchEdge Y X u.swap v.swap := by
+  rcases h with ⟨i₁, i₂, p, hp0, hfm, hi, ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩⟩ |
+      ⟨j₁, j₂, p, hp0, hfm, hj, ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩⟩ |
+      ⟨i, j, delta, hfc, hrel, ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩⟩
+  · exact Or.inr (Or.inl ⟨i₁, i₂, p, hp0, hfm, hi, Or.inl ⟨rfl, rfl⟩⟩)
+  · exact Or.inr (Or.inl ⟨i₁, i₂, p, hp0, hfm, hi, Or.inr ⟨rfl, rfl⟩⟩)
+  · exact Or.inl ⟨j₁, j₂, p, hp0, hfm, hj, Or.inl ⟨rfl, rfl⟩⟩
+  · exact Or.inl ⟨j₁, j₂, p, hp0, hfm, hj, Or.inr ⟨rfl, rfl⟩⟩
+  · exact Or.inr (Or.inr ⟨j, i, -delta, hfc.swap, by omega, Or.inr ⟨rfl, rfl⟩⟩)
+  · exact Or.inr (Or.inr ⟨j, i, -delta, hfc.swap, by omega, Or.inl ⟨rfl, rfl⟩⟩)
+
+theorem HasMinStarDist2.swap {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
+    (hmin : HasMinStarDist2 X Y dstar) : HasMinStarDist2 Y X dstar :=
+  ⟨let ⟨v, hst, hd⟩ := hmin.1
+   ⟨v.swap, by rw [pairAt_swap]; exact hst, by rw [vslotDist2_swap]; exact hd⟩,
+   fun v hv => by
+     have := hmin.2 v.swap (by rw [pairAt_swap Y X]; exact hv)
+     rwa [vslotDist2_swap] at this⟩
+
+theorem Reach2.swap {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
+    {u : VSlot mX mY} (hr : Reach2 X Y dstar u) : Reach2 Y X dstar u.swap := by
+  induction hr with
+  | shell a hnq hle =>
+    exact Reach2.shell a.swap (by rw [pairAt_swap]; exact hnq) (by rw [vslotDist2_swap]; exact hle)
+  | step a b _ he hnq ih =>
+    exact Reach2.step a.swap b.swap ih he.swap (by rw [pairAt_swap]; exact hnq)
+
+theorem StarConn.swap {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
+    {u v : VSlot mX mY} (hc : StarConn X Y u v) : StarConn Y X u.swap v.swap := by
+  induction hc with
+  | refl h => exact StarConn.refl _ (by rw [pairAt_swap]; exact h)
+  | step _ he hw ih => exact StarConn.step ih he.swap (by rw [pairAt_swap]; exact hw)
+
+/-- Reverse a slot index within its own word. -/
+def VSlot.rev {mX mY : Nat} : VSlot mX mY → VSlot mX mY
+  | .inl i => .inl ⟨mX - 1 - i.val, by omega⟩
+  | .inr j => .inr ⟨mY - 1 - j.val, by omega⟩
+
+@[simp]
+theorem VSlot.rev_invol {mX mY : Nat} (u : VSlot mX mY) : u.rev.rev = u := by
+  cases u with
+  | inl i => exact congrArg Sum.inl (Fin.ext (by dsimp; omega))
+  | inr j => exact congrArg Sum.inr (Fin.ext (by dsimp; omega))
+
+theorem pairAt_rev {mX mY q : Nat} (X : PWord mX q) (Y : PWord mY q) (u : VSlot mX mY) :
+    pairAt X.reverse Y.reverse u.rev = pairAt X Y u := by
+  cases u with
+  | inl i =>
+    change X ⟨mX - 1 - (mX - 1 - i.val), _⟩ = X i
+    exact congrArg X (Fin.ext (by dsimp; omega))
+  | inr j =>
+    change Y ⟨mY - 1 - (mY - 1 - j.val), _⟩ = Y j
+    exact congrArg Y (Fin.ext (by dsimp; omega))
+
+theorem vslotDist2_rev {mX mY : Nat} (u : VSlot mX mY) :
+    vslotDist2 mX mY u.rev = vslotDist2 mX mY u := by
+  cases u <;> exact slotDist_reverse _
+
+theorem FullMatchCross.rev {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
+    {delta : Int} (hfc : FullMatchCross X Y delta) :
+    FullMatchCross X.reverse Y.reverse ((mX : Int) - (mY : Int) - delta) :=
+  ⟨fun heq hd0 => hfc.1 heq (by omega),
+   fun x hx y hy hrel => hfc.2 (mX - 1 - x) (by omega) (mY - 1 - y) (by omega) (by omega)⟩
+
+theorem FullMatchEdge.rev {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
+    {u v : VSlot mX mY} (h : FullMatchEdge X Y u v) :
+    FullMatchEdge X.reverse Y.reverse u.rev v.rev := by
+  rcases h with ⟨i₁, i₂, p, hp0, hfm, hi, ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩⟩ |
+      ⟨j₁, j₂, p, hp0, hfm, hj, ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩⟩ |
+      ⟨i, j, delta, hfc, hrel, ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩⟩
+  · exact Or.inl ⟨⟨mX - 1 - i₂.val, by omega⟩, ⟨mX - 1 - i₁.val, by omega⟩, p, hp0, hfm.reverse,
+      by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩
+  · exact Or.inl ⟨⟨mX - 1 - i₂.val, by omega⟩, ⟨mX - 1 - i₁.val, by omega⟩, p, hp0, hfm.reverse,
+      by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩
+  · exact Or.inr (Or.inl ⟨⟨mY - 1 - j₂.val, by omega⟩, ⟨mY - 1 - j₁.val, by omega⟩, p, hp0, hfm.reverse,
+      by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩)
+  · exact Or.inr (Or.inl ⟨⟨mY - 1 - j₂.val, by omega⟩, ⟨mY - 1 - j₁.val, by omega⟩, p, hp0, hfm.reverse,
+      by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩)
+  · exact Or.inr (Or.inr ⟨⟨mX - 1 - i.val, by omega⟩, ⟨mY - 1 - j.val, by omega⟩,
+      (mX : Int) - (mY : Int) - delta, hfc.rev, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩)
+  · exact Or.inr (Or.inr ⟨⟨mX - 1 - i.val, by omega⟩, ⟨mY - 1 - j.val, by omega⟩,
+      (mX : Int) - (mY : Int) - delta, hfc.rev, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩)
+
+theorem HasMinStarDist2.rev {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
+    (hmin : HasMinStarDist2 X Y dstar) : HasMinStarDist2 X.reverse Y.reverse dstar :=
+  ⟨let ⟨v, hst, hd⟩ := hmin.1
+   ⟨v.rev, by rw [pairAt_rev]; exact hst, by rw [vslotDist2_rev]; exact hd⟩,
+   fun v hv => by
+     have := hmin.2 v.rev (by rw [← pairAt_rev X Y v.rev, v.rev_invol]; exact hv)
+     rwa [vslotDist2_rev] at this⟩
+
+theorem Reach2.rev {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
+    {u : VSlot mX mY} (hr : Reach2 X Y dstar u) : Reach2 X.reverse Y.reverse dstar u.rev := by
+  induction hr with
+  | shell a hnq hle =>
+    exact Reach2.shell a.rev (by rw [pairAt_rev]; exact hnq) (by rw [vslotDist2_rev]; exact hle)
+  | step a b _ he hnq ih =>
+    exact Reach2.step a.rev b.rev ih he.rev (by rw [pairAt_rev]; exact hnq)
+
+theorem StarConn.rev {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
+    {u v : VSlot mX mY} (hc : StarConn X Y u v) : StarConn X.reverse Y.reverse u.rev v.rev := by
+  induction hc with
+  | refl h => exact StarConn.refl _ (by rw [pairAt_rev]; exact h)
+  | step _ he hw ih => exact StarConn.step ih he.rev (by rw [pairAt_rev]; exact hw)
 
 /-! ### Elementary Minimal-Witness Helper -/
 

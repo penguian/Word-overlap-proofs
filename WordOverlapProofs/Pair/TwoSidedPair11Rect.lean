@@ -5,7 +5,6 @@
   zero `sorry`, zero `axiom`, and zero `maxHeartbeats` overrides.
 -/
 import WordOverlapProofs.Pair.TwoSidedMultiDefs
-import WordOverlapProofs.Pair.SingleStarClose
 import WordOverlapProofs.Pair.VisibilityBridge
 
 namespace WordOverlapProofs.Pair

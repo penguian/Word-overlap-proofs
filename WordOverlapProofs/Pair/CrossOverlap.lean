@@ -10,8 +10,6 @@
 
   Zero external dependencies (Lean 4 core only), zero `sorry`.
 -/
-import WordOverlapProofs.Pair.VisibilityBridge
-import WordOverlapProofs.Pair.UniversalPush
 import WordOverlapProofs.Pair.OneWord2HMin
 
 namespace WordOverlapProofs.Pair
@@ -25,11 +23,9 @@ theorem blocks1_ge_dstar_add_one_of_two {m q dstar s₁ s₂ : Nat} {W : PWord m
     (h12 : c₁ ≠ c₂) (hb₁ : Blocks1 W c₁ s₁) (hb₂ : Blocks1 W c₂ s₂) :
     dstar + 1 ≤ s₁ ∧ dstar + 1 ≤ s₂ := by
   by_cases hlt₁ : s₁ < s₂
-  · have hs1 := xx_push_lemma hb₁ hb₂ h12 hlt₁ hmin
-    omega
+  · have hs1 := xx_push_lemma hb₁ hb₂ h12 hlt₁ hmin; omega
   · by_cases hlt₂ : s₂ < s₁
-    · have hs2 := xx_push_lemma hb₂ hb₁ h12.symm hlt₂ hmin
-      omega
+    · have hs2 := xx_push_lemma hb₂ hb₁ h12.symm hlt₂ hmin; omega
     · have heq : s₁ = s₂ := by omega
       subst heq
       exact absurd (blocks1_same_shift_eq_col hb₁ hb₂) h12
@@ -50,7 +46,6 @@ theorem starConn_exists_star_cross {mX mY q : Nat} {X : PWord mX q} {Y : PWord m
       X i = .star ∧ Y j = .star := by
   rcases hx with ⟨i₀, hi₀⟩
   rcases hy with ⟨j₀, hj₀⟩
-  have hc := hsconn (.inl i₀) (.inr j₀) hi₀ hj₀
   have aux : ∀ {v : VSlot mX mY}, StarConn X Y (.inl i₀) v →
       (∃ j : Fin mY, v = .inr j) →
       ∃ (delta : Int) (i : Fin mX) (j : Fin mY),
@@ -58,32 +53,23 @@ theorem starConn_exists_star_cross {mX mY q : Nat} {X : PWord mX q} {Y : PWord m
         X i = .star ∧ Y j = .star := by
     intro v hsc
     induction hsc with
-    | refl _ =>
-      rintro ⟨j, hj⟩
-      cases hj
+    | refl _ => rintro ⟨_, hj⟩; cases hj
     | @step b _ hsc_b hedge hwc ih =>
       rintro ⟨j, rfl⟩
       cases b with
       | inl i =>
         have hbi : X i = .star := starConn_dst_star hsc_b
-        have hcj : Y j = .star := hwc
         rcases hedge with ⟨_, _, _, _, _, _, ⟨_, h⟩ | ⟨_, h⟩⟩ |
             ⟨_, _, _, _, _, _, ⟨h, _⟩ | ⟨h, _⟩⟩ |
-            ⟨i', j', delta, hfc, hrel, hpair⟩
+            ⟨i', j', delta, hfc, hrel, ⟨hi, hj⟩ | ⟨h1, _⟩⟩
         · cases h
         · cases h
         · cases h
         · cases h
-        · rcases hpair with ⟨hi, hj⟩ | ⟨h1, _⟩
-          · have hii : i' = i := Sum.inl.inj hi.symm
-            have hjj : j' = j := Sum.inr.inj hj.symm
-            subst hii
-            subst hjj
-            exact ⟨delta, i', j', hfc, hrel, hbi, hcj⟩
-          · cases h1
-      | inr jb =>
-        exact ih ⟨jb, rfl⟩
-  exact aux hc ⟨j₀, rfl⟩
+        · cases hi; cases hj; exact ⟨delta, i, j, hfc, hrel, hbi, hwc⟩
+        · cases h1
+      | inr jb => exact ih ⟨jb, rfl⟩
+  exact aux (hsconn (.inl i₀) (.inr j₀) hi₀ hj₀) ⟨j₀, rfl⟩
 
 /-! ### Short-Period No-Go Along `*`-Aligning Cross-Shifts -/
 
@@ -94,55 +80,12 @@ theorem fullMatch1_no_short_period_of_star {L q dstar p : Nat} {V : PWord L q}
     (hstar : ∃ k : Fin L, V k = .star)
     (hp0 : 0 < p) (hp_le : p ≤ dstar) (hfm : FullMatch1 V p) : False := by
   rcases hstar with ⟨k₀, hk₀⟩
-  have hperiod : ∀ (k : Nat) (hk : k < L),
-      V ⟨k, hk⟩ = V ⟨k % p, by
-        have hlt := Nat.mod_lt k hp0
-        have hdk := hmin k₀ hk₀
-        dsimp [slotDist] at hdk
-        omega⟩ := by
-    intro k
-    induction k using Nat.strongRecOn with
-    | ind k ih =>
-      intro hk
-      by_cases hlt : k < p
-      · have hmod : k % p = k := Nat.mod_eq_of_lt hlt
-        have hidx : (⟨k % p, by
-            have hlt' := Nat.mod_lt k hp0
-            have hdk := hmin k₀ hk₀
-            dsimp [slotDist] at hdk
-            omega⟩ : Fin L) = ⟨k, hk⟩ := Fin.ext (by dsimp; exact hmod)
-        rw [hidx]
-      · have hstep := hfm (k - p) (by omega)
-        have hidx1 : (⟨k - p + p, by omega⟩ : Fin L) = ⟨k, hk⟩ := Fin.ext (by dsimp; omega)
-        rw [hidx1] at hstep
-        have hih := ih (k - p) (by omega) (by omega)
-        have hmod_eq : (k - p) % p = k % p := by
-          have h := Nat.add_mod_right (k - p) p
-          have hadd : k - p + p = k := by omega
-          rw [hadd] at h
-          exact h.symm
-        have hidx2 : (⟨(k - p) % p, by
-            have hlt' := Nat.mod_lt (k - p) hp0
-            have hdk := hmin k₀ hk₀
-            dsimp [slotDist] at hdk
-            omega⟩ : Fin L) =
-            ⟨k % p, by
-              have hlt' := Nat.mod_lt k hp0
-              have hdk := hmin k₀ hk₀
-              dsimp [slotDist] at hdk
-              omega⟩ := Fin.ext (by dsimp; exact hmod_eq)
-        rw [hidx2] at hih
-        exact hstep.symm.trans hih
   have hdk := hmin k₀ hk₀
-  dsimp [slotDist] at hdk
-  have hr_lt : k₀.val % p < L := by
-    have := Nat.mod_lt k₀.val hp0
-    omega
-  have hr_st : V ⟨k₀.val % p, hr_lt⟩ = .star := by
-    rw [← hperiod k₀.val k₀.isLt]
-    exact hk₀
-  have hrm := hmin ⟨k₀.val % p, hr_lt⟩ hr_st
-  have hlt := Nat.mod_lt k₀.val hp0
+  have hlt : k₀.val % p < L := by have := Nat.mod_lt k₀.val hp0; dsimp [slotDist] at hdk; omega
+  have heq := hasPeriod_eq_of_mod_eq ((fullMatch1_iff_hasPeriod V p).mp hfm)
+    k₀ ⟨k₀.val % p, hlt⟩ (Nat.mod_mod k₀.val p).symm
+  have hrm := hmin ⟨k₀.val % p, hlt⟩ ((Sym.toFin_injective heq).symm.trans hk₀)
+  have hmod_lt := Nat.mod_lt k₀.val hp0
   dsimp [slotDist] at hrm
   omega
 
