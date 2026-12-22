@@ -1,6 +1,17 @@
 /-
-  Universal 1-colour `Blocks` transfer (`universal_blocks_transfer`) and
-  single-word `SelfBlocks` helpers (`blocks2_diag_to_blocks1`, `selfBlocks_prefix_transfer`).
+  Purpose:
+    Universal one-colour blocking transfer across word pairs sharing matching
+    prefix and suffix windows, plus single-word self-blocking projection helpers.
+
+  Main exports:
+    - `leftSpan`, `rightSpan`
+    - `universal_blocks_transfer`
+    - `blocks_diag_to_selfBlocks`, `selfBlocks_prefix_transfer`
+
+  Key idea:
+    Follow a `ShellReach2` path from a colour occurrence to the boundary shell
+    to extract a blocking window anchored near one end, then copy it across
+    matching prefix/suffix windows.
 
   Zero external dependencies (Lean 4 core only), zero `sorry`, zero `axiom`.
 -/
@@ -10,10 +21,12 @@ namespace WordOverlapProofs.Pair
 
 /-! ### Left/Right Window Shifts -/
 
+/-- Distance from a pair position to the left end of its own word. -/
 def leftSpan (mX mY : Nat) : PairPos mX mY → Nat
   | .inl i => i.val
   | .inr j => j.val
 
+/-- Distance from a pair position to the right end of its own word. -/
 def rightSpan (mX mY : Nat) : PairPos mX mY → Nat
   | .inl i => mX - 1 - i.val
   | .inr j => mY - 1 - j.val
@@ -73,7 +86,7 @@ private theorem r1BP_symm {q : Nat} {a b : MaskedSym q} {c : Fin q} (h : R1BP a 
     (fun h12 => h12.elim (fun ⟨x, y⟩ => Or.inr (Or.inr ⟨y, x⟩))
                           (fun ⟨x, y⟩ => Or.inr (Or.inl ⟨y, x⟩)))
 
-private theorem fullMatchEdge_shiftLeft {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+private theorem overlapEdge_shiftLeft {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     {u v : PairPos mX mY} (he : OverlapEdge X Y u v) {k : Nat}
     (hu : k ≤ leftSpan mX mY u) (hv : k ≤ leftSpan mX mY v) :
     pairAt X Y (shiftLeft u k hu) = pairAt X Y (shiftLeft v k hv) := by
@@ -96,7 +109,7 @@ private theorem fullMatchEdge_shiftLeft {mX mY q : Nat} {X : MaskedWord mX q} {Y
       | exact hfc.2 (i.val - k) (by omega) (j.val - k) (by omega) (by omega)
       | exact (hfc.2 (i.val - k) (by omega) (j.val - k) (by omega) (by omega)).symm }
 
-private theorem starConn_shiftLeft {mX mY q L_S : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+private theorem targetConn_shiftLeft {mX mY q L_S : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     (hminL : ∀ w : PairPos mX mY, pairAt X Y w = .target → L_S ≤ leftSpan mX mY w)
     {u v : PairPos mX mY} (hsc : TargetConn X Y u v) {k : Nat} (hk : k ≤ L_S)
     (hu : k ≤ leftSpan mX mY u) (hv : k ≤ leftSpan mX mY v) :
@@ -105,22 +118,22 @@ private theorem starConn_shiftLeft {mX mY q L_S : Nat} {X : MaskedWord mX q} {Y 
   | refl _ => rfl
   | @step b c hcb he _ ih =>
     have hb : k ≤ leftSpan mX mY b := Nat.le_trans hk (hminL b hcb.dst_target)
-    exact (ih hb).trans (fullMatchEdge_shiftLeft he hb hv)
+    exact (ih hb).trans (overlapEdge_shiftLeft he hb hv)
 
-private theorem fullMatchEdge_shiftRight {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+private theorem overlapEdge_shiftRight {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     {u v : PairPos mX mY} (he : OverlapEdge X Y u v) {k : Nat}
     (hu : k ≤ rightSpan mX mY u) (hv : k ≤ rightSpan mX mY v) :
     pairAt X Y (shiftRight u k hu) = pairAt X Y (shiftRight v k hv) := by
   rw [pairAt_shiftRight_eq, pairAt_shiftRight_eq]
-  exact fullMatchEdge_shiftLeft he.rev (by rw [leftLen_rev]; exact hu) (by rw [leftLen_rev]; exact hv)
+  exact overlapEdge_shiftLeft he.rev (by rw [leftLen_rev]; exact hu) (by rw [leftLen_rev]; exact hv)
 
-private theorem starConn_shiftRight {mX mY q R_S : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+private theorem targetConn_shiftRight {mX mY q R_S : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     (hminR : ∀ w : PairPos mX mY, pairAt X Y w = .target → R_S ≤ rightSpan mX mY w)
     {u v : PairPos mX mY} (hsc : TargetConn X Y u v) {k : Nat} (hk : k ≤ R_S)
     (hu : k ≤ rightSpan mX mY u) (hv : k ≤ rightSpan mX mY v) :
     pairAt X Y (shiftRight u k hu) = pairAt X Y (shiftRight v k hv) := by
   rw [pairAt_shiftRight_eq, pairAt_shiftRight_eq]
-  exact starConn_shiftLeft
+  exact targetConn_shiftLeft
     (fun w hw => by
       have := hminR w.rev (by rw [← pairAt_rev X Y w.rev, w.rev_invol]; exact hw)
       rwa [← leftLen_rev, w.rev_invol] at this)
@@ -139,7 +152,7 @@ private def WinLR {mX mY q L_S R_S : Nat} (X : MaskedWord mX q) (Y : MaskedWord 
     R1BP (pairAt X Y (shiftRight s_R k (Nat.le_trans hkR hsR)))
          (pairAt X Y (shiftRight u k hku)) c)
 
-private theorem blocks2_exists_winLR {mX mY q L_S R_S : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+private theorem blocks_exists_winLR {mX mY q L_S R_S : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     {s_L s_R : PairPos mX mY} (hsL_st : pairAt X Y s_L = .target) (hsR_st : pairAt X Y s_R = .target)
     (hsL : L_S ≤ leftSpan mX mY s_L) (hsR : R_S ≤ rightSpan mX mY s_R)
     (hminL : ∀ w : PairPos mX mY, pairAt X Y w = .target → L_S ≤ leftSpan mX mY w)
@@ -156,11 +169,11 @@ private theorem blocks2_exists_winLR {mX mY q L_S R_S : Nat} {X : MaskedWord mX 
     ⟨hu_c,
      fun k hkL hku => by
        have hkw : k ≤ leftSpan mX mY w := Nat.le_trans hkL (hminL w hw_st)
-       rw [starConn_shiftLeft hminL (hsconn s_L w hsL_st hw_st) hkL (Nat.le_trans hkL hsL) hkw]
+       rw [targetConn_shiftLeft hminL (hsconn s_L w hsL_st hw_st) hkL (Nat.le_trans hkL hsL) hkw]
        exact hL k hkw hku,
      fun k hkR hku => by
        have hkw : k ≤ rightSpan mX mY w := Nat.le_trans hkR (hminR w hw_st)
-       rw [starConn_shiftRight hminR (hsconn s_R w hsR_st hw_st) hkR (Nat.le_trans hkR hsR) hkw]
+       rw [targetConn_shiftRight hminR (hsconn s_R w hsR_st hw_st) hkR (Nat.le_trans hkR hsR) hkw]
        exact hR k hkw hku⟩
   have win_b1 : ∀ {m : Nat} {W : MaskedWord m q} {s : Nat}, SelfBlocks W c s →
       ∀ (emb : Fin m → PairPos mX mY),
@@ -172,7 +185,7 @@ private theorem blocks2_exists_winLR {mX mY q L_S R_S : Nat} {X : MaskedWord mX 
         ∃ u : PairPos mX mY, WinLR X Y s_L s_R hsL hsR c u := by
     intro m W s hbw emb hp hl hr hsL' hsR'
     have rel_b1 : ∀ (a b : Fin m), b.val = a.val + s → R1BP (W a) (W b) c := fun a b h => by
-      have r := blocks1_pair_rel hbw (j := a.val) (by omega)
+      have r := selfBlocks_pair_rel hbw (j := a.val) (by omega)
       rwa [(Fin.ext h.symm : (⟨a.val + s, by omega⟩ : Fin m) = b)] at r
     rcases hbw.2.2.2 with ⟨j, hj, ⟨hst, hc⟩ | ⟨hc, hst⟩⟩
     · exact ⟨emb ⟨j + s, hj⟩, mk_win (emb ⟨j, by omega⟩) (emb ⟨j + s, hj⟩)
@@ -200,7 +213,7 @@ private theorem blocks2_exists_winLR {mX mY q L_S R_S : Nat} {X : MaskedWord mX 
           rw [shiftRight_eq_add, shiftRight_eq_add]
           exact r1BP_symm (hbc.1 (x + k) (by dsimp [rightSpan] at hku; omega) (y + k) (by dsimp [rightSpan] at hkw; omega) (by dsimp [rightSpan] at hkw hku; omega)).2.2)⟩
 
-private theorem reach2_winLR_to_boundary {mX mY q dstar L_S R_S : Nat}
+private theorem shellReach2_winLR_to_boundary {mX mY q dstar L_S R_S : Nat}
     {X : MaskedWord mX q} {Y : MaskedWord mY q}
     {s_L s_R : PairPos mX mY} (hsL : L_S ≤ leftSpan mX mY s_L) (hsR : R_S ≤ rightSpan mX mY s_R)
     (hdL : dstar ≤ L_S) (hdR : dstar ≤ R_S) {c : Fin q}
@@ -213,11 +226,11 @@ private theorem reach2_winLR_to_boundary {mX mY q dstar L_S R_S : Nat}
   | step a b _ he _ ih =>
     by_cases hbd : leftSpan mX mY b ≤ L_S ∨ rightSpan mX mY b ≤ R_S
     · exact ⟨b, hW, hbd⟩
-    · refine ih ⟨(fullMatchEdge_eq he).trans hW.1, fun k hkL hka => ?_, fun k hkR hka => ?_⟩
+    · refine ih ⟨(overlapEdge_eq he).trans hW.1, fun k hkL hka => ?_, fun k hkR hka => ?_⟩
       · have hkb : k ≤ leftSpan mX mY b := by omega
-        rw [fullMatchEdge_shiftLeft he hka hkb]; exact hW.2.1 k hkL hkb
+        rw [overlapEdge_shiftLeft he hka hkb]; exact hW.2.1 k hkL hkb
       · have hkb : k ≤ rightSpan mX mY b := by omega
-        rw [fullMatchEdge_shiftRight he hka hkb]; exact hW.2.2 k hkR hkb
+        rw [overlapEdge_shiftRight he hka hkb]; exact hW.2.2 k hkR hkb
 
 /-! ### Alignment and `universal_blocks_transfer` -/
 
@@ -253,7 +266,7 @@ private theorem align_same_any {m q : Nat} {W : MaskedWord m q} {c : Fin q}
     have : ia = ib := Fin.ext heq; subst this; rw [ha] at hb; cases hb
   by_cases hlt : ia.val < ib.val
   · exact ⟨ib.val - ia.val, align_same_lt hnq hlt ha hb hL hR⟩
-  · have hr := blocks1_reverse (align_same_lt (W := W.reverse)
+  · have hr := selfBlocks_reverse (align_same_lt (W := W.reverse)
       (fun i => hnq ⟨m - 1 - i.val, by omega⟩)
       (ia := ⟨m - 1 - ia.val, by omega⟩) (ib := ⟨m - 1 - ib.val, by omega⟩)
       (by dsimp; omega)
@@ -296,7 +309,7 @@ private theorem align_cross {mX' mY' q : Nat} {X' : MaskedWord mX' q} {Y' : Mask
     rwa [(Fin.ext (by dsimp; omega) : (⟨ia.val + (x - ia.val), by omega⟩ : Fin mX') = ⟨x, hx⟩),
          (Fin.ext (by dsimp [d] at *; omega) : (⟨jb.val + (x - ia.val), by omega⟩ : Fin mY') = ⟨y, hy⟩)] at hr
 
-private theorem align_makes_blocks2 {mX' mY' q : Nat} {X' : MaskedWord mX' q} {Y' : MaskedWord mY' q}
+private theorem align_makes_blocks {mX' mY' q : Nat} {X' : MaskedWord mX' q} {Y' : MaskedWord mY' q}
     {c : Fin q} (hnq : ∀ u : PairPos mX' mY', pairAt X' Y' u ≠ .hole)
     {a b : PairPos mX' mY'} (ha : pairAt X' Y' a = .target) (hb : pairAt X' Y' b = .col c)
     (hL : ∀ (k : Nat) (hka : k ≤ leftSpan mX' mY' a) (hkb : k ≤ leftSpan mX' mY' b),
@@ -326,7 +339,7 @@ private theorem align_makes_blocks2 {mX' mY' q : Nat} {X' : MaskedWord mX' q} {Y
         (fun k h1 h2 => by
           have h := hR k h1 h2
           rwa [shiftRight_eq_add X' Y' (.inr ja) k h1, shiftRight_eq_add X' Y' (.inl ib) k h2] at h)
-      exact Or.inr (Or.inr ⟨_, blocksCross_swap hc⟩)
+      exact Or.inr (Or.inr ⟨_, crossBlocks_swap hc⟩)
     | inr jb =>
       exact Or.inr (Or.inl (align_same_any (fun j => hnq (.inr j)) ha hb hL
         (fun k h1 h2 => by
@@ -377,7 +390,7 @@ private theorem univ_transfer_left {mX mY mX' mY' q L_S R_S M : Nat}
   have hleftL : leftSpan mX' mY' (projL v hv_ltM) = leftSpan mX mY v := by cases v <;> rfl
   have hrightR : rightSpan mX' mY' (projR s_R hsR_ltM) = rightSpan mX mY s_R := by
     cases s_R <;> (dsimp [projR, rightSpan] at hsR_ltM ⊢; omega)
-  refine align_makes_blocks2 hnq_new
+  refine align_makes_blocks hnq_new
     (a := projR s_R hsR_ltM) (b := projL v hv_ltM)
     (by rw [hpairR]; exact hsR_st) (by rw [hpairL]; exact hWv.1) ?_ ?_
   · intro k hka hkb
@@ -409,7 +422,7 @@ private theorem univ_transfer_left {mX mY mX' mY' q L_S R_S M : Nat}
       | inl i => exact hprefX (i.val - k) (by dsimp [leftSpan] at hv_ltM; omega)
       | inr j => exact hprefY (j.val - k) (by dsimp [leftSpan] at hv_ltM; omega)
     rw [hpR_sL, hpL_sL,
-        starConn_shiftLeft hminL (hsconn s_R s_L hsR_st hsL_st) hk_L hksR (Nat.le_trans hk_L hsL_ge)]
+        targetConn_shiftLeft hminL (hsconn s_R s_L hsR_st hsL_st) hk_L hksR (Nat.le_trans hk_L hsL_ge)]
     exact hWv.2.1 k hk_L hkv
   · intro k hka hkb
     have hk_R : k ≤ R_S := by rw [hrightR] at hka; omega
@@ -483,8 +496,8 @@ theorem universal_blocks_transfer
     have h := hmin.2 s_R hsR_st; cases s_R <;> (dsimp [pairPosDist, posDist] at h; dsimp [rightSpan] at hsR_eq; omega)
   have hsL_ge : L_S ≤ leftSpan mX mY s_L := Nat.le_of_eq hsL_eq.symm
   have hsR_ge : R_S ≤ rightSpan mX mY s_R := Nat.le_of_eq hsR_eq.symm
-  rcases blocks2_exists_winLR hsL_st hsR_st hsL_ge hsR_ge hminL hminR hsconn hb with ⟨u, hWu⟩
-  rcases reach2_winLR_to_boundary hsL_ge hsR_ge hdL hdR (hreach_c u hWu.1) hWu with ⟨v, hWv, hv_bd⟩
+  rcases blocks_exists_winLR hsL_st hsR_st hsL_ge hsR_ge hminL hminR hsconn hb with ⟨u, hWu⟩
+  rcases shellReach2_winLR_to_boundary hsL_ge hsR_ge hdL hdR (hreach_c u hWu.1) hWu with ⟨v, hWv, hv_bd⟩
   rcases hv_bd with hvL | hvR
   · exact univ_transfer_left hnq_new hminL hsconn hM_X' hM_X hprefX hsufX hM_Y' hM_Y hprefY hsufY
       hLR_M hsL_st hsR_st hsL_ge hsR_eq (by omega) hWv hvL
@@ -541,13 +554,13 @@ theorem universal_blocks_transfer
       (by rw [pairAt_rev]; exact hsR_st) (by rw [pairAt_rev]; exact hsL_st)
       (by rw [leftLen_rev]; exact hsR_ge) (by rw [rightLen_rev]; exact hsL_eq)
       (by rw [rightLen_rev]; omega) hWv_rev (by rw [leftLen_rev]; exact hvR)
-    have hfin := blocks2_reverse hres
+    have hfin := blocks_reverse hres
     rwa [MaskedWord.reverse_reverse, MaskedWord.reverse_reverse] at hfin
 
 /-! ### Single-Word `SelfBlocks` Helpers -/
 
 /-- Convert `Blocks W W c` on identical words into a single-word `SelfBlocks W c s`. -/
-theorem blocks2_diag_to_blocks1 {m q : Nat} {W : MaskedWord m q} {c : Fin q}
+theorem blocks_diag_to_selfBlocks {m q : Nat} {W : MaskedWord m q} {c : Fin q}
     (hb : Blocks W W c) : ∃ s, SelfBlocks W c s := by
   rcases hb with ⟨s, h⟩ | ⟨s, h⟩ | ⟨delta, h⟩
   · exact ⟨s, h⟩

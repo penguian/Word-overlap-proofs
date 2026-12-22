@@ -1,7 +1,16 @@
 /-
-  Universal Same-Word `XX`-Push Lemma (`xx_push_lemma`) and short-shift exclusion
-  helpers (`blocks1_le_sub_dstar`, `blocks1_same_shift_eq_col`) for one-word `2H_min`.
-  Zero external dependencies (Lean 4 core only), zero `sorry`.
+  Purpose:
+    Same-word blocking-shift lower bounds and short-shift exclusion for a
+    single masked word.
+
+  Main exports:
+    - `selfBlocks_le_sub_dstar`, `xx_push_lemma`, `selfBlocks_same_shift_eq_col`
+
+  Key idea:
+    Two self-blocking shifts `s₁ < s₂` for distinct colours push target symbols
+    leftward by `s₁` at every step, contradicting `posDist ≥ d*` if `s₁ ≤ d*`.
+
+  Zero external dependencies (Lean 4 core only), zero `sorry`, zero `axiom`.
 -/
 import WordOverlapProofs.Pair.MaskedWordDefs
 
@@ -11,7 +20,7 @@ namespace WordOverlapProofs.Pair
 
 /-- Any blocking self-shift `XX(s)` satisfies `s ≤ m - 1 - d*`, since its window
     must reach at least one `.target` slot (which lies at `posDist ≥ d*`). -/
-theorem blocks1_le_sub_dstar {m q dstar s : Nat} {X : MaskedWord m q} {c : Fin q}
+theorem selfBlocks_le_sub_dstar {m q dstar s : Nat} {X : MaskedWord m q} {c : Fin q}
     (hb : SelfBlocks X c s) (hmin : ∀ u : Fin m, X u = .target → dstar ≤ posDist m u) :
     s ≤ m - 1 - dstar := by
   rcases hb.2.2.2 with ⟨j, hj, ⟨hstar, _⟩ | ⟨_, hstar⟩⟩
@@ -34,7 +43,7 @@ private theorem xx_push_case_left {m q dstar s₁ s₂ : Nat} {X : MaskedWord m 
     let u' := u + s₂ - s₁
     have hu' : u' + s₁ < m := by omega
     have hu'_lt : u' < m := by omega
-    have hrel₁ := blocks1_pair_rel hb₁ hu'
+    have hrel₁ := selfBlocks_pair_rel hb₁ hu'
     have hidx_us₂ : (⟨u' + s₁, hu'⟩ : Fin m) = ⟨u + s₂, hu⟩ := Fin.ext (by dsimp [u']; omega)
     rw [hidx_us₂, hc₂] at hrel₁
     have hu'_col : X ⟨u', hu'_lt⟩ = .col c₂ := by
@@ -42,11 +51,11 @@ private theorem xx_push_case_left {m q dstar s₁ s₂ : Nat} {X : MaskedWord m 
       · exact heq
       · exact absurd (MaskedSym.col_inj hcol) hne.symm
       · exact absurd hst MaskedSym.col_ne_target
-    have hprev₁ := blocks1_pair_rel hb₁ (j := u - s₁) (by omega)
+    have hprev₁ := selfBlocks_pair_rel hb₁ (j := u - s₁) (by omega)
     have hidx_u : (⟨(u - s₁) + s₁, by omega⟩ : Fin m) = ⟨u, by omega⟩ :=
       Fin.ext (by dsimp; omega)
     rw [hidx_u, hstar] at hprev₁
-    have hprev₂ := blocks1_pair_rel hb₂ (j := u - s₁) (by omega)
+    have hprev₂ := selfBlocks_pair_rel hb₂ (j := u - s₁) (by omega)
     have hidx_u' : (⟨(u - s₁) + s₂, by omega⟩ : Fin m) = ⟨u', hu'_lt⟩ :=
       Fin.ext (by dsimp [u']; omega)
     rw [hidx_u', hu'_col] at hprev₂
@@ -75,7 +84,7 @@ theorem xx_push_lemma {m q dstar s₁ s₂ : Nat} {X : MaskedWord m q} {c₁ c�
     · have hmin_rev : ∀ w : Fin m, X.reverse w = .target → dstar ≤ posDist m w := fun w hw => by
         have := hmin ⟨m - 1 - w.val, by omega⟩ hw
         rwa [posDist_reverse] at this
-      exact xx_push_case_left (blocks1_reverse hb₁) (blocks1_reverse hb₂) hne hlt hs₁_le
+      exact xx_push_case_left (selfBlocks_reverse hb₁) (selfBlocks_reverse hb₂) hne hlt hs₁_le
         hmin_rev (m - 1 - s₂ - j) (by omega)
         (by
           change X ⟨m - 1 - (m - 1 - s₂ - j), _⟩ = .target
@@ -88,16 +97,17 @@ theorem xx_push_lemma {m q dstar s₁ s₂ : Nat} {X : MaskedWord m q} {c₁ c�
             Fin.ext (by dsimp; omega)]
           exact hcol)
 
-theorem blocks1_same_shift_eq_col {m q s : Nat} {X : MaskedWord m q} {c₁ c₂ : Fin q}
+/-- A single self-blocking shift `s` in `X` can block at most one colour. -/
+theorem selfBlocks_same_shift_eq_col {m q s : Nat} {X : MaskedWord m q} {c₁ c₂ : Fin q}
     (hb₁ : SelfBlocks X c₁ s) (hb₂ : SelfBlocks X c₂ s) : c₁ = c₂ := by
   rcases hb₁.2.2.2 with ⟨j, hj, ⟨hstar, hcol⟩ | ⟨hcol, hstar⟩⟩
-  · have h2 := blocks1_pair_rel hb₂ hj
+  · have h2 := selfBlocks_pair_rel hb₂ hj
     rw [hstar, hcol] at h2
     rcases h2 with h | ⟨_, hc⟩ | ⟨_, hc⟩
     · exact absurd h MaskedSym.target_ne_col
     · exact MaskedSym.col_inj hc
     · exact absurd hc MaskedSym.col_ne_target
-  · have h2 := blocks1_pair_rel hb₂ hj
+  · have h2 := selfBlocks_pair_rel hb₂ hj
     rw [hcol, hstar] at h2
     rcases h2 with h | ⟨hc, _⟩ | ⟨hc, _⟩
     · exact absurd h MaskedSym.col_ne_target

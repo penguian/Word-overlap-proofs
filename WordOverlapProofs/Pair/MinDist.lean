@@ -1,15 +1,22 @@
 /-
-  Boundary distance, `minDist`-maximal vertex selection, and reduction from
-  subset-free `M2_strong` to `g2_three_degenerate`.
+  Purpose:
+    Position and component boundary-distance preorder and reduction from
+    subset-free `M2_strong` to `3`-degeneracy of the forced conflict graph `G_2(M)`.
 
-  Zero external dependencies (Lean 4 core only), zero `sorry`.
+  Main exports:
+    - `slotPosDist`, `minDistLeComp`, `g2_three_degenerate_of_m2_strong`
+
+  Key idea:
+    Every non-empty finite vertex list contains a vertex maximizing component
+    boundary distance `minDist`; its earlier neighbours are bounded by `3`.
+
+  Zero external dependencies (Lean 4 core only), zero `sorry`, zero `axiom`.
 -/
 import WordOverlapProofs.Pair.HypergraphDefs
 
 namespace WordOverlapProofs.Pair
 
-/-- Underlying index in `Fin m` for a slot in `(X, Y)`. -/
-def slotIndex {m : Nat} : Slot m → Fin m
+private def slotIndex {m : Nat} : Slot m → Fin m
   | .inl i => i
   | .inr i => i
 
@@ -21,18 +28,18 @@ def slotPosDist (m : Nat) (p : Slot m) : Nat :=
 def minDistLeComp {m : Nat} (M : CorrMatrix m) (N C : Component M) : Prop :=
   ∀ p : Slot m, compOf M p = C → ∃ q : Slot m, compOf M q = N ∧ slotPosDist m q ≤ slotPosDist m p
 
-theorem minDistLeComp_refl {m : Nat} {M : CorrMatrix m} (C : Component M) :
+private theorem minDistLeComp_refl {m : Nat} {M : CorrMatrix m} (C : Component M) :
     minDistLeComp M C C :=
   fun p hp => ⟨p, hp, Nat.le_refl _⟩
 
-theorem minDistLeComp_trans {m : Nat} {M : CorrMatrix m} {A B C : Component M}
+private theorem minDistLeComp_trans {m : Nat} {M : CorrMatrix m} {A B C : Component M}
     (h1 : minDistLeComp M A B) (h2 : minDistLeComp M B C) : minDistLeComp M A C := by
   intro p hp
   rcases h2 p hp with ⟨q, hq, hqp⟩
   rcases h1 q hq with ⟨r, hr, hrq⟩
   exact ⟨r, hr, Nat.le_trans hrq hqp⟩
 
-theorem minDistLeComp_total {m : Nat} {M : CorrMatrix m} (A B : Component M) :
+private theorem minDistLeComp_total {m : Nat} {M : CorrMatrix m} (A B : Component M) :
     minDistLeComp M A B ∨ minDistLeComp M B A := by
   by_cases h : minDistLeComp M A B
   · exact Or.inl h
@@ -47,7 +54,7 @@ theorem minDistLeComp_total {m : Nat} {M : CorrMatrix m} (A B : Component M) :
     | inr hge => exact False.elim (hno ⟨p, hp, hge⟩)
 
 /-- Every non-empty list `S : List (Component M)` contains an element maximizing `minDist`. -/
-theorem exists_minDist_max_comp {m : Nat} {M : CorrMatrix m} :
+private theorem exists_minDist_max_comp {m : Nat} {M : CorrMatrix m} :
     ∀ S : List (Component M), S ≠ [] → ∃ C ∈ S, ∀ N ∈ S, minDistLeComp M N C
   | [], hne => absurd rfl hne
   | [c], _ => ⟨c, List.mem_cons_self, fun N hN => by

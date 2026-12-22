@@ -1,9 +1,22 @@
 /-
-  Single-word autocorrelation (Guibas–Odlyzko 1981; OEIS A005434).
-  Zero external dependencies (Lean 4 core only).
+  Purpose:
+    Single-word autocorrelation realizability and Guibas–Odlyzko binary
+    alphabet saturation (`q = 2`).
 
-  Proves `autocorr_q2_saturation` (and `realizableAC_iff_binary`) using
-  Fine–Wilf's Periodicity Theorem and binary gap-filling.
+  Main exports:
+    - `autocorrOf`, `RealizableAC`, `ACShiftStep`, `ACEquiv`
+    - `eq_of_acEquiv`, `exists_mismatch_of_false_bit`
+    - `overlapMatch_zero`, `overlapMatch_shift_of_hasPeriod`,
+      `hasPeriod_of_prefix_dvd`, `eq_at_sub_of_two_div_periods`
+    - `findPeriodFrom`, `findPeriodFrom_none`, `findPeriodFrom_some`
+    - `autocorr_q2_saturation`, `realizableAC_iff_binary`
+
+  Key idea:
+    Strong induction on word length splits on the least positive period `p`:
+    for `2 * p ≤ m` Fine–Wilf preserves non-periods, and for `2 * p > m` a
+    single binary gap letter avoids introducing shorter periods.
+
+  Zero external dependencies (Lean 4 core only), zero `sorry`, zero `axiom`.
 -/
 import WordOverlapProofs.FineWilf
 
@@ -20,7 +33,7 @@ def RealizableAC (m q : Nat) (v : BoolVec m) : Prop :=
 
 /-- Monotonicity in alphabet size: any witness over `Fin q₁` embeds into `Fin q₂`
     whenever `q₁ ≤ q₂`. -/
-theorem realizableAC_mono {m q₁ q₂ : Nat} {v : BoolVec m}
+private theorem realizableAC_mono {m q₁ q₂ : Nat} {v : BoolVec m}
     (hq : q₁ ≤ q₂) (h : RealizableAC m q₁ v) : RealizableAC m q₂ v := by
   rcases h with ⟨w, hw⟩
   refine ⟨w.castLE hq, funext fun s => ?_⟩
@@ -40,7 +53,7 @@ inductive ACEquiv {m : Nat} (v : BoolVec m) : Fin m → Fin m → Prop where
   | stepBwd {a b c : Fin m} : ACShiftStep v b a → ACEquiv v b c → ACEquiv v a c
 
 /-- Any `ACShiftStep v a b` forces `w a = w b` for every witness `w` realizing `v`. -/
-theorem eq_of_acShiftStep {m q : Nat} {v : BoolVec m} {w : Word m q}
+private theorem eq_of_acShiftStep {m q : Nat} {v : BoolVec m} {w : Word m q}
     (hw : autocorrOf w = v) {a b : Fin m} (hstep : ACShiftStep v a b) :
     w a = w b := by
   rcases hstep with ⟨s, j, hj, hbit⟩
@@ -69,24 +82,27 @@ theorem exists_mismatch_of_false_bit {m q : Nat} {v : BoolVec m} {w : Word m q}
 
 /-- `"abracadabra"` (length 11 over 5 symbols: a=0, b=1, r=2, c=3, d=4).
     Periods occur at shifts 0, 7, and 10. -/
-def abracadabra : Word 11 5 :=
+private def abracadabra : Word 11 5 :=
   Word.ofList 11 5 [0, 1, 2, 0, 3, 0, 4, 0, 1, 2, 0]
 
-def abracadabraExpectedAC : BoolVec 11 :=
+private def abracadabraExpectedAC : BoolVec 11 :=
   BoolVec.ofList 11 [true, false, false, false, false, false, false, true, false, false, true]
 
-theorem check_abracadabra_ac : autocorrOf abracadabra = abracadabraExpectedAC := by
+private theorem check_abracadabra_ac : autocorrOf abracadabra = abracadabraExpectedAC := by
   decide
 
-theorem check_abracadabra_realizable_q5 : RealizableAC 11 5 abracadabraExpectedAC :=
+private theorem check_abracadabra_realizable_q5 : RealizableAC 11 5 abracadabraExpectedAC :=
   ⟨abracadabra, check_abracadabra_ac⟩
 
 /-! ### Shared Period and Autocorrelation Shift Helpers -/
 
+/-- Self-overlap at shift `0` is always `true`. -/
 theorem overlapMatch_zero {m q : Nat} (w : Word m q) (s : Fin m) (hs : s.val = 0) :
     overlapMatch w w s = true :=
   overlapMatch_eq_true_iff.mpr fun j hj => by congr 1; exact Fin.ext (by dsimp; omega)
 
+/-- For a word `w` with period `p` agreeing with `w'` on `[0, m - p)`,
+    self-overlap at shift `p + s'` equals `w'`'s self-overlap at `s'`. -/
 theorem overlapMatch_shift_of_hasPeriod {m q p : Nat} {w : Word m q}
     {w' : Word (m - p) q} (hwp : HasPeriod w p)
     (hagree : ∀ (i : Nat) (hi : i < m - p), w ⟨i, by omega⟩ = w' ⟨i, hi⟩)
@@ -111,6 +127,8 @@ theorem overlapMatch_shift_of_hasPeriod {m q p : Nat} {w : Word m q}
     rw [hstep j (by omega), hagree j (by omega)]
     exact hne
 
+/-- If `w` has period `p ≤ m - p` and its prefix of length `m - p` has period `d ∣ p`,
+    then `w` itself has period `d`. -/
 theorem hasPeriod_of_prefix_dvd {m q p d : Nat} {w : Word m q}
     (hp0 : 0 < p) (hpm : p < m) (hwp : HasPeriod w p)
     (hdvd : d ∣ p) (hp_le : p ≤ m - p)
@@ -131,11 +149,11 @@ theorem hasPeriod_of_prefix_dvd {m q p d : Nat} {w : Word m q}
 
 /-! ### Arithmetic and Period-Collision Helpers -/
 
-theorem coprime_div_gcd {d₀ d₁ : Nat} (hd₀ : 0 < d₀) (_hd₁ : 0 < d₁) :
+private theorem coprime_div_gcd {d₀ d₁ : Nat} (hd₀ : 0 < d₀) (_hd₁ : 0 < d₁) :
     Nat.Coprime (d₀ / Nat.gcd d₀ d₁) (d₁ / Nat.gcd d₀ d₁) :=
   Nat.coprime_div_gcd_div_gcd (Nat.gcd_pos_of_pos_left d₁ hd₀)
 
-theorem mul_div_gcd_dvd_of_dvd_of_dvd {d₀ d₁ P : Nat}
+private theorem mul_div_gcd_dvd_of_dvd_of_dvd {d₀ d₁ P : Nat}
     (hd₀ : 0 < d₀) (_hd₁ : 0 < d₁) (h0 : d₀ ∣ P) (h1 : d₁ ∣ P) :
     (d₀ / Nat.gcd d₀ d₁) * (d₁ / Nat.gcd d₀ d₁) * Nat.gcd d₀ d₁ ∣ P := by
   let g := Nat.gcd d₀ d₁
@@ -152,7 +170,7 @@ theorem mul_div_gcd_dvd_of_dvd_of_dvd {d₀ d₁ P : Nat}
   rw [heq]
   exact Nat.lcm_dvd h0 h1
 
-theorem prod_sub_one_ge_min {a b : Nat} (ha : 2 ≤ a) (hb : 2 ≤ b) (hne : a ≠ b) :
+private theorem prod_sub_one_ge_min {a b : Nat} (ha : 2 ≤ a) (hb : 2 ≤ b) (hne : a ≠ b) :
     min a b ≤ (a - 1) * (b - 1) := by
   by_cases hlt : a < b
   · have hmul : (a - 1) * 2 ≤ (a - 1) * (b - 1) := Nat.mul_le_mul_left (a - 1) (by omega)
@@ -356,6 +374,7 @@ private theorem exists_binary_gap_filler {L g : Nat} (hL : 0 < L) (hg : 0 < g)
     (by omega) (by omega) hd₀_dvd hd₁_dvd (by omega) (by omega) hB'₀ hB'₁
   exact absurd (hval₀.symm.trans (heq.trans hval₁)) (by decide)
 
+/-- Search for the least self-overlap shift of `w` in `[k, k + fuel)`. -/
 def findPeriodFrom {m q : Nat} (w : Word m q) (k fuel : Nat) : Option Nat :=
   match fuel with
   | 0 => none
@@ -365,6 +384,7 @@ def findPeriodFrom {m q : Nat} (w : Word m q) (k fuel : Nat) : Option Nat :=
       else findPeriodFrom w (k + 1) fuel'
     else none
 
+/-- When `findPeriodFrom w k fuel = none`, every shift in `[k, k + fuel)` is `false`. -/
 theorem findPeriodFrom_none {m q : Nat} (w : Word m q) (k fuel : Nat)
     (h : findPeriodFrom w k fuel = none) :
     ∀ s : Fin m, k ≤ s.val → s.val < k + fuel → overlapMatch w w s = false := by
@@ -384,6 +404,7 @@ theorem findPeriodFrom_none {m q : Nat} (w : Word m q) (k fuel : Nat)
         · exact ih (k + 1) h s (by omega) (by omega)
     · omega
 
+/-- When `findPeriodFrom w k fuel = some p`, `p` is the least period of `w` with `k ≤ p < m`. -/
 theorem findPeriodFrom_some {m q : Nat} (w : Word m q) (k fuel p : Nat)
     (h : findPeriodFrom w k fuel = some p) :
     k ≤ p ∧ p < m ∧ HasPeriod w p ∧

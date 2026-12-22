@@ -4,7 +4,7 @@ This document defines a single standard vocabulary for `paper/word_overlap_pair_
 
 ## 1. Purpose and Design Principles
 
-The paper and the Lean 4 library drifted apart during simplification. The Lean 4 library now spans 31 files and 21,059 lines, including the root import file `WordOverlapProofs.lean` (30 lines) and 30 modules under `WordOverlapProofs/` (21,029 lines). Non-trusted Lean modules and declarations now follow the unified vocabulary below, while paper prose synchronization follows separately.
+The paper and the Lean 4 library drifted apart during simplification. The Lean 4 library now spans 31 files and 21,415 lines, including the root import file `WordOverlapProofs.lean` (30 lines) and 30 modules under `WordOverlapProofs/` (21,385 lines). Non-trusted Lean modules and declarations now follow the unified vocabulary below, while paper prose synchronization follows separately.
 
 Four principles govern every terminological choice in this standard:
 
@@ -138,6 +138,9 @@ The five tables below map standard prose terms and mathematical symbols to the u
 | blocking shift | self- or cross-blocking shift | `Blocks1`, `BlocksCross`, `Blocks2` | `SelfBlocks`, `CrossBlocks`, `Blocks` |
 | universal blocking transfer | 1-colour prefix–suffix lift | `universal_blocks2_transfer`, `blocks1_prefix_transfer` | `universal_blocks_transfer`, `selfBlocks_prefix_transfer` |
 | left / right position span | distance to left / right end | `leftLen`, `rightLen` | `leftSpan`, `rightSpan` |
+| four distinct blocked colours | $c_0, c_1, c_2, c_3$ distinct & blocked | unbundled `h01..h23`, `hb0..hb3` | `Distinct4`, `Blocked4` |
+| prefix / suffix / index helpers | take prefix, drop prefix, value eq. | `r1X'`, `r3X'`, `r4Y'`, `r3Y'` | `MaskedWord.takePrefix`, `MaskedWord.dropPrefix`, `MaskedWord.eq_of_val_eq` |
+| short-shell closure | $m_X, m_Y \le 2d^* + 2$ | `two_word_ccenter_at_most_three`, `ccenter_*` | `two_word_shortShell_at_most_three`, `shortShell_*` |
 
 ### Table 4.4: Proof Branches, Contractions, and $1{+}1$ Base Case
 

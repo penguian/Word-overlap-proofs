@@ -1,16 +1,16 @@
 /-
-  Reusable factor-excision operator `deleteFactor` and transfer lemmas for
-  two-sided arbitrary-length multi-target contractions.
+  Purpose:
+    Factor-excision contraction for embedded and straddling cross-shift triggers
+    in the arbitrary-length two-sided multi-target reduction.
 
-  This module factors out the common `X`-splice infrastructure shared by
-  contraction rules such as `EmbeddedCrossTrigger` and `StraddlingCrossTrigger`:
-  - `deleteFactor` and local equality lemmas (`deleteFactor_eq_lt`, `deleteFactor_eq_ge`,
-    `deleteFactor_eq_left_of_cross`),
-  - gap target-free lemma (`no_cross_between_of_no_starCross`, `gap_nostar_X`),
-  - the embedded `X`-splice transfer suite (`dropSegX_min_new`,
-    `dropSegX_fmX_transfer`, `dropSegX_fmc_L`, `dropSegX_fmc_R`,
-    `dropSegX_reach2_transfer`, `dropSegX_starConn_transfer`), and
-  - `starCrossShift_swap`.
+  Main exports:
+    `cross_right_rem_ge`, `no_cross_between_of_no_targetCross`,
+    `embedded_cross_contract`, `straddling_cross_contract`.
+
+  Key idea:
+    Delete the contiguous factor `[d₁, d₂)` from `X` while keeping `Y` fixed;
+    matching cross-overlaps at `d₁` and `d₂` bridge boundary-shell reachability,
+    target connectivity, and blocking shifts onto the shorter pair.
 
   Zero external dependencies (Lean 4 core only), zero `sorry`, zero `axiom`.
 -/
@@ -21,10 +21,10 @@ namespace WordOverlapProofs.Pair
 /-! ### Generic Factor Excision `deleteFactor` -/
 
 /-- Delete the contiguous factor `[cut, cut + q0)` from a masked word `W`. -/
-def deleteFactor {m q : Nat} (cut q0 : Nat) (h : cut + q0 ≤ m) (W : MaskedWord m q) : MaskedWord (m - q0) q :=
+private def deleteFactor {m q : Nat} (cut q0 : Nat) (h : cut + q0 ≤ m) (W : MaskedWord m q) : MaskedWord (m - q0) q :=
   fun i => if _ : i.val < cut then W ⟨i.val, by omega⟩ else W ⟨i.val + q0, by omega⟩
 
-theorem deleteFactor_eq_lt {m q : Nat} (W : MaskedWord m q)
+private theorem deleteFactor_eq_lt {m q : Nat} (W : MaskedWord m q)
     {cut q0 : Nat} (h : cut + q0 ≤ m)
     {i : Nat} (hi : i < m - q0) (hi_lt : i < cut) :
     deleteFactor cut q0 h W ⟨i, hi⟩ = W ⟨i, by omega⟩ := by
@@ -33,7 +33,7 @@ theorem deleteFactor_eq_lt {m q : Nat} (W : MaskedWord m q)
   · rfl
   · omega
 
-theorem deleteFactor_eq_ge {m q : Nat} (W : MaskedWord m q)
+private theorem deleteFactor_eq_ge {m q : Nat} (W : MaskedWord m q)
     {cut q0 : Nat} (h : cut + q0 ≤ m)
     {i : Nat} (hi : i < m - q0) (hi_ge : cut ≤ i) :
     deleteFactor cut q0 h W ⟨i, hi⟩ = W ⟨i + q0, by omega⟩ := by
@@ -42,8 +42,11 @@ theorem deleteFactor_eq_ge {m q : Nat} (W : MaskedWord m q)
   · omega
   · rfl
 
-theorem deleteFactor_ne_hole_X {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
-    (hnq : ∀ u : PairPos mX mY, pairAt X Y u ≠ .hole)
+section DeleteFactorXBasic
+
+variable {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+
+private theorem deleteFactor_ne_hole_X (hnq : ∀ u : PairPos mX mY, pairAt X Y u ≠ .hole)
     {cut q0 : Nat} (h : cut + q0 ≤ mX) :
     ∀ u : PairPos (mX - q0) mY, pairAt (deleteFactor cut q0 h X) Y u ≠ .hole := by
   intro u
@@ -57,8 +60,7 @@ theorem deleteFactor_ne_hole_X {mX mY q : Nat} {X : MaskedWord mX q} {Y : Masked
 
 /-- Left agreement past `cut = d1N` across a matching cross-shift pair `(d1N, d1N + q0)`.
 Only requires `d1N + q0 ≤ mX` so it applies to both embedded (`R2`) and straddling (`R5`) splices. -/
-theorem deleteFactor_eq_left_of_cross {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
-    {d1N q0 : Nat} (h : d1N + q0 ≤ mX)
+private theorem deleteFactor_eq_left_of_cross {d1N q0 : Nat} (h : d1N + q0 ≤ mX)
     (hfc1 : CrossOverlap X Y (d1N : Int))
     (hfc2 : CrossOverlap X Y ((d1N + q0 : Nat) : Int))
     {i : Nat} (hi : i < mX - q0) (hi_lt : i < d1N + mY) :
@@ -74,8 +76,7 @@ theorem deleteFactor_eq_left_of_cross {mX mY q : Nat} {X : MaskedWord mX q} {Y :
 
 /-- A pair of full cross-matches at shifts `d1N` and `d1N + q0` induces `SelfOverlap Y q0`
 whenever `d1N + mY ≤ mX`. (If `q0 ≥ mY`, the quantification `j + q0 < mY` is vacuous.) -/
-theorem deleteFactor_selfY_of_cross_pair {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
-    {d1N q0 : Nat} (h : d1N + mY ≤ mX)
+private theorem deleteFactor_selfY_of_cross_pair {d1N q0 : Nat} (h : d1N + mY ≤ mX)
     (hfc1 : CrossOverlap X Y (d1N : Int))
     (hfc2 : CrossOverlap X Y ((d1N + q0 : Nat) : Int)) :
     SelfOverlap Y q0 := by
@@ -85,8 +86,7 @@ theorem deleteFactor_selfY_of_cross_pair {mX mY q : Nat} {X : MaskedWord mX q} {
   exact h1.symm.trans h2
 
 /-- A full cross-match at shift `d < d1N` together with `d1N` induces `SelfOverlap Y (d1N - d)`. -/
-theorem fmY_of_fmc_lt {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
-    {d1N : Nat} {d : Int} (hd1_mY : d1N + mY ≤ mX)
+private theorem fmY_of_fmc_lt {d1N : Nat} {d : Int} (hd1_mY : d1N + mY ≤ mX)
     (hd_lt : d < (d1N : Int))
     (hfc1 : CrossOverlap X Y (d1N : Int)) (hfc : CrossOverlap X Y d) :
     SelfOverlap Y ((d1N : Int) - d).toNat := by
@@ -99,8 +99,8 @@ theorem fmY_of_fmc_lt {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q
 
 /-! ### Reusable Gap, Reachability, and Blocking Helpers -/
 
-theorem cross_right_rem_ge {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
-    (hmin : HasMinTargetDist X Y dstar)
+/-- Lower bounds on remaining length after excising an overhanging cross-shift pair `(d₀, d₁)`. -/
+theorem cross_right_rem_ge (hmin : HasMinTargetDist X Y dstar)
     {d₀ d₁ : Int} (hd0_0 : 0 ≤ d₀) (hd01 : d₀ < d₁) (hd1_M : (mX : Int) - mY < d₁)
     (hd1star : TargetCrossShift X Y d₁) :
     d₁.toNat < mX ∧
@@ -114,8 +114,8 @@ theorem cross_right_rem_ge {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : Mask
   have hdi : dstar ≤ mX - 1 - i.val := by have h := hmin.2 (.inl i) hi; dsimp [pairPosDist, posDist] at h; have := i.isLt; omega
   have := i.isLt; have := j.isLt; omega
 
-theorem no_cross_between_of_no_starCross {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
-    {d₁ d₂ : Int} (hd1_0 : 0 ≤ d₁)
+/-- Absence of target cross-shifts strictly between `d₁` and `d₂` rules out all cross-overlaps there. -/
+theorem no_cross_between_of_no_targetCross {d₁ d₂ : Int} (hd1_0 : 0 ≤ d₁)
     (hstarY : ∃ j₀ : Fin mY, Y j₀ = .target ∧ j₀.val + d₂.toNat ≤ mX)
     (hno_bet : ∀ d : Int, d₁ < d → d < d₂ → ¬ TargetCrossShift X Y d)
     {d : Int} (hd_gt : d₁ < d) (hd_lt : d < d₂) :
@@ -127,9 +127,11 @@ theorem no_cross_between_of_no_starCross {mX mY q : Nat} {X : MaskedWord mX q} {
   have heq := hfc.2 i₀ hi0_lt j₀.val j₀.isLt (by dsimp [i₀]; omega)
   exact hno_bet d hd_gt hd_lt ⟨hfc, ⟨i₀, hi0_lt⟩, j₀, by dsimp [i₀]; omega, heq.trans hj₀, hj₀⟩
 
-theorem gap_nostar_X {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
-    {c₀ c₁ c₂ c₃ : Fin q}
-    (hinv : TwoSidedInv X Y dstar c₀ c₁ c₂ c₃)
+end DeleteFactorXBasic
+
+private theorem gap_nostar_X {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+    {D : Distinct4 q}
+    (hinv : TwoSidedInv X Y dstar D)
     {d1N q0 : Nat}
     (hno_fmc_bet : ∀ d : Int, (d1N : Int) < d → d < ((d1N + q0 : Nat) : Int) →
       ¬ CrossOverlap X Y d)
@@ -167,7 +169,7 @@ theorem gap_nostar_X {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord
 
 /-! ### General `X`-Splice Transfer Suite (`deleteFactor d1N q0 _ X`, `d1N + q0 ≤ mX`) -/
 
-theorem dropSegX_min_new {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+private theorem deleteFactorX_min_new {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     (hmin : HasMinTargetDist X Y dstar) (hmY : 2 * dstar + 1 ≤ mY)
     {d1N q0 : Nat} (h : d1N + q0 ≤ mX) (hd1_mY : d1N + mY ≤ mX)
     (hrem : 2 * dstar + 1 ≤ mX - (d1N + q0))
@@ -236,7 +238,7 @@ theorem dropSegX_min_new {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : Masked
   rcases hwit with ⟨u', hu'st, hu'le⟩
   exact ⟨⟨u', hu'st, Nat.le_antisymm hu'le (hge_dstar u' hu'st)⟩, hge_dstar⟩
 
-theorem dropSegX_fmX_transfer {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+private theorem deleteFactorX_fmX_transfer {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     {d1N q0 : Nat} (h : d1N + q0 ≤ mX)
     (hfc1 : CrossOverlap X Y (d1N : Int))
     (hfc2 : CrossOverlap X Y ((d1N + q0 : Nat) : Int))
@@ -254,7 +256,7 @@ theorem dropSegX_fmX_transfer {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedW
   rw [hidx]
   exact hfm i (by omega)
 
-theorem dropSegX_fmc_L {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+private theorem deleteFactorX_fmc_L {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     {d1N q0 : Nat} (h : d1N + q0 ≤ mX)
     (hfc1 : CrossOverlap X Y (d1N : Int))
     (hfc2 : CrossOverlap X Y ((d1N + q0 : Nat) : Int))
@@ -265,7 +267,7 @@ theorem dropSegX_fmc_L {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY 
   rw [deleteFactor_eq_left_of_cross h hfc1 hfc2 hx hx_lt]
   exact hfc.2 x (by omega) y hy hrel
 
-theorem dropSegX_fmc_R {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+private theorem deleteFactorX_fmc_R {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     {d1N q0 : Nat} (h : d1N + q0 ≤ mX)
     {d : Int} (hd : ((d1N + q0 : Nat) : Int) ≤ d) (hfc : CrossOverlap X Y d) :
     SoftCrossOverlap (deleteFactor d1N q0 h X) Y (d - (q0 : Int)) := by
@@ -274,7 +276,7 @@ theorem dropSegX_fmc_R {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY 
   rw [deleteFactor_eq_ge X h hx hx_ge]
   exact hfc.2 (x + q0) (by omega) y hy (by omega)
 
-private def DropSegXProp {mX mY q : Nat} (d1N q0 : Nat) (h : d1N + q0 ≤ mX)
+private def DeleteFactorXProp {mX mY q : Nat} (d1N q0 : Nat) (h : d1N + q0 ≤ mX)
     (_X : MaskedWord mX q) (_Y : MaskedWord mY q) (P : PairPos (mX - q0) mY → Prop) : PairPos mX mY → Prop
   | .inl i =>
       (∀ hi1 : i.val < d1N + mY ∧ i.val < mX - q0, P (.inl ⟨i.val, hi1.2⟩)) ∧
@@ -283,7 +285,7 @@ private def DropSegXProp {mX mY q : Nat} (d1N q0 : Nat) (h : d1N + q0 ≤ mX)
       ¬ (d1N + mY ≤ i.val ∧ i.val < d1N + q0)
   | .inr j => P (.inr j)
 
-private theorem dropSegX_step_prop {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+private theorem deleteFactorX_step_prop {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     {d1N q0 : Nat} (hq0_pos : 0 < q0) (h : d1N + q0 ≤ mX) (hd1_mY : d1N + mY ≤ mX)
     (hfc1 : CrossOverlap X Y (d1N : Int))
     (hfc2 : CrossOverlap X Y ((d1N + q0 : Nat) : Int))
@@ -292,20 +294,20 @@ private theorem dropSegX_step_prop {mX mY q : Nat} {X : MaskedWord mX q} {Y : Ma
     (P : PairPos (mX - q0) mY → Prop)
     (hP : ∀ {u v}, P u → SoftOverlapEdge (deleteFactor d1N q0 h X) Y u v → P v)
     {a b : PairPos mX mY} (hedge : OverlapEdge X Y a b)
-    (iha : DropSegXProp d1N q0 h X Y P a) :
-    DropSegXProp d1N q0 h X Y P b := by
+    (iha : DeleteFactorXProp d1N q0 h X Y P a) :
+    DeleteFactorXProp d1N q0 h X Y P b := by
   have hfmY_q0 := deleteFactor_selfY_of_cross_pair hd1_mY hfc1 hfc2
   have hbridge_path : ∀ {x : Nat} (hx1 : x < d1N + mY) (hx_mx : x < mX - q0) (hx2 : d1N + q0 ≤ x),
       SoftOverlapPath (deleteFactor d1N q0 h X) Y (.inl ⟨x - q0, by omega⟩) (.inl ⟨x, hx_mx⟩) := fun {x} hx1 hx_mx hx2 =>
     let e1 : SoftOverlapEdge (deleteFactor d1N q0 h X) Y (.inl ⟨x - q0, by omega⟩) (.inr ⟨x - (d1N + q0), by omega⟩) :=
       Or.inr (Or.inr ⟨⟨x - q0, by omega⟩, ⟨x - (d1N + q0), by omega⟩, (d1N : Int),
-        dropSegX_fmc_L h hfc1 hfc2 (Int.le_refl _) hfc1, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩)
+        deleteFactorX_fmc_L h hfc1 hfc2 (Int.le_refl _) hfc1, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩)
     let e2 : SoftOverlapEdge (deleteFactor d1N q0 h X) Y (.inr ⟨x - (d1N + q0), by omega⟩) (.inr ⟨x - d1N, by omega⟩) :=
       Or.inr (Or.inl ⟨⟨x - (d1N + q0), by omega⟩, ⟨x - d1N, by omega⟩,
         q0, hq0_pos, hfmY_q0, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩)
     let e3 : SoftOverlapEdge (deleteFactor d1N q0 h X) Y (.inr ⟨x - d1N, by omega⟩) (.inl ⟨x, hx_mx⟩) :=
       Or.inr (Or.inr ⟨⟨x, hx_mx⟩, ⟨x - d1N, by omega⟩, (d1N : Int),
-        dropSegX_fmc_L h hfc1 hfc2 (Int.le_refl _) hfc1, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩)
+        deleteFactorX_fmc_L h hfc1 hfc2 (Int.le_refl _) hfc1, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩)
     ((SoftOverlapPath.single e1).step e2).step e3
   have hbridge_lr : ∀ {x : Nat} (hx1 : x < d1N + mY) (hx_mx : x < mX - q0) (hx2 : d1N + q0 ≤ x),
       P (.inl ⟨x - q0, by omega⟩) → P (.inl ⟨x, hx_mx⟩) :=
@@ -316,7 +318,7 @@ private theorem dropSegX_step_prop {mX mY q : Nat} {X : MaskedWord mX q} {Y : Ma
   rcases hedge with ⟨i₁, i₂, p, hp0, hfm, hib, hpair⟩ |
       ⟨j₁, j₂, p, hp0, hfm, hjb, hpair⟩ | ⟨i, j, d, hfc, hrel, hpair⟩
   · have hpb := hp_bnd p hp0 hfm
-    have hfm' := dropSegX_fmX_transfer h hfc1 hfc2 hp_bnd hp0 hfm
+    have hfm' := deleteFactorX_fmX_transfer h hfc1 hfc2 hp_bnd hp0 hfm
     have hi1_lt : i₁.val < d1N + mY := by have := i₂.isLt; omega
     have hi1_mx : i₁.val < mX - q0 := by have := i₂.isLt; omega
     have hi2_ge : d1N + q0 ≤ i₂.val := by omega
@@ -338,10 +340,10 @@ private theorem dropSegX_step_prop {mX mY q : Nat} {X : MaskedWord mX q} {Y : Ma
       rcases hpair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
       · by_cases hi1 : i.val < d1N + mY ∧ i.val < mX - q0
         · exact hP (iha.1 hi1) (Or.inr (Or.inr ⟨⟨i.val, hi1.2⟩, j, d,
-            dropSegX_fmc_L h hfc1 hfc2 (by omega) hfc, by dsimp; exact hrel, Or.inl ⟨rfl, rfl⟩⟩))
+            deleteFactorX_fmc_L h hfc1 hfc2 (by omega) hfc, by dsimp; exact hrel, Or.inl ⟨rfl, rfl⟩⟩))
         · by_cases hi2 : d1N + q0 ≤ i.val
           · have hst1 := hP (iha.2.1 hi2) (Or.inr (Or.inr ⟨⟨i.val - q0, by omega⟩, ⟨i.val - (d1N + q0), by omega⟩,
-              (d1N : Int), dropSegX_fmc_L h hfc1 hfc2 (Int.le_refl _) hfc1, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩))
+              (d1N : Int), deleteFactorX_fmc_L h hfc1 hfc2 (Int.le_refl _) hfc1, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩))
             have hst2 := hP hst1 (Or.inr (Or.inl ⟨⟨i.val - (d1N + q0), by omega⟩, ⟨i.val - d1N, by omega⟩,
               q0, hq0_pos, hfmY_q0, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩))
             exact hP hst2 (Or.inr (Or.inl ⟨⟨i.val - d1N, by omega⟩, j, ((d1N : Int) - d).toNat,
@@ -351,34 +353,34 @@ private theorem dropSegX_step_prop {mX mY q : Nat} {X : MaskedWord mX q} {Y : Ma
               by omega, hfmY, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩))
       · refine ⟨fun hi1 => ?_, fun hi2 => ?_, fun _ => ?_, by omega⟩
         · exact hP iha (Or.inr (Or.inr ⟨⟨i.val, hi1.2⟩, j, d,
-            dropSegX_fmc_L h hfc1 hfc2 (by omega) hfc, by dsimp; exact hrel, Or.inr ⟨rfl, rfl⟩⟩))
+            deleteFactorX_fmc_L h hfc1 hfc2 (by omega) hfc, by dsimp; exact hrel, Or.inr ⟨rfl, rfl⟩⟩))
         · have hst1 := hP iha (Or.inr (Or.inl ⟨⟨i.val - d1N, by omega⟩, j, ((d1N : Int) - d).toNat,
             by omega, hfmY, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩))
           have hst2 := hP hst1 (Or.inr (Or.inl ⟨⟨i.val - (d1N + q0), by omega⟩, ⟨i.val - d1N, by omega⟩,
             q0, hq0_pos, hfmY_q0, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩))
           exact hP hst2 (Or.inr (Or.inr ⟨⟨i.val - q0, by omega⟩, ⟨i.val - (d1N + q0), by omega⟩,
-            (d1N : Int), dropSegX_fmc_L h hfc1 hfc2 (Int.le_refl _) hfc1, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩))
+            (d1N : Int), deleteFactorX_fmc_L h hfc1 hfc2 (Int.le_refl _) hfc1, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩))
         · exact ⟨by omega, hP iha (Or.inr (Or.inl ⟨⟨i.val - d1N, by omega⟩, j, ((d1N : Int) - d).toNat,
             by omega, hfmY, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩))⟩
     · have hrel' : (i.val : Int) - (d1N : Int) = (j.val : Int) := by rw [← hd_eq]; exact hrel
       rcases hpair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
       · by_cases hi1 : i.val < d1N + mY ∧ i.val < mX - q0
         · exact hP (iha.1 hi1) (Or.inr (Or.inr ⟨⟨i.val, hi1.2⟩, j, (d1N : Int),
-            dropSegX_fmc_L h hfc1 hfc2 (Int.le_refl _) hfc1, by dsimp; exact hrel', Or.inl ⟨rfl, rfl⟩⟩))
+            deleteFactorX_fmc_L h hfc1 hfc2 (Int.le_refl _) hfc1, by dsimp; exact hrel', Or.inl ⟨rfl, rfl⟩⟩))
         · by_cases hi2 : d1N + q0 ≤ i.val
           · have hst1 := hP (iha.2.1 hi2) (Or.inr (Or.inr ⟨⟨i.val - q0, by omega⟩, ⟨i.val - (d1N + q0), by omega⟩,
-              (d1N : Int), dropSegX_fmc_L h hfc1 hfc2 (Int.le_refl _) hfc1, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩))
+              (d1N : Int), deleteFactorX_fmc_L h hfc1 hfc2 (Int.le_refl _) hfc1, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩))
             exact hP hst1 (Or.inr (Or.inl ⟨⟨i.val - (d1N + q0), by omega⟩, j,
               q0, hq0_pos, hfmY_q0, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩))
           · rcases iha.2.2.1 ⟨by omega, by omega⟩ with ⟨hy0, hgap⟩
             rwa [← (Fin.ext (by dsimp; omega) : (⟨i.val - d1N, hy0⟩ : Fin mY) = j)]
       · refine ⟨fun hi1 => ?_, fun hi2 => ?_, fun _ => ?_, by omega⟩
         · exact hP iha (Or.inr (Or.inr ⟨⟨i.val, hi1.2⟩, j, (d1N : Int),
-            dropSegX_fmc_L h hfc1 hfc2 (Int.le_refl _) hfc1, by dsimp; exact hrel', Or.inr ⟨rfl, rfl⟩⟩))
+            deleteFactorX_fmc_L h hfc1 hfc2 (Int.le_refl _) hfc1, by dsimp; exact hrel', Or.inr ⟨rfl, rfl⟩⟩))
         · have hst1 := hP iha (Or.inr (Or.inl ⟨⟨i.val - (d1N + q0), by omega⟩, j,
             q0, hq0_pos, hfmY_q0, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩))
           exact hP hst1 (Or.inr (Or.inr ⟨⟨i.val - q0, by omega⟩, ⟨i.val - (d1N + q0), by omega⟩,
-            (d1N : Int), dropSegX_fmc_L h hfc1 hfc2 (Int.le_refl _) hfc1, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩))
+            (d1N : Int), deleteFactorX_fmc_L h hfc1 hfc2 (Int.le_refl _) hfc1, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩))
         · exact ⟨by omega, by rw [(Fin.ext (by dsimp; omega) : (⟨i.val - d1N, by omega⟩ : Fin mY) = j)]; exact iha⟩
     · by_cases hd_lt2 : d < ((d1N + q0 : Nat) : Int)
       · exact absurd hfc (hno_fmc_bet d hd_gt hd_lt2)
@@ -386,15 +388,15 @@ private theorem dropSegX_step_prop {mX mY q : Nat} {X : MaskedWord mX q} {Y : Ma
         have hi2 : d1N + q0 ≤ i.val := by omega
         rcases hpair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
         · exact hP (iha.2.1 hi2) (Or.inr (Or.inr ⟨⟨i.val - q0, by omega⟩, j, d - (q0 : Int),
-            dropSegX_fmc_R h hdR hfc, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩))
+            deleteFactorX_fmc_R h hdR hfc, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩))
         · have hst := hP iha (Or.inr (Or.inr ⟨⟨i.val - q0, by omega⟩, j, d - (q0 : Int),
-            dropSegX_fmc_R h hdR hfc, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩))
+            deleteFactorX_fmc_R h hdR hfc, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩))
           exact ⟨fun hi1 => hbridge_lr hi1.1 hi1.2 hi2 hst, fun _ => hst,
             fun ⟨_, hbad⟩ => absurd hi2 (by omega), fun ⟨_, hbad⟩ => by omega⟩
 
-theorem dropSegX_reach2_transfer {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
-    {c₀ c₁ c₂ c₃ : Fin q}
-    (hinv : TwoSidedInv X Y dstar c₀ c₁ c₂ c₃)
+private theorem deleteFactorX_shellReach2_transfer {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+    {D : Distinct4 q}
+    (hinv : TwoSidedInv X Y dstar D)
     {d1N q0 : Nat} (hq0_pos : 0 < q0) (h : d1N + q0 ≤ mX)
     (hd1_mY : d1N + mY ≤ mX) (hrem : 2 * dstar + 1 ≤ mX - (d1N + q0))
     (hfc1 : CrossOverlap X Y (d1N : Int))
@@ -404,14 +406,11 @@ theorem dropSegX_reach2_transfer {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y 
     (hp_bnd : ∀ p : Nat, 0 < p → SelfOverlap X p → d1N + q0 < p ∧ mX - p < d1N + mY)
     (hnq_new : ∀ u : PairPos (mX - q0) mY, pairAt (deleteFactor d1N q0 h X) Y u ≠ .hole) :
     ∀ u : PairPos (mX - q0) mY,
-      (pairAt (deleteFactor d1N q0 h X) Y u = .col c₀ ∨
-       pairAt (deleteFactor d1N q0 h X) Y u = .col c₁ ∨
-       pairAt (deleteFactor d1N q0 h X) Y u = .col c₂ ∨
-       pairAt (deleteFactor d1N q0 h X) Y u = .col c₃) →
+      D.symMem (pairAt (deleteFactor d1N q0 h X) Y u) →
       SoftShellReach2 (deleteFactor d1N q0 h X) Y dstar u := by
   have hmY := hinv.hmY
   have hreach_prop : ∀ {u : PairPos mX mY}, ShellReach2 X Y dstar u →
-      DropSegXProp d1N q0 h X Y (SoftShellReach2 (deleteFactor d1N q0 h X) Y dstar) u := by
+      DeleteFactorXProp d1N q0 h X Y (SoftShellReach2 (deleteFactor d1N q0 h X) Y dstar) u := by
     intro u hr
     induction hr with
     | shell u _ hud =>
@@ -423,7 +422,7 @@ theorem dropSegX_reach2_transfer {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y 
           fun hi2 => SoftShellReach2.shell (.inl ⟨i.val - q0, by omega⟩) (hnq_new _) (by dsimp [pairPosDist, posDist]; omega),
           fun _ => by omega, fun _ => by omega⟩
     | step _ _ _ hedge _ ih =>
-      exact dropSegX_step_prop hq0_pos h hd1_mY hfc1 hfc2 hno_fmc_bet hp_bnd
+      exact deleteFactorX_step_prop hq0_pos h hd1_mY hfc1 hfc2 hno_fmc_bet hp_bnd
         (SoftShellReach2 (deleteFactor d1N q0 h X) Y dstar) (softReach2_step_of_softEdge hnq_new) hedge ih
   intro u hu
   cases u with
@@ -431,20 +430,18 @@ theorem dropSegX_reach2_transfer {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y 
   | inl i =>
     have hi_lt := i.isLt
     by_cases hi1 : i.val < d1N + mY
-    · have hu' : pairAt X Y (.inl ⟨i.val, by omega⟩) = .col c₀ ∨ pairAt X Y (.inl ⟨i.val, by omega⟩) = .col c₁ ∨
-          pairAt X Y (.inl ⟨i.val, by omega⟩) = .col c₂ ∨ pairAt X Y (.inl ⟨i.val, by omega⟩) = .col c₃ := by
+    · have hu' : D.symMem (pairAt X Y (.inl ⟨i.val, by omega⟩)) := by
         dsimp [pairAt] at hu ⊢; rwa [deleteFactor_eq_left_of_cross h hfc1 hfc2 hi_lt hi1] at hu
       exact (hreach_prop (hinv.hreach (.inl ⟨i.val, by omega⟩) hu')).1 ⟨hi1, hi_lt⟩
     · have hi_ge : d1N ≤ i.val := by omega
-      have hu' : pairAt X Y (.inl ⟨i.val + q0, by omega⟩) = .col c₀ ∨ pairAt X Y (.inl ⟨i.val + q0, by omega⟩) = .col c₁ ∨
-          pairAt X Y (.inl ⟨i.val + q0, by omega⟩) = .col c₂ ∨ pairAt X Y (.inl ⟨i.val + q0, by omega⟩) = .col c₃ := by
+      have hu' : D.symMem (pairAt X Y (.inl ⟨i.val + q0, by omega⟩)) := by
         dsimp [pairAt] at hu ⊢; rwa [deleteFactor_eq_ge X h hi_lt hi_ge] at hu
       have hres := (hreach_prop (hinv.hreach (.inl ⟨i.val + q0, by omega⟩) hu')).2.1 (by dsimp; omega)
       rwa [← (Fin.ext (by dsimp; omega) : (⟨i.val + q0 - q0, by omega⟩ : Fin (mX - q0)) = i)]
 
-theorem dropSegX_starConn_transfer {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
-    {c₀ c₁ c₂ c₃ : Fin q}
-    (hinv : TwoSidedInv X Y dstar c₀ c₁ c₂ c₃)
+private theorem deleteFactorX_targetConn_transfer {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+    {D : Distinct4 q}
+    (hinv : TwoSidedInv X Y dstar D)
     {d1N q0 : Nat} (hq0_pos : 0 < q0) (h : d1N + q0 ≤ mX)
     (hd1_mY : d1N + mY ≤ mX) (_hrem : 2 * dstar + 1 ≤ mX - (d1N + q0))
     (hfc1 : CrossOverlap X Y (d1N : Int))
@@ -458,27 +455,27 @@ theorem dropSegX_starConn_transfer {mX mY q dstar : Nat} {X : MaskedWord mX q} {
       SoftTargetConn (deleteFactor d1N q0 h X) Y u v := by
   have hfmY_q0 := deleteFactor_selfY_of_cross_pair hd1_mY hfc1 hfc2
   have hinv_star : ∀ (u₀ : PairPos (mX - q0) mY) {a b : PairPos mX mY},
-      DropSegXProp d1N q0 h X Y (SoftTargetConn (deleteFactor d1N q0 h X) Y u₀) a → TargetConn X Y a b →
-      DropSegXProp d1N q0 h X Y (SoftTargetConn (deleteFactor d1N q0 h X) Y u₀) b := by
+      DeleteFactorXProp d1N q0 h X Y (SoftTargetConn (deleteFactor d1N q0 h X) Y u₀) a → TargetConn X Y a b →
+      DeleteFactorXProp d1N q0 h X Y (SoftTargetConn (deleteFactor d1N q0 h X) Y u₀) b := by
     intro u₀ a b ha hsc
     induction hsc with
     | refl _ => exact ha
     | step _ hedge _ ih =>
-      exact dropSegX_step_prop hq0_pos h hd1_mY hfc1 hfc2 hno_fmc_bet hp_bnd
+      exact deleteFactorX_step_prop hq0_pos h hd1_mY hfc1 hfc2 hno_fmc_bet hp_bnd
         (SoftTargetConn (deleteFactor d1N q0 h X) Y u₀) softStarConn_step_of_softEdge hedge ih
   have hbridge_rl : ∀ (u₀ : PairPos (mX - q0) mY) {x : Nat} (hx1 : x < d1N + mY) (hx_mx : x < mX - q0) (hx2 : d1N + q0 ≤ x),
       SoftTargetConn (deleteFactor d1N q0 h X) Y u₀ (.inl ⟨x, hx_mx⟩) →
       SoftTargetConn (deleteFactor d1N q0 h X) Y u₀ (.inl ⟨x - q0, by omega⟩) := fun u₀ {x} hx1 hx_mx hx2 hs =>
     let h1 := softStarConn_step_of_softEdge hs (Or.inr (Or.inr ⟨⟨x, hx_mx⟩, ⟨x - d1N, by omega⟩, (d1N : Int),
-      dropSegX_fmc_L h hfc1 hfc2 (Int.le_refl _) hfc1, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩))
+      deleteFactorX_fmc_L h hfc1 hfc2 (Int.le_refl _) hfc1, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩))
     let h2 := softStarConn_step_of_softEdge h1 (Or.inr (Or.inl ⟨⟨x - (d1N + q0), by omega⟩, ⟨x - d1N, by omega⟩,
       q0, hq0_pos, hfmY_q0, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩))
     softStarConn_step_of_softEdge h2 (Or.inr (Or.inr ⟨⟨x - q0, by omega⟩, ⟨x - (d1N + q0), by omega⟩, (d1N : Int),
-      dropSegX_fmc_L h hfc1 hfc2 (Int.le_refl _) hfc1, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩))
+      deleteFactorX_fmc_L h hfc1 hfc2 (Int.le_refl _) hfc1, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩))
   intro u v hu hv
   cases u with
   | inr j =>
-    have hinit : DropSegXProp d1N q0 h X Y (SoftTargetConn (deleteFactor d1N q0 h X) Y (.inr j)) (.inr j) :=
+    have hinit : DeleteFactorXProp d1N q0 h X Y (SoftTargetConn (deleteFactor d1N q0 h X) Y (.inr j)) (.inr j) :=
       SoftTargetConn.refl (.inr j) hu
     cases v with
     | inr j' => exact hinv_star (.inr j) hinit (hinv.hsconn (.inr j) (.inr j') hu hv)
@@ -498,7 +495,7 @@ theorem dropSegX_starConn_transfer {mX mY q dstar : Nat} {X : MaskedWord mX q} {
     by_cases hi1 : i.val < d1N + mY
     · have hu' : pairAt X Y (.inl ⟨i.val, by omega⟩) = .target := by
         dsimp [pairAt] at hu ⊢; rwa [deleteFactor_eq_left_of_cross h hfc1 hfc2 hi_lt hi1] at hu
-      have hinit : DropSegXProp d1N q0 h X Y (SoftTargetConn (deleteFactor d1N q0 h X) Y (.inl i)) (.inl ⟨i.val, by omega⟩) :=
+      have hinit : DeleteFactorXProp d1N q0 h X Y (SoftTargetConn (deleteFactor d1N q0 h X) Y (.inl i)) (.inl ⟨i.val, by omega⟩) :=
         ⟨fun _ => SoftTargetConn.refl (.inl i) hu,
          fun hi2 => hbridge_rl (.inl i) hi1 hi_lt hi2 (SoftTargetConn.refl (.inl i) hu),
          fun ⟨hbad, _⟩ => by dsimp at hbad; omega,
@@ -519,7 +516,7 @@ theorem dropSegX_starConn_transfer {mX mY q dstar : Nat} {X : MaskedWord mX q} {
     · have hi_ge : d1N ≤ i.val := by omega
       have hu' : pairAt X Y (.inl ⟨i.val + q0, by omega⟩) = .target := by
         dsimp [pairAt] at hu ⊢; rwa [deleteFactor_eq_ge X h hi_lt hi_ge] at hu
-      have hinit : DropSegXProp d1N q0 h X Y (SoftTargetConn (deleteFactor d1N q0 h X) Y (.inl i)) (.inl ⟨i.val + q0, by omega⟩) :=
+      have hinit : DeleteFactorXProp d1N q0 h X Y (SoftTargetConn (deleteFactor d1N q0 h X) Y (.inl i)) (.inl ⟨i.val + q0, by omega⟩) :=
         ⟨fun hi1' => by dsimp at hi1'; omega,
          fun _ => by
            have hidx : (⟨i.val + q0 - q0, by omega⟩ : Fin (mX - q0)) = i := Fin.ext (by dsimp; omega)
@@ -541,18 +538,21 @@ theorem dropSegX_starConn_transfer {mX mY q dstar : Nat} {X : MaskedWord mX q} {
           have hres := (hinv_star (.inl i) hinit (hinv.hsconn (.inl ⟨i.val + q0, by omega⟩) (.inl ⟨i'.val + q0, by omega⟩) hu' hv')).2.1 (by dsimp; omega)
           rwa [← (Fin.ext (by dsimp; omega) : (⟨i'.val + q0 - q0, by omega⟩ : Fin (mX - q0)) = i')]
 
+section DeleteFactorXContract
+
+variable {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q} {D : Distinct4 q}
+
 /-- Unified `X`-factor excision contraction covering both `EmbeddedCrossTrigger` (`d₂ ≤ mX - mY`)
     and `StraddlingCrossTrigger` (`mX - mY < d₂`). -/
-theorem deleteFactorX_contract {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
-    {c₀ c₁ c₂ c₃ : Fin q}
-    (hinv : TwoSidedInv X Y dstar c₀ c₁ c₂ c₃)
+private theorem deleteFactorX_contract
+    (hinv : TwoSidedInv X Y dstar D)
     {d₁ d₂ : Int} (hd1_0 : 0 ≤ d₁) (hd12 : d₁ < d₂) (hd1_M : d₁ ≤ (mX : Int) - mY)
     (hd1star : TargetCrossShift X Y d₁) (hd2star : TargetCrossShift X Y d₂)
     (hno_bet : ∀ d : Int, d₁ < d → d < d₂ → ¬ TargetCrossShift X Y d)
     (hp_bnd : ∀ p : Nat, 0 < p → SelfOverlap X p → d₂ < (p : Int) ∧ (mX : Int) - p < d₁ + mY)
     (hrem : 2 * dstar + 1 ≤ mX - d₂.toNat) :
     False ∨ ∃ (mX' mY' : Nat) (X' : MaskedWord mX' q) (Y' : MaskedWord mY' q),
-      mX' + mY' < mX + mY ∧ TwoSidedInv X' Y' dstar c₀ c₁ c₂ c₃ := by
+      mX' + mY' < mX + mY ∧ TwoSidedInv X' Y' dstar D := by
   let d1N : Nat := d₁.toNat
   let d2N : Nat := d₂.toNat
   let q0 : Nat := d2N - d1N
@@ -566,7 +566,7 @@ theorem deleteFactorX_contract {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : 
     rw [show ((d1N + q0 : Nat) : Int) = d₂ by dsimp [d1N, d2N, q0]; omega]; exact hfc2
   have hno_fmc : ∀ d : Int, (d1N : Int) < d → d < ((d1N + q0 : Nat) : Int) →
       ¬ CrossOverlap X Y d := fun d hgt hlt =>
-    no_cross_between_of_no_starCross hd1_0 ⟨j₂, hYj₂, by omega⟩ hno_bet
+    no_cross_between_of_no_targetCross hd1_0 ⟨j₂, hYj₂, by omega⟩ hno_bet
       (by dsimp [d1N] at hgt; omega) (by dsimp [d1N, d2N, q0] at hlt; omega)
   have hp_nat : ∀ p : Nat, 0 < p → SelfOverlap X p → d1N + q0 < p ∧ mX - p < d1N + mY :=
     fun p hp0 hfm => by have ⟨h1, h2⟩ := hp_bnd p hp0 hfm; dsimp [d1N, d2N, q0]; omega
@@ -596,54 +596,46 @@ theorem deleteFactorX_contract {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : 
       (fun i hi => deleteFactor_eq_left_of_cross hd_fit hfc1' hfc2' (by omega) (by dsimp [M] at hi; omega))
       (fun k hk => by
         rw [deleteFactor_eq_ge X hd_fit (by omega) (by dsimp [M, d1N, d2N, q0] at hk ⊢; omega)]
-        congr 1; exact Fin.ext (by dsimp; omega))
+        exact MaskedWord.eq_of_val_eq X _ _ (by omega))
       (Nat.min_le_left _ _) (Nat.min_le_left _ _) (fun _ _ => rfl) (fun _ _ => rfl)
       hstarM hrc hb
-  have hs_inv : SoftTwoSidedInv X' Y dstar c₀ c₁ c₂ c₃ :=
+  have hs_inv : SoftTwoSidedInv X' Y dstar D :=
     { hd1 := hinv.hd1
       hmX := by omega
       hmY := hmY
-      hmin := dropSegX_min_new hinv.hmin hmY hd_fit (by dsimp [d1N]; omega) hrem' hfc1' hfc2' hgap_nostar
+      hmin := deleteFactorX_min_new hinv.hmin hmY hd_fit (by dsimp [d1N]; omega) hrem' hfc1' hfc2' hgap_nostar
       hnq := hnq_new
       hstarX := hstarX_new
       hstarY := hinv.hstarY
-      hsconn := dropSegX_starConn_transfer hinv hq0_pos hd_fit (by dsimp [d1N]; omega) hrem' hfc1' hfc2' hno_fmc hp_nat
-      h01 := hinv.h01
-      h02 := hinv.h02
-      h03 := hinv.h03
-      h12 := hinv.h12
-      h13 := hinv.h13
-      h23 := hinv.h23
-      hreach := dropSegX_reach2_transfer hinv hq0_pos hd_fit (by dsimp [d1N]; omega) hrem' hfc1' hfc2' hno_fmc hp_nat hnq_new
-      hb0 := hb_reduce (fun u hu => hinv.hreach u (Or.inl hu)) hinv.hb0
-      hb1 := hb_reduce (fun u hu => hinv.hreach u (Or.inr (Or.inl hu))) hinv.hb1
-      hb2 := hb_reduce (fun u hu => hinv.hreach u (Or.inr (Or.inr (Or.inl hu)))) hinv.hb2
-      hb3 := hb_reduce (fun u hu => hinv.hreach u (Or.inr (Or.inr (Or.inr hu)))) hinv.hb3 }
+      hsconn := deleteFactorX_targetConn_transfer hinv hq0_pos hd_fit (by dsimp [d1N]; omega) hrem' hfc1' hfc2' hno_fmc hp_nat
+      hreach := deleteFactorX_shellReach2_transfer hinv hq0_pos hd_fit (by dsimp [d1N]; omega) hrem' hfc1' hfc2' hno_fmc hp_nat hnq_new
+      hblk := hinv.hblk.map (fun c hc hb =>
+        hb_reduce (fun u hu => hinv.hreach u (by rcases hc with rfl | rfl | rfl | rfl <;> simp [Distinct4.symMem, hu])) hb) }
   rcases softTwoSidedInv_to_inv_or_false hs_inv with hf | hstrict
   · exact Or.inl hf
   · exact Or.inr ⟨mX - q0, mY, X', Y, by omega, hstrict⟩
 
 /-- Embedded cross-shift factor excision on `X` between two target-cross shifts `d₁ < d₂` while leaving `Y` unchanged. -/
-theorem embedded_cross_contract {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
-    {c₀ c₁ c₂ c₃ : Fin q}
-    (hinv : TwoSidedInv X Y dstar c₀ c₁ c₂ c₃)
+theorem embedded_cross_contract
+    (hinv : TwoSidedInv X Y dstar D)
     (htrig : EmbeddedCrossTrigger X Y) :
     False ∨ ∃ (mX' mY' : Nat) (X' : MaskedWord mX' q) (Y' : MaskedWord mY' q),
-      mX' + mY' < mX + mY ∧ TwoSidedInv X' Y' dstar c₀ c₁ c₂ c₃ := by
+      mX' + mY' < mX + mY ∧ TwoSidedInv X' Y' dstar D := by
   rcases htrig with ⟨d₁, d₂, hd1_0, hd12, hd2_M, hd1star, hd2star, hno_bet, hp_bnd⟩
   exact deleteFactorX_contract hinv hd1_0 hd12 (by omega) hd1star hd2star hno_bet hp_bnd
     (by have := hinv.hmY; omega)
 
 /-- Straddling cross-shift factor excision on `X` keeping `[0, mX - (d₁ - d₀))` while leaving `Y` unchanged. -/
-theorem straddling_cross_contract {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
-    {c₀ c₁ c₂ c₃ : Fin q}
-    (hinv : TwoSidedInv X Y dstar c₀ c₁ c₂ c₃)
+theorem straddling_cross_contract
+    (hinv : TwoSidedInv X Y dstar D)
     (htrig : StraddlingCrossTrigger X Y) :
     False ∨ ∃ (mX' mY' : Nat) (X' : MaskedWord mX' q) (Y' : MaskedWord mY' q),
-      mX' + mY' < mX + mY ∧ TwoSidedInv X' Y' dstar c₀ c₁ c₂ c₃ := by
+      mX' + mY' < mX + mY ∧ TwoSidedInv X' Y' dstar D := by
   rcases htrig with ⟨d₀, d₁, hd0_0, hd01, hd1_M, hd0star, hd1star, hno_bet, hfm_gt⟩
   have hrem := cross_right_rem_ge hinv.hmin hd0_0 (by omega) hd1_M hd1star
   exact deleteFactorX_contract hinv hd0_0 (by omega) hd01 hd0star hd1star hno_bet
     (fun p hp0 hfm => have hgt := hfm_gt p hp0 hfm; ⟨hgt, by omega⟩) hrem.2.1
+
+end DeleteFactorXContract
 
 end WordOverlapProofs.Pair

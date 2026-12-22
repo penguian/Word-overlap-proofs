@@ -1,16 +1,26 @@
 /-
-  Closure of ALL One-Sided (`S ⊆ X ∨ S ⊆ Y`, `?`-free) Configurations in the equal-length blocked-colour bound
-  (`1 ≤ d*`, `2*d* + 3 ≤ m`):
+  Purpose:
+    Structural blocking-shift analysis and closure of short-`Y` (`mY ≤ mX`)
+    one-sided (`S ⊆ X ∨ S ⊆ Y`) configurations in the equal-length
+    blocked-colour bound (`1 ≤ d*`, `2*d* + 3 ≤ m`).
 
-    1. `CloseXPair`, `PseudoXYPos`, short-period bucket collapse (`single_star_short_pV_blocks1_eq`),
-       and pairwise exclusion (`two_closeXPair_contra`, `short_pV_blk0_closeXPair_contra`,
-       `pseudoXYPos_closeXPair_contra`).
-    2. State 0 & 2 closure (`rect_shortY_at_most_three`): `OneSidedInv` with `L ≤ mY ≤ mX`
-       and `∀ p, 0 < p → p ≤ mY - L → ¬ SelfOverlap Y p`.
-    3. State 3 closure (`two_prefix_at_most_three` & `rect_longY_sub2_at_most_three`):
-       `OneSidedInv` with `mX < mY` and `pY ∈ (mY - L, mY - d* - 2]`.
-    4. Master theorem `one_sided_at_most_three`: no `?`-free one-sided counterexample to
-       `EqLenBlockedBoundAt m dstar` exists.
+  Main exports:
+    `rectV`, `prefX`, `prefX_star`, `no_yy`, `selfBlocks_info`, `cross_range`,
+    `cross_nonpos_info`, `crossBlocks_XV_of_selfBlocks_oc`,
+    `selfBlocks_X_of_cross_nonpos_lt_L`, `CloseXPair`, `closeXPair_of_selfBlocks`,
+    `closeXPair_pref`, `two_closeXPair_contra`,
+    `single_star_short_pV_selfBlocks_eq`, `short_pV_blk0_closeXPair_contra`,
+    `PseudoXYPos`, `pseudoXYPos_of_cross_pos`, `pseudoXYPos_of_cross_mid`,
+    `pseudoXYPos_at_most_one`, `pseudoXYPos_closeXPair_contra`,
+    `pseudoXYPos_eq_of_selfBlocks_window`, `short_two_prefix_selfBlocks_eq`,
+    `single_star_no_xx_short_oc`, `selfOverlap_rectV_contract_sub`, and
+    `shortY_at_most_three`.
+
+  Key idea:
+    Pairs of close blocking shifts and positive cross-shift witnesses reduce to
+    short periods on the shared suffix `V = X[d* + 1 .. mX - 1]`, yielding
+    pairwise colour exclusions; iterating suffix contractions closes every
+    `OneSidedInv` instance with `mY ≤ mX`.
 
   Zero external dependencies (Lean 4 core only), zero `sorry`, zero `axiom`.
 -/
@@ -40,7 +50,7 @@ private theorem fine_wilf_pred_eq {n q p q' : Nat}
     W ⟨p - 1, by omega⟩ = W ⟨q' - 1, by omega⟩ := by
   let g := Nat.gcd p q'
   have hg0 : 0 < g := Nat.gcd_pos_of_pos_left q' hp
-  have hfw := fullMatch1_fine_wilf hWp hWq hp hq (by omega)
+  have hfw := selfOverlap_fine_wilf hWp hWq hp hq (by omega)
   have hg_le_p : g ≤ p := Nat.le_of_dvd hp (Nat.gcd_dvd_left p q')
   have hg_le_q : g ≤ q' := Nat.le_of_dvd hq (Nat.gcd_dvd_right p q')
   have hmp : (p - 1) % g = g - 1 := pred_mod_gcd_eq hp hg0 (Nat.gcd_dvd_left p q')
@@ -62,17 +72,19 @@ def rectV {mX q : Nat} (X : MaskedWord mX q) (dstar : Nat) (hm : dstar + 1 ≤ m
     MaskedWord (mX - dstar - 1) q :=
   fun k => X ⟨dstar + 1 + k.val, by omega⟩
 
+/-- Length-`(d* + 1 + L)` prefix of the masked word `X` containing the target symbol at `d*`. -/
 def prefX {mX q : Nat} (X : MaskedWord mX q) (dstar L : Nat) (hL : dstar + 1 + L ≤ mX) :
     MaskedWord (dstar + 1 + L) q :=
   fun k => X ⟨k.val, by omega⟩
 
+/-- The prefix `prefX X dstar L hL` inherits the unique target symbol at position `d*`. -/
 theorem prefX_star {mX q dstar L : Nat} {X : MaskedWord mX q} (hL : dstar + 1 + L ≤ mX)
     (hstar : ∀ i : Fin mX, X i = .target ↔ i.val = dstar) :
     ∀ i : Fin (dstar + 1 + L), prefX X dstar L hL i = .target ↔ i.val = dstar := fun i => by
   dsimp [prefX]
   exact hstar ⟨i.val, by omega⟩
 
-private theorem fullMatch1_V_of_cross_pos {mX mY q dstar : Nat}
+private theorem selfOverlap_V_of_cross_pos {mX mY q dstar : Nat}
     {X : MaskedWord mX q} {Y : MaskedWord mY q} {delta : Int}
     (hmX3 : 2 * dstar + 3 ≤ mX) (hmY_lo : mX - dstar - 1 ≤ mY)
     (huvz : CrossOverlap X Y ((dstar : Int) + 1))
@@ -89,16 +101,18 @@ private theorem hstar_X_of_hstar {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y 
   have h := hstar (.inl i); simp only [pairAt, Sum.inl.injEq] at h
   exact ⟨fun hs => congrArg Fin.val (h.mp hs), fun hv => h.mpr (Fin.ext hv)⟩
 
-theorem rect_no_yy {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+/-- No self-blocking shift on `Y` exists when the unique target symbol lies in `X`. -/
+theorem no_yy {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     (hmX : dstar < mX)
     (hstar : ∀ u : PairPos mX mY, pairAt X Y u = .target ↔ u = .inl ⟨dstar, hmX⟩)
     {c : Fin q} {s : Nat} : ¬ SelfBlocks Y c s := by
   intro hbY
-  rcases blocks1_exists_star hbY with ⟨j, hjst⟩
+  rcases selfBlocks_exists_star hbY with ⟨j, hjst⟩
   have := (hstar (.inr j)).mp hjst
   cases this
 
-theorem rect_blocks1_info {mX q dstar s : Nat} {X : MaskedWord mX q}
+/-- Extracts shift bound, suffix self-overlap, and blocked colour witness from `SelfBlocks X c s`. -/
+theorem selfBlocks_info {mX q dstar s : Nat} {X : MaskedWord mX q}
     (hm : 2 * dstar + 2 ≤ mX)
     (hstar_X : ∀ i : Fin mX, X i = .target ↔ i.val = dstar)
     {c : Fin q} (hb : SelfBlocks X c s) :
@@ -109,7 +123,7 @@ theorem rect_blocks1_info {mX q dstar s : Nat} {X : MaskedWord mX q}
     have h := (hstar_X i).mp hi
     unfold posDist
     omega
-  have hs_le : s ≤ mX - 1 - dstar := blocks1_le_sub_dstar hb hminX
+  have hs_le : s ≤ mX - 1 - dstar := selfBlocks_le_sub_dstar hb hminX
   have hds : dstar + s < mX := by omega
   have hV : SelfOverlap (rectV X dstar (by omega)) s := by
     intro k hk
@@ -140,7 +154,8 @@ theorem rect_blocks1_info {mX q dstar s : Nat} {X : MaskedWord mX q}
       · exact absurd hc MaskedSym.target_ne_col
   exact ⟨hs_le, hV, hds, hXcol⟩
 
-theorem rect_cross_range {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+/-- Bounds any cross-blocking shift `delta` to `[-(mY - 1 - d*), d*]` for a unique target at `X[d*]`. -/
+theorem cross_range {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     (hmX : dstar < mX) (hmY : dstar < mY)
     (hstar : ∀ u : PairPos mX mY, pairAt X Y u = .target ↔ u = .inl ⟨dstar, hmX⟩)
     {c : Fin q} {delta : Int} (hbC : CrossBlocks X Y c delta) :
@@ -151,7 +166,8 @@ theorem rect_cross_range {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : Masked
     omega
   · cases (hstar (.inr ⟨y, hy⟩)).mp hst
 
-theorem rect_cross_nonpos_info {mX mY q dstar r : Nat}
+/-- Extracts the blocked colour at `Y[d* + r]` and period relation from a non-positive cross-blocking shift. -/
+theorem cross_nonpos_info {mX mY q dstar r : Nat}
     {X : MaskedWord mX q} {Y : MaskedWord mY q}
     (hmX : 2 * dstar + 2 ≤ mX) (hmY : mX - dstar - 1 ≤ mY)
     (hstar : ∀ u : PairPos mX mY, pairAt X Y u = .target ↔ u = .inl ⟨dstar, by omega⟩)
@@ -187,14 +203,15 @@ theorem rect_cross_nonpos_info {mX mY q dstar r : Nat}
     exact heq1.symm.trans heq2
   exact ⟨hdr, hYc, hfm⟩
 
-theorem blocksCross_XV_of_blocks1_oc {mX q dstar s : Nat} {X : MaskedWord mX q}
+/-- Converts a self-blocking shift `s ≥ d* + 1` on `X` into a cross-blocking shift from `X` to `rectV X dstar`. -/
+theorem crossBlocks_XV_of_selfBlocks_oc {mX q dstar s : Nat} {X : MaskedWord mX q}
     {c : Fin q}
     (hm : 2 * dstar + 2 ≤ mX)
     (hstar_X : ∀ i : Fin mX, X i = .target ↔ i.val = dstar)
     (hs_lo : dstar + 1 ≤ s) (_hs_hi : s ≤ mX - 1 - dstar)
     (hb : SelfBlocks X c s) :
     CrossBlocks X (rectV X dstar (by omega)) c (-((s - dstar - 1 : Nat) : Int)) := by
-  rcases rect_blocks1_info hm hstar_X hb with ⟨_, _, hds, hXc⟩
+  rcases selfBlocks_info hm hstar_X hb with ⟨_, _, hds, hXc⟩
   constructor
   · intro x hx y hy hrel
     have hxs : x + s < mX := by omega
@@ -205,20 +222,21 @@ theorem blocksCross_XV_of_blocks1_oc {mX q dstar s : Nat} {X : MaskedWord mX q}
     have hidx : (⟨dstar + 1 + (s - 1), by omega⟩ : Fin mX) = ⟨dstar + s, hds⟩ := Fin.ext (by dsimp; omega)
     dsimp [rectV]; rw [hidx]; exact ⟨hdst, hXc⟩
 
-private theorem fullMatch1_V_of_cross_nonpos {mX mY q dstar r : Nat}
+private theorem selfOverlap_V_of_cross_nonpos {mX mY q dstar r : Nat}
     {X : MaskedWord mX q} {Y : MaskedWord mY q} {c : Fin q}
     (hmX3 : 2 * dstar + 3 ≤ mX) (hmY_lo : mX - dstar - 1 ≤ mY)
     (hstar : ∀ u : PairPos mX mY, pairAt X Y u = .target ↔ u = .inl ⟨dstar, by omega⟩)
     (huvz : CrossOverlap X Y ((dstar : Int) + 1))
     (hrl : dstar + 1 + r < mX - dstar - 1) (hbC : CrossBlocks X Y c (-(r : Int))) :
     SelfOverlap (rectV X dstar (by omega)) (dstar + 1 + r) := by
-  rcases rect_cross_nonpos_info (by omega) hmY_lo hstar huvz (by omega) hbC with ⟨_, _, hYfm⟩
+  rcases cross_nonpos_info (by omega) hmY_lo hstar huvz (by omega) hbC with ⟨_, _, hYfm⟩
   intro k hk; dsimp [rectV]
   exact (huvz.2 (dstar + 1 + k) (by omega) k (by omega) (by omega)).trans
     ((hYfm k (by omega) (by omega)).trans
       (huvz.2 (dstar + 1 + (k + (dstar + 1 + r))) (by omega) (k + (dstar + 1 + r)) (by omega) (by omega)).symm)
 
-theorem blocks1_X_of_cross_nonpos_lt_L {mX mY q dstar r : Nat}
+/-- Converts a non-positive cross-blocking shift `-r` with `d* + 1 + r ≤ L` into `SelfBlocks X c (d* + 1 + r)`. -/
+theorem selfBlocks_X_of_cross_nonpos_lt_L {mX mY q dstar r : Nat}
     {X : MaskedWord mX q} {Y : MaskedWord mY q}
     (hmX : 2 * dstar + 2 ≤ mX) (hmY : mX - dstar - 1 ≤ mY)
     (hstar : ∀ u : PairPos mX mY, pairAt X Y u = .target ↔ u = .inl ⟨dstar, by omega⟩)
@@ -229,7 +247,7 @@ theorem blocks1_X_of_cross_nonpos_lt_L {mX mY q dstar r : Nat}
   let s := dstar + 1 + r
   have hs_pos : 0 < s := by dsimp [s]; omega
   have hs_lt : s < mX := by dsimp [s]; omega
-  have hinfo := rect_cross_nonpos_info hmX hmY hstar huvz (by omega) hbC
+  have hinfo := cross_nonpos_info hmX hmY hstar huvz (by omega) hbC
   have hX_end : X ⟨dstar + s, by dsimp [s]; omega⟩ = .col c := by
     have heq := huvz.2 (dstar + s) (by omega) (dstar + r) (by omega) (by dsimp [s]; omega)
     exact heq.trans hinfo.2.1
@@ -257,7 +275,7 @@ structure CloseXPair {mX q : Nat} (X : MaskedWord mX q) (dstar p : Nat)
   hUV : ∀ (k : Nat) (hk : k + 1 < p), X ⟨dstar + 1 - p + k, by omega⟩ = X ⟨dstar + 1 + k, by omega⟩
   hcb : X ⟨dstar + p, by omega⟩ = .col cb
 
-theorem closeXPair_of_cross_XY {mX mY q dstar r₁ r₂ : Nat}
+private theorem closeXPair_of_cross_XY {mX mY q dstar r₁ r₂ : Nat}
     {X : MaskedWord mX q} {Y : MaskedWord mY q} {ca cb : Fin q}
     (hmX : 2 * dstar + 2 ≤ mX) (hmY : mX - dstar - 1 ≤ mY)
     (hstar : ∀ u : PairPos mX mY, pairAt X Y u = .target ↔ u = .inl ⟨dstar, by omega⟩)
@@ -265,8 +283,8 @@ theorem closeXPair_of_cross_XY {mX mY q dstar r₁ r₂ : Nat}
     (hr12 : r₁ < r₂) (hr2_le : r₂ ≤ mY - 1 - dstar) (hdiff : r₂ - r₁ ≤ dstar)
     (hb1 : CrossBlocks X Y ca (-(r₁ : Int))) (hb2 : CrossBlocks X Y cb (-(r₂ : Int))) :
     CloseXPair X dstar (r₂ - r₁) ca cb := by
-  have hi1 := rect_cross_nonpos_info hmX hmY hstar huvz (by omega) hb1
-  have hi2 := rect_cross_nonpos_info hmX hmY hstar huvz hr2_le hb2
+  have hi1 := cross_nonpos_info hmX hmY hstar huvz (by omega) hb1
+  have hi2 := cross_nonpos_info hmX hmY hstar huvz hr2_le hb2
   have hX_ns : ∀ (x : Nat) (hx : x ≠ dstar) (hxm : x < mX), X ⟨x, hxm⟩ ≠ .target := fun x hx hxm hst =>
     hx (by have := congrArg Fin.val (Sum.inl.inj ((hstar (.inl ⟨x, hxm⟩)).mp hst)); dsimp at this; exact this)
   have hY_ns : ∀ (y : Nat) (hy : y < mY), Y ⟨y, hy⟩ ≠ .target := fun y hy hst => by
@@ -289,7 +307,8 @@ theorem closeXPair_of_cross_XY {mX mY q dstar r₁ r₂ : Nat}
   · exact (pairRel_eq_of_nonstar (hX_ns _ (by omega) _) (hY_ns _ hi2.1)
       (hb1.1 (dstar + (r₂ - r₁)) (by omega) (dstar + r₂) hi2.1 (by omega)).2.2).trans hi2.2.1
 
-theorem closeXPair_of_blocks1 {mX q dstar s₁ s₂ : Nat} {X : MaskedWord mX q}
+/-- Builds a `CloseXPair` witness from two self-blocking shifts on `X` separated by at most `d*`. -/
+theorem closeXPair_of_selfBlocks {mX q dstar s₁ s₂ : Nat} {X : MaskedWord mX q}
     {ca cb : Fin q}
     (hm : 2 * dstar + 2 ≤ mX)
     (hstar_X : ∀ i : Fin mX, X i = .target ↔ i.val = dstar)
@@ -308,10 +327,11 @@ theorem closeXPair_of_blocks1 {mX q dstar s₁ s₂ : Nat} {X : MaskedWord mX q}
     ⟨fun _ => by omega, fun x hx y hy hrel => by
       dsimp [rectV]; exact congrArg X (Fin.ext (by dsimp; omega))⟩
   have h := closeXPair_of_cross_XY hm (Nat.le_refl _) hstV huvzV (by omega) (by omega) (by omega)
-    (blocksCross_XV_of_blocks1_oc hm hstar_X hs1_ge (by omega) hb1)
-    (blocksCross_XV_of_blocks1_oc hm hstar_X (by omega) hs2_le hb2)
+    (crossBlocks_XV_of_selfBlocks_oc hm hstar_X hs1_ge (by omega) hb1)
+    (crossBlocks_XV_of_selfBlocks_oc hm hstar_X (by omega) hs2_le hb2)
   exact (show s₂ - dstar - 1 - (s₁ - dstar - 1) = s₂ - s₁ by omega) ▸ h
 
+/-- Lifts a `CloseXPair` witness from the prefix `prefX X dstar L hL` back to `X`. -/
 theorem closeXPair_pref {mX q dstar L p : Nat} {X : MaskedWord mX q}
     {ca cb : Fin q} (hL : dstar + 1 + L ≤ mX) (hd1 : 2 * dstar + 2 ≤ dstar + 1 + L)
     (hp : CloseXPair (prefX X dstar L hL) dstar p ca cb) :
@@ -319,6 +339,7 @@ theorem closeXPair_pref {mX q dstar L p : Nat} {X : MaskedWord mX q}
   ⟨hp.hp1, hp.hpd, by omega,
    fun x hx => hp.hU x hx, hp.hca, fun k hk => hp.hUV k hk, hp.hcb⟩
 
+/-- Any two `CloseXPair` witnesses share at least one colour among `(c₁, c₂)` and `(c₃, c₄)`. -/
 theorem two_closeXPair_contra {mX q dstar p t : Nat} {X : MaskedWord mX q}
     {c₁ c₂ c₃ c₄ : Fin q}
     (hp : CloseXPair X dstar p c₁ c₂)
@@ -351,7 +372,7 @@ theorem two_closeXPair_contra {mX q dstar p t : Nat} {X : MaskedWord mX q}
 
 /-- When `V = rectV X dstar` has short minimal period `1 ≤ p₀ ≤ d*`, EVERY `SelfBlocks X c s`
     forces `X[d* - p₀] = .col c` and `X[d* - p₀ + j] = V[(s - 1 + j) % p₀]` for all `j < p₀`. -/
-theorem single_star_short_pV_blocks1_eq {mX q dstar p₀ s : Nat} {X : MaskedWord mX q}
+theorem single_star_short_pV_selfBlocks_eq {mX q dstar p₀ s : Nat} {X : MaskedWord mX q}
     {c : Fin q}
     (hm : 2 * dstar + 2 ≤ mX)
     (hstar_X : ∀ i : Fin mX, X i = .target ↔ i.val = dstar)
@@ -366,7 +387,7 @@ theorem single_star_short_pV_blocks1_eq {mX q dstar p₀ s : Nat} {X : MaskedWor
         rectV X dstar (by omega) ⟨(s - 1 + j) % p₀, by have := Nat.mod_lt (s - 1 + j) hp0_1; omega⟩) := by
   let L := mX - dstar - 1
   let V := rectV X dstar (by omega)
-  rcases rect_blocks1_info hm hstar_X hb with ⟨hs_le, hVs, hds, hXc⟩
+  rcases selfBlocks_info hm hstar_X hb with ⟨hs_le, hVs, hds, hXc⟩
   have hs_ge : p₀ ≤ s := by
     by_cases hs_lt : s < L
     · exact hmin s hb.1 hs_lt hVs
@@ -461,6 +482,7 @@ theorem single_star_short_pV_blocks1_eq {mX q dstar p₀ s : Nat} {X : MaskedWor
         exact hXeq.trans hVeq
   exact ⟨hs_ge, hs_le, hXd_col, hV_j⟩
 
+/-- Under a short minimal self-overlap period `p₀ ≤ d*` of `V`, a self-blocking shift and a `CloseXPair` share a colour. -/
 theorem short_pV_blk0_closeXPair_contra {mX q dstar p₀ t s : Nat} {X : MaskedWord mX q}
     {ca cb cc : Fin q}
     (hm : 2 * dstar + 2 ≤ mX)
@@ -471,7 +493,7 @@ theorem short_pV_blk0_closeXPair_contra {mX q dstar p₀ t s : Nat} {X : MaskedW
     (hb : SelfBlocks X ca s)
     (ht : CloseXPair X dstar t cb cc) :
     ca = cb ∨ ca = cc ∨ cb = cc := by
-  have hinfo := single_star_short_pV_blocks1_eq hm hstar_X hp0_1 hp0_d hV hmin hb
+  have hinfo := single_star_short_pV_selfBlocks_eq hm hstar_X hp0_1 hp0_d hV hmin hb
   have ht1 := ht.hp1; have htd := ht.hpd
   by_cases htp : t = p₀
   · subst t; exact Or.inl (MaskedSym.col_inj (hinfo.2.2.1.symm.trans ht.hca))
@@ -570,6 +592,7 @@ structure PseudoXYPos {mX q : Nat} (X : MaskedWord mX q) (L₂ dstar : Nat)
   hVfm : ∀ (k : Nat) (hk : k + q₁ < L₂), X ⟨dstar + 1 + k, by omega⟩ = X ⟨dstar + 1 + k + q₁, by omega⟩
   hUV : ∀ (j : Nat) (hj : j + 1 < q₁), X ⟨dstar + 1 - q₁ + j, by omega⟩ = X ⟨dstar + 1 + j, by omega⟩
 
+/-- Builds a `PseudoXYPos` witness from a positive cross-blocking shift `1 ≤ delta ≤ d*`. -/
 theorem pseudoXYPos_of_cross_pos {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     {c : Fin q} {delta : Int}
     (hmX : 2 * dstar + 3 ≤ mX) (hmY : mX - dstar - 1 ≤ mY)
@@ -610,6 +633,7 @@ theorem pseudoXYPos_of_cross_pos {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y 
     have h2 := huvz.2 (dstar + 1 + j) (by omega) j (by omega) (by omega)
     exact h1.trans h2.symm
 
+/-- Builds a `PseudoXYPos` witness from a mid-range negative cross-blocking shift under a `Y` self-overlap period. -/
 theorem pseudoXYPos_of_cross_mid {mX mY q dstar pY r : Nat}
     {X : MaskedWord mX q} {Y : MaskedWord mY q} {c : Fin q}
     (hmX : 2 * dstar + 3 ≤ mX) (hmY : mX < mY)
@@ -624,7 +648,7 @@ theorem pseudoXYPos_of_cross_mid {mX mY q dstar pY r : Nat}
   let q_t := dstar + 1 - (pY - r)
   have hqt1 : 1 ≤ q_t := by dsimp [q_t]; omega
   have hqtd : q_t ≤ dstar := by dsimp [q_t]; omega
-  rcases rect_cross_nonpos_info (by omega) (by omega) hstar huvz hr_le hbC with ⟨hdr, hYc, _⟩
+  rcases cross_nonpos_info (by omega) (by omega) hstar huvz hr_le hbC with ⟨hdr, hYc, _⟩
   have hX_ns : ∀ (x : Nat) (hx : x ≠ dstar) (hxm : x < mX), X ⟨x, hxm⟩ ≠ .target := by
     intro x hx hxm hst
     exact hx (congrArg Fin.val (Sum.inl.inj ((hstar (.inl ⟨x, hxm⟩)).mp hst)))
@@ -662,6 +686,7 @@ theorem pseudoXYPos_of_cross_mid {mX mY q dstar pY r : Nat}
       (by dsimp [q_t, L₂] at *; omega) (by omega)).symm
     exact h1.trans (h2.trans h3)
 
+/-- Any two `PseudoXYPos` witnesses on the same masked word `X` carry the same colour. -/
 theorem pseudoXYPos_at_most_one {mX q L₂ L₂' dstar q₁ q₂ : Nat} {X : MaskedWord mX q}
     {c₁ c₂ : Fin q}
     (hp1 : PseudoXYPos X L₂ dstar c₁ q₁)
@@ -713,6 +738,7 @@ theorem pseudoXYPos_at_most_one {mX q L₂ L₂' dstar q₁ q₂ : Nat} {X : Mas
     rw [hW1, hW2] at heq
     exact MaskedSym.col_inj heq
 
+/-- A `PseudoXYPos` witness and a `CloseXPair` witness must agree on `c₃` with either `c₁` or `c₂`. -/
 theorem pseudoXYPos_closeXPair_contra {mX q L₂ dstar q₁ t : Nat} {X : MaskedWord mX q}
     {c₁ c₂ c₃ : Fin q}
     (hp : PseudoXYPos X L₂ dstar c₁ q₁)
@@ -798,7 +824,8 @@ theorem pseudoXYPos_closeXPair_contra {mX q L₂ dstar q₁ t : Nat} {X : Masked
       rw [hW1, hW2] at heq
       exact Or.inr (MaskedSym.col_inj heq)
 
-theorem pseudoXYPos_eq_of_blocks1_window {mX q L₂ dstar q₁ p₁ s : Nat}
+/-- A self-blocking shift on `X` inside the shifted window `[p₁ + q₁, p₁ + L₂]` forces the `PseudoXYPos` colour. -/
+theorem pseudoXYPos_eq_of_selfBlocks_window {mX q L₂ dstar q₁ p₁ s : Nat}
     {X : MaskedWord mX q} {c_pos c : Fin q}
     (hm : 2 * dstar + 2 ≤ mX)
     (hstar_X : ∀ i : Fin mX, X i = .target ↔ i.val = dstar)
@@ -810,7 +837,7 @@ theorem pseudoXYPos_eq_of_blocks1_window {mX q L₂ dstar q₁ p₁ s : Nat}
     c = c_pos := by
   have hq1 := hp.hq1_1; have hqd := hp.hq1_d
   have hL2 := hp.hL2; have hLm := hp.hL2_m
-  rcases rect_blocks1_info hm hstar_X hb with ⟨hs_le, _, hds, hXc⟩
+  rcases selfBlocks_info hm hstar_X hb with ⟨hs_le, _, hds, hXc⟩
   have hX_ns : ∀ (x : Nat) (hx : x ≠ dstar) (hxm : x < mX), X ⟨x, hxm⟩ ≠ .target := fun x hx hxm hst =>
     hx ((hstar_X ⟨x, hxm⟩).mp hst)
   let k := s - p₁
@@ -906,7 +933,8 @@ theorem pseudoXYPos_eq_of_blocks1_window {mX q L₂ dstar q₁ p₁ s : Nat}
     rw [hidx1, hcol_c, hcol_pos] at hbrk
     exact MaskedSym.col_inj hbrk
 
-theorem short_two_prefix_blocks1_eq {mX q dstar L_lo L_hi p_hi s₀ : Nat}
+/-- A short self-overlap period `p_hi ≤ d*` on the longer prefix forces any shorter-prefix self-blocking colour to match `X[d* - p_hi]`. -/
+theorem short_two_prefix_selfBlocks_eq {mX q dstar L_lo L_hi p_hi s₀ : Nat}
     {X : MaskedWord mX q} {c₀ c₁ : Fin q}
     (hstar_X : ∀ i : Fin mX, X i = .target ↔ i.val = dstar)
     (hL_lo : dstar + 1 ≤ L_lo) (hL_le : L_lo ≤ L_hi) (hL_hi : dstar + 1 + L_hi ≤ mX)
@@ -918,7 +946,7 @@ theorem short_two_prefix_blocks1_eq {mX q dstar L_lo L_hi p_hi s₀ : Nat}
     c₀ = c₁ := by
   have hstar_lo : ∀ i : Fin (dstar + 1 + L_lo),
       prefX X dstar L_lo (by omega) i = .target ↔ i.val = dstar := prefX_star (by omega) hstar_X
-  rcases rect_blocks1_info (by omega) hstar_lo hb_lo with ⟨hs0_le, _, hds0, hXc0⟩
+  rcases selfBlocks_info (by omega) hstar_lo hb_lo with ⟨hs0_le, _, hds0, hXc0⟩
   have hrel := (hb_lo.2.2.1 (dstar - p_hi) (by omega)).2.2
   have hX_ns : ∀ (x : Nat) (hx : x ≠ dstar) (hxm : x < mX), X ⟨x, hxm⟩ ≠ .target := fun x hx hxm hst =>
     hx ((hstar_X ⟨x, hxm⟩).mp hst)
@@ -935,8 +963,9 @@ theorem short_two_prefix_blocks1_eq {mX q dstar L_lo L_hi p_hi s₀ : Nat}
   have heq : .col c₁ = (.col c₀ : MaskedSym q) := hXc1.symm.trans (hXeq.trans (hv.trans hXc0))
   exact (MaskedSym.col_inj heq).symm
 
-/-! ### Part 2: State 2 Closure (`rect_shortY_at_most_three`) -/
+/-! ### Part 2: State 2 Closure (`shortY_at_most_three`) -/
 
+/-- When `X` has a unique target symbol at `d*`, every positive self-overlap period of `X` is at least `mX - d*`. -/
 theorem single_star_no_xx_short_oc {mX q dstar p : Nat} {X : MaskedWord mX q}
     (hm : 2 * dstar + 2 ≤ mX)
     (hstar_X : ∀ i : Fin mX, X i = .target ↔ i.val = dstar)
@@ -950,7 +979,7 @@ theorem single_star_no_xx_short_oc {mX q dstar p : Nat} {X : MaskedWord mX q}
   have := (hstar_X ⟨dstar + p, by omega⟩).mp heq.symm
   dsimp at this; omega
 
-theorem fullMatch1_V_of_lt_L_oc {mX mY q dstar p : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+private theorem selfOverlap_V_of_lt_L_oc {mX mY q dstar p : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     (hmX : 2 * dstar + 2 ≤ mX) (hmY : mX - dstar - 1 ≤ mY)
     (huvz : CrossOverlap X Y ((dstar : Int) + 1))
     (hfmY : SelfOverlap Y p) :
@@ -960,7 +989,8 @@ theorem fullMatch1_V_of_lt_L_oc {mX mY q dstar p : Nat} {X : MaskedWord mX q} {Y
   have h2 := huvz.2 (dstar + 1 + (k + p)) (by omega) (k + p) (by omega) (by omega)
   exact h1.trans ((hfmY k (by omega)).trans h2.symm)
 
-theorem fullMatch1_rectV_contract_sub {mX q dstar L p q0 : Nat} {X : MaskedWord mX q}
+/-- Subtracting a self-overlap period `p < q0` preserves the difference as a self-overlap period on the contracted suffix. -/
+theorem selfOverlap_rectV_contract_sub {mX q dstar L p q0 : Nat} {X : MaskedWord mX q}
     (hL : dstar + 1 + L ≤ mX) (hp_le : p ≤ L)
     (hVp : SelfOverlap (rectV (prefX X dstar L hL) dstar (by omega)) p)
     (hp_lt : p < q0) (_hq0_lt : q0 < L)
@@ -976,7 +1006,7 @@ theorem fullMatch1_rectV_contract_sub {mX q dstar L p q0 : Nat} {X : MaskedWord 
   rw [hidx1] at h2
   rw [h1, ← h2]
 
-private theorem rect_no_cross_pos_of_no_short {mX mY q dstar : Nat}
+private theorem no_cross_pos_of_no_short {mX mY q dstar : Nat}
     {X : MaskedWord mX q} {Y : MaskedWord mY q} {c : Fin q} {delta : Int}
     (hmX : 2 * dstar + 3 ≤ mX) (hmY_lo : mX - dstar - 1 ≤ mY)
     (hstar : ∀ u : PairPos mX mY, pairAt X Y u = .target ↔ u = .inl ⟨dstar, by omega⟩)
@@ -993,7 +1023,7 @@ private theorem rect_no_cross_pos_of_no_short {mX mY q dstar : Nat}
     rw [hidx]; exact h
   exact hno_short _ hp.hq1_1 hp.hq1_d hVp
 
-private theorem contractX_blocks1_descend {mX q dstar pV s : Nat}
+private theorem contractX_selfBlocks_descend {mX q dstar pV s : Nat}
     {X : MaskedWord mX q} {c : Fin q}
     (hmX3 : 2 * dstar + 3 ≤ mX) (_hpV_le : pV ≤ mX - dstar - 1 - dstar - 1)
     (hstar_X : ∀ i : Fin mX, X i = .target ↔ i.val = dstar)
@@ -1027,7 +1057,7 @@ private theorem contractX_blocks1_descend {mX q dstar pV s : Nat}
 
 /-- Structural invariant for State 0 & 2 (`S = {X[d*]}`, `mX - d* - 1 ≤ mY ≤ mX`). -/
 private structure ShortYInv {mX mY q : Nat} (X : MaskedWord mX q) (Y : MaskedWord mY q) (dstar : Nat)
-    (c₀ c₁ c₂ c₃ : Fin q) : Prop where
+    (D : Distinct4 q) : Prop where
   hd1 : 1 ≤ dstar
   hmX : 2 * dstar + 2 ≤ mX
   hmY_lo : mX - dstar - 1 ≤ mY
@@ -1035,11 +1065,8 @@ private structure ShortYInv {mX mY q : Nat} (X : MaskedWord mX q) (Y : MaskedWor
   hstar : ∀ u : PairPos mX mY, pairAt X Y u = .target ↔ u = .inl ⟨dstar, by omega⟩
   hnq : ∀ u : PairPos mX mY, pairAt X Y u ≠ .hole
   huvz : CrossOverlap X Y ((dstar : Int) + 1)
-  hreach : ∀ u : PairPos mX mY,
-    (pairAt X Y u = .col c₀ ∨ pairAt X Y u = .col c₁ ∨
-     pairAt X Y u = .col c₂ ∨ pairAt X Y u = .col c₃) →
-    ShellReach2 X Y dstar u
-  hunreach : ∀ c : Fin q, c ≠ c₀ → c ≠ c₁ → c ≠ c₂ → c ≠ c₃ →
+  hreach : ∀ u : PairPos mX mY, D.symMem (pairAt X Y u) → ShellReach2 X Y dstar u
+  hunreach : ∀ c : Fin q, ¬ D.mem c →
     ∀ u : PairPos mX mY, pairAt X Y u = .col c → ¬ ShellReach2 X Y dstar u →
       ∀ v : PairPos mX mY, pairAt X Y v = .col c → ColorConn X Y c u v
 
@@ -1053,11 +1080,7 @@ private theorem shortY_short_pV_at_most_three {mX mY q dstar pV : Nat}
     (hpV_pos : 1 ≤ pV) (hpV_le : pV ≤ dstar)
     (hV : SelfOverlap (rectV X dstar (by omega)) pV)
     (hmin_V : ∀ r, 0 < r → r < mX - dstar - 1 → SelfOverlap (rectV X dstar (by omega)) r → pV ≤ r)
-    {c₀ c₁ c₂ c₃ : Fin q}
-    (h01 : c₀ ≠ c₁) (h02 : c₀ ≠ c₂) (h03 : c₀ ≠ c₃)
-    (h12 : c₁ ≠ c₂) (h13 : c₁ ≠ c₃) (h23 : c₂ ≠ c₃)
-    (hb0 : Blocks X Y c₀) (hb1 : Blocks X Y c₁)
-    (hb2 : Blocks X Y c₂) (hb3 : Blocks X Y c₃) : False := by
+    {D : Distinct4 q} (hb : Blocked4 X Y D) : False := by
   let L := mX - dstar - 1
   have hstar_X : ∀ i : Fin mX, X i = .target ↔ i.val = dstar := fun i => by
     have h := hstar (.inl i)
@@ -1086,26 +1109,26 @@ private theorem shortY_short_pV_at_most_three {mX mY q dstar pV : Nat}
     have hclass : ∀ {c : Fin q}, Blocks X Y c → P₀ c ∨ P₁ c ∨ P₂ c := by
       intro c hb
       rcases hb with ⟨s, hbX⟩ | ⟨s, hbY⟩ | ⟨delta, hbC⟩
-      · have hinfo := single_star_short_pV_blocks1_eq (by omega) hstar_X hpV_pos hpV_le hV hmin_V hbX
+      · have hinfo := single_star_short_pV_selfBlocks_eq (by omega) hstar_X hpV_pos hpV_le hV hmin_V hbX
         exact Or.inl (MaskedSym.col_inj (hinfo.2.2.1.symm.trans hXP))
-      · exact absurd hbY (rect_no_yy (by omega) hstar)
-      · rcases rect_cross_range (by omega) (by omega) hstar hbC with ⟨hlo, hhi⟩
+      · exact absurd hbY (no_yy (by omega) hstar)
+      · rcases cross_range (by omega) (by omega) hstar hbC with ⟨hlo, hhi⟩
         by_cases hpos : 1 ≤ delta
         · exact Or.inr (Or.inl ⟨delta, hpos, hhi, hbC⟩)
         · let r := (-delta).toNat
           have hr_eq : -(r : Int) = delta := by dsimp [r]; omega
           have hbC' : CrossBlocks X Y c (-(r : Int)) := by rw [hr_eq]; exact hbC
           by_cases hrl : dstar + r < L
-          · have hbX := blocks1_X_of_cross_nonpos_lt_L (by omega) hmY_lo hstar huvz
+          · have hbX := selfBlocks_X_of_cross_nonpos_lt_L (by omega) hmY_lo hstar huvz
               (by dsimp [L] at *; omega) hbC'
-            have hinfo := single_star_short_pV_blocks1_eq (by omega) hstar_X hpV_pos hpV_le hV hmin_V hbX
+            have hinfo := single_star_short_pV_selfBlocks_eq (by omega) hstar_X hpV_pos hpV_le hV hmin_V hbX
             exact Or.inl (MaskedSym.col_inj (hinfo.2.2.1.symm.trans hXP))
           · exact Or.inr (Or.inr ⟨r, by dsimp [L] at *; omega, by dsimp [r] at *; omega, hbC'⟩)
-    rcases pigeonhole_four_1_1_2 h01 h02 h03 h12 h13 h23 h0_le1 h1_le1 h2_le2
-        (hclass hb0) (hclass hb1) (hclass hb2) (hclass hb3) with
+    rcases pigeonhole_four_1_1_2 D h0_le1 h1_le1 h2_le2
+        (fun c hc => hclass (hb.blocks_of_mem hc)) with
       ⟨c_xy, ca, cb, hxa, hxb, hab, ⟨d_xy, h1d, h2d, hbXY⟩, ⟨ra, hra1, hra2, hba⟩, ⟨rb, hrb1, hrb2, hbb⟩⟩
     have hpXY := pseudoXYPos_of_cross_pos hmX hmY_lo hstar huvz h1d h2d hbXY
-    have hne : ra ≠ rb := fun h => hab (blocksCross_same_eq_col hba (h ▸ hbb))
+    have hne : ra ≠ rb := fun h => hab (crossBlocks_same_eq_col hba (h ▸ hbb))
     rcases Nat.lt_trichotomy ra rb with hlt | heq | hgt
     · have hpair := closeXPair_of_cross_XY (by omega) hmY_lo hstar huvz hlt hrb2
         (by dsimp [L] at *; omega) hba hbb
@@ -1125,11 +1148,7 @@ private theorem shortY_no_mid_at_most_three {mX mY q dstar : Nat}
     (huvz : CrossOverlap X Y ((dstar : Int) + 1))
     (hno_short : ∀ p, 1 ≤ p → p ≤ dstar → ¬ SelfOverlap (rectV X dstar (by omega)) p)
     (hno_mid : ∀ p, 1 ≤ p → p ≤ (mX - dstar - 1) - dstar - 1 → ¬ SelfOverlap (rectV X dstar (by omega)) p)
-    {c₀ c₁ c₂ c₃ : Fin q}
-    (h01 : c₀ ≠ c₁) (h02 : c₀ ≠ c₂) (h03 : c₀ ≠ c₃)
-    (h12 : c₁ ≠ c₂) (h13 : c₁ ≠ c₃) (h23 : c₂ ≠ c₃)
-    (hb0 : Blocks X Y c₀) (hb1 : Blocks X Y c₁)
-    (hb2 : Blocks X Y c₂) (hb3 : Blocks X Y c₃) : False := by
+    {D : Distinct4 q} (hb : Blocked4 X Y D) : False := by
   have hstar_X := hstar_X_of_hstar hmX hstar
   let P₁ (c : Fin q) : Prop :=
     ∃ s : Nat, dstar + 1 ≤ s ∧ (mX - dstar - 1) - dstar ≤ s ∧ s ≤ mX - dstar - 1 ∧ SelfBlocks X c s
@@ -1147,46 +1166,46 @@ private theorem shortY_no_mid_at_most_three {mX mY q dstar : Nat}
     exact @cross_neg_window_at_most_two mX (mX - dstar - 1) q dstar
       ((mX - dstar - 1) - dstar - 1 - dstar) ((mX - dstar - 1) - dstar - 1)
       X (rectV X dstar (by omega)) (by omega) hminXV ca cb cc
-      ⟨sa - dstar - 1, by omega, by omega, blocksCross_XV_of_blocks1_oc (by omega) hstar_X hsa_d (by omega) hba⟩
-      ⟨sb - dstar - 1, by omega, by omega, blocksCross_XV_of_blocks1_oc (by omega) hstar_X hsb_d (by omega) hbb⟩
-      ⟨sc - dstar - 1, by omega, by omega, blocksCross_XV_of_blocks1_oc (by omega) hstar_X hsc_d (by omega) hbc⟩
+      ⟨sa - dstar - 1, by omega, by omega, crossBlocks_XV_of_selfBlocks_oc (by omega) hstar_X hsa_d (by omega) hba⟩
+      ⟨sb - dstar - 1, by omega, by omega, crossBlocks_XV_of_selfBlocks_oc (by omega) hstar_X hsb_d (by omega) hbb⟩
+      ⟨sc - dstar - 1, by omega, by omega, crossBlocks_XV_of_selfBlocks_oc (by omega) hstar_X hsc_d (by omega) hbc⟩
       (by omega)
   have h2_le2 : ∀ a b c, P₂ a → P₂ b → P₂ c → a = b ∨ a = c ∨ b = c :=
     fun _ _ _ ha hb hc => cross_neg_window_at_most_two (by omega) hminXY ha hb hc (by omega)
   have hclass : ∀ {c : Fin q}, Blocks X Y c → P₁ c ∨ P₂ c := by
     intro c hb
     rcases hb with ⟨s, hbX⟩ | ⟨s, hbY⟩ | ⟨delta, hbC⟩
-    · rcases rect_blocks1_info (by omega) hstar_X hbX with ⟨hs_le, hVs, _, _⟩
+    · rcases selfBlocks_info (by omega) hstar_X hbX with ⟨hs_le, hVs, _, _⟩
       exact Or.inl ⟨s, Classical.byContradiction fun hlt => hno_short s hbX.1 (by omega) hVs,
         Classical.byContradiction fun hlt => hno_mid s hbX.1 (by omega) hVs, by omega, hbX⟩
-    · exact absurd hbY (rect_no_yy (by omega) hstar)
-    · rcases rect_cross_range (by omega) (by omega) hstar hbC with ⟨hlo, hhi⟩
+    · exact absurd hbY (no_yy (by omega) hstar)
+    · rcases cross_range (by omega) (by omega) hstar hbC with ⟨hlo, hhi⟩
       by_cases hpos : 1 ≤ delta
-      · exact False.elim (rect_no_cross_pos_of_no_short hmX hmY_lo hstar huvz hno_short hpos hhi hbC)
+      · exact False.elim (no_cross_pos_of_no_short hmX hmY_lo hstar huvz hno_short hpos hhi hbC)
       · let r := (-delta).toNat
         have hbC' : CrossBlocks X Y c (-(r : Int)) := (by dsimp [r]; omega : -(r : Int) = delta) ▸ hbC
         by_cases hrl : dstar + r < mX - dstar - 1
-        · have hbX := blocks1_X_of_cross_nonpos_lt_L (by omega) hmY_lo hstar huvz (by omega) hbC'
-          rcases rect_blocks1_info (by omega) hstar_X hbX with ⟨hs_le, hVs, _, _⟩
+        · have hbX := selfBlocks_X_of_cross_nonpos_lt_L (by omega) hmY_lo hstar huvz (by omega) hbC'
+          rcases selfBlocks_info (by omega) hstar_X hbX with ⟨hs_le, hVs, _, _⟩
           exact Or.inl ⟨dstar + 1 + r, by omega,
             Classical.byContradiction fun hlt => hno_mid (dstar + 1 + r) (by omega) (by omega) hVs, by omega, hbX⟩
         · exact Or.inr ⟨r, by omega, by dsimp [r]; omega, hbC'⟩
-  rcases pigeonhole_four_2_2 h01 h02 h03 h12 h13 h23 h1_le2 h2_le2
-      (hclass hb0) (hclass hb1) (hclass hb2) (hclass hb3) with
+  rcases pigeonhole_four_2_2 D h1_le2 h2_le2
+      (fun c hc => hclass (hb.blocks_of_mem hc)) with
     ⟨ca, cb, cc, cd, hab, hac, had, hbc, hbd, hcd, ⟨s₁, hs1_d, hs1_lo, hs1_hi, hbs1⟩, ⟨s₂, hs2_d, hs2_lo, hs2_hi, hbs2⟩,
       ⟨r₁, hr1_lo, hr1_hi, hbr1⟩, ⟨r₂, hr2_lo, hr2_hi, hbr2⟩⟩
-  clear h1_le2 h2_le2 hclass hminXV hminXY hno_short hno_mid hb0 hb1 hb2 hb3
-  have hnes : s₁ ≠ s₂ := fun h => hab (blocks1_same_shift_eq_col hbs1 (h ▸ hbs2))
-  have hner : r₁ ≠ r₂ := fun h => hcd (blocksCross_same_eq_col hbr1 (h ▸ hbr2))
+  clear h1_le2 h2_le2 hclass hminXV hminXY hno_short hno_mid hb
+  have hnes : s₁ ≠ s₂ := fun h => hab (selfBlocks_same_shift_eq_col hbs1 (h ▸ hbs2))
+  have hner : r₁ ≠ r₂ := fun h => hcd (crossBlocks_same_eq_col hbr1 (h ▸ hbr2))
   have hdiff_band : ∀ {a b L d : Nat}, L - d ≤ a → b ≤ L → b - a ≤ d := fun ha hb => by omega
   have hp : ∃ t, CloseXPair X dstar t ca cb ∨ CloseXPair X dstar t cb ca := by
     have hm2 : 2 * dstar + 2 ≤ mX := Nat.le_of_succ_le hmX
     have hs1_le' : s₁ ≤ mX - 1 - dstar := Nat.sub_right_comm mX dstar 1 ▸ hs1_hi
     have hs2_le' : s₂ ≤ mX - 1 - dstar := Nat.sub_right_comm mX dstar 1 ▸ hs2_hi
     rcases Nat.lt_trichotomy s₁ s₂ with hlt | heq | hgt
-    · exact ⟨s₂ - s₁, Or.inl (closeXPair_of_blocks1 hm2 hstar_X hs1_d hlt hs2_le' (hdiff_band hs1_lo hs2_hi) hbs1 hbs2)⟩
+    · exact ⟨s₂ - s₁, Or.inl (closeXPair_of_selfBlocks hm2 hstar_X hs1_d hlt hs2_le' (hdiff_band hs1_lo hs2_hi) hbs1 hbs2)⟩
     · exact absurd heq hnes
-    · exact ⟨s₁ - s₂, Or.inr (closeXPair_of_blocks1 hm2 hstar_X hs2_d hgt hs1_le' (hdiff_band hs2_lo hs1_hi) hbs2 hbs1)⟩
+    · exact ⟨s₁ - s₂, Or.inr (closeXPair_of_selfBlocks hm2 hstar_X hs2_d hgt hs1_le' (hdiff_band hs2_lo hs1_hi) hbs2 hbs1)⟩
   have ht : ∃ t, CloseXPair X dstar t cc cd ∨ CloseXPair X dstar t cd cc := by
     have hm2 : 2 * dstar + 2 ≤ mX := Nat.le_of_succ_le hmX
     have hmY_sub : mY - 1 - dstar ≤ mX - dstar - 1 :=
@@ -1203,8 +1222,11 @@ private theorem shortY_no_mid_at_most_three {mX mY q dstar : Nat}
 private def contractY_rect {mY q : Nat} (Y : MaskedWord mY q) (L pV : Nat) : MaskedWord (mY - pV) q :=
   fun j => if j.val < L - pV then Y ⟨j.val, by omega⟩ else Y ⟨j.val + pV, by omega⟩
 
-private theorem contract_rect_cross_descend {mX mY q dstar pV r : Nat}
-    {X : MaskedWord mX q} {Y : MaskedWord mY q} {c : Fin q}
+section ShortYContract
+
+variable {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+
+private theorem contract_cross_descend {pV r : Nat} {c : Fin q}
     (hmX3 : 2 * dstar + 3 ≤ mX) (hmY_lo : mX - dstar - 1 ≤ mY)
     (hpV_le : pV ≤ mX - dstar - 1 - dstar - 1)
     (hstar_X : ∀ i : Fin mX, X i = .target ↔ i.val = dstar)
@@ -1306,8 +1328,8 @@ private theorem pairAt_proj_rect {mX mY q dstar pV : Nat} {X : MaskedWord mX q} 
         have hidx : (⟨j.val - pV + pV, by omega⟩ : Fin mY) = j := Fin.ext (by dsimp; omega)
         rw [hidx]
 
-private theorem contract_rect_basic {mX mY q dstar pV : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
-    {c₀ c₁ c₂ c₃ : Fin q} (hinv : ShortYInv X Y dstar c₀ c₁ c₂ c₃)
+private theorem contract_basic {mX mY q dstar pV : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+    {D : Distinct4 q} (hinv : ShortYInv X Y dstar D)
     (hmX3 : 2 * dstar + 3 ≤ mX) (_hpV_pos : 0 < pV)
     (hpV_le : pV ≤ mX - dstar - 1 - dstar - 1) :
     let mX' := mX - pV
@@ -1384,9 +1406,9 @@ private theorem rectProjY_lt_mY {mX mY dstar pV k : Nat}
   have h1 := rectProjY_lt_L' hk hdom
   omega
 
-private theorem contract_rect_V_cross_bridge {mX mY q dstar pV q0 k₁ k₂ : Nat}
-    {X : MaskedWord mX q} {Y : MaskedWord mY q} {c₀ c₁ c₂ c₃ : Fin q}
-    (hinv : ShortYInv X Y dstar c₀ c₁ c₂ c₃)
+private theorem contract_V_cross_bridge {mX mY q dstar pV q0 k₁ k₂ : Nat}
+    {X : MaskedWord mX q} {Y : MaskedWord mY q} {D : Distinct4 q}
+    (hinv : ShortYInv X Y dstar D)
     (hmX3 : 2 * dstar + 3 ≤ mX) (hpV_pos : 0 < pV)
     (_hpV_le : pV ≤ mX - dstar - 1 - dstar - 1)
     (hV : SelfOverlap (rectV X dstar (by omega)) pV)
@@ -1460,10 +1482,10 @@ private theorem contract_rect_V_cross_bridge {mX mY q dstar pV q0 k₁ k₂ : Na
       exact hV_x.trans (heq2.symm.trans (heq1.symm.trans heq3))
     · simp only [hk1_lt, hk2_lt, ↓reduceIte]; omega
 
-private theorem contract_rect_V_step_P {mX mY q dstar pV q0 k₁ k₂ : Nat}
-    {X : MaskedWord mX q} {Y : MaskedWord mY q} {c₀ c₁ c₂ c₃ : Fin q}
+private theorem contract_V_step_P {mX mY q dstar pV q0 k₁ k₂ : Nat}
+    {X : MaskedWord mX q} {Y : MaskedWord mY q} {D : Distinct4 q}
     {P : PairPos (mX - pV) (mY - pV) → Prop}
-    (hinv : ShortYInv X Y dstar c₀ c₁ c₂ c₃)
+    (hinv : ShortYInv X Y dstar D)
     (hmX3 : 2 * dstar + 3 ≤ mX) (hpV_pos : 0 < pV)
     (hpV_le : pV ≤ mX - dstar - 1 - dstar - 1)
     (hV : SelfOverlap (rectV X dstar (by omega)) pV)
@@ -1481,7 +1503,7 @@ private theorem contract_rect_V_step_P {mX mY q dstar pV q0 k₁ k₂ : Nat}
     P (.inr ⟨rectProjY mX dstar pV k₂, rectProjY_lt_mY hinv.hmY_lo hpV_le hmX3 hk2 h2⟩) := by
   have hy2_lt : rectProjY mX dstar pV k₂ < mX - dstar - 1 - pV := rectProjY_lt_L' hk2 h2
   have hy2_x : dstar + 1 + rectProjY mX dstar pV k₂ < mX - pV := by omega
-  rcases contract_rect_V_cross_bridge hinv hmX3 hpV_pos hpV_le hV hmin_V hq0_pos hq0_lt
+  rcases contract_V_cross_bridge hinv hmX3 hpV_pos hpV_le hV hmin_V hq0_pos hq0_lt
       hVq hk1 hk2 hk_eq h1 h2 with heq | ⟨delta, hfc, hd⟩
   · have hfin : (⟨rectProjY mX dstar pV k₁, rectProjY_lt_mY hinv.hmY_lo hpV_le hmX3 hk1 h1⟩ : Fin (mY - pV)) =
         ⟨rectProjY mX dstar pV k₂, rectProjY_lt_mY hinv.hmY_lo hpV_le hmX3 hk2 h2⟩ := Fin.ext heq
@@ -1504,10 +1526,10 @@ private theorem contract_rect_V_step_P {mX mY q dstar pV q0 k₁ k₂ : Nat}
     exact ⟨fun hp => hstep_P he2 hpe2.symm (hstep_P (OverlapEdge.symm he1) hpe1 hp),
       fun hp => hstep_P he1 hpe1.symm (hstep_P (OverlapEdge.symm he2) hpe2 hp)⟩
 
-private theorem contract_rect_edge_step_P {mX mY q dstar pV : Nat}
-    {X : MaskedWord mX q} {Y : MaskedWord mY q} {c₀ c₁ c₂ c₃ : Fin q}
+private theorem contract_edge_step_P {mX mY q dstar pV : Nat}
+    {X : MaskedWord mX q} {Y : MaskedWord mY q} {D : Distinct4 q}
     {P : PairPos (mX - pV) (mY - pV) → Prop} {a b : PairPos mX mY}
-    (hinv : ShortYInv X Y dstar c₀ c₁ c₂ c₃)
+    (hinv : ShortYInv X Y dstar D)
     (hmX3 : 2 * dstar + 3 ≤ mX) (hpV_pos : 0 < pV)
     (hpV_le : pV ≤ mX - dstar - 1 - dstar - 1)
     (hV : SelfOverlap (rectV X dstar (by omega)) pV)
@@ -1546,14 +1568,14 @@ private theorem contract_rect_edge_step_P {mX mY q dstar pV : Nat}
   · subst h1; subst h2; have := hno_xx hp0 (by omega) hfmX; exfalso; apply hns_b; dsimp [pairPosDist, posDist]; omega
   · subst h1; subst h2
     have hj2_L : j₂.val < mX - dstar - 1 := Classical.byContradiction fun hge => hns_b (by dsimp [pairPosDist, posDist]; omega)
-    exact (contract_rect_V_step_P hinv hmX3 hpV_pos hpV_le hV hmin_V huvz' hstep_P hp0 (by omega)
-      (fullMatch1_V_of_lt_L_oc (by omega) hmY_lo hinv.huvz hfmY) (by omega) hj2_L hj.symm ha_in hb_in).mp hpa
+    exact (contract_V_step_P hinv hmX3 hpV_pos hpV_le hV hmin_V huvz' hstep_P hp0 (by omega)
+      (selfOverlap_V_of_lt_L_oc (by omega) hmY_lo hinv.huvz hfmY) (by omega) hj2_L hj.symm ha_in hb_in).mp hpa
   · subst h1; subst h2
     have hj2_L : j₂.val < mX - dstar - 1 := hYY_j2_L rfl rfl (by omega)
-    exact (contract_rect_V_step_P hinv hmX3 hpV_pos hpV_le hV hmin_V huvz' hstep_P hp0 (by omega)
-      (fullMatch1_V_of_lt_L_oc (by omega) hmY_lo hinv.huvz hfmY) (by omega) hj2_L hj.symm hb_in ha_in).mpr hpa
+    exact (contract_V_step_P hinv hmX3 hpV_pos hpV_le hV hmin_V huvz' hstep_P hp0 (by omega)
+      (selfOverlap_V_of_lt_L_oc (by omega) hmY_lo hinv.huvz hfmY) (by omega) hj2_L hj.symm hb_in ha_in).mpr hpa
   · subst h1; subst h2
-    rcases rect_single_star_cross_range (by omega) (by omega) (by omega) (by omega) hnoY hXd hXd hfc with hlo | hhi
+    rcases single_star_cross_range (by omega) (by omega) (by omega) (by omega) hnoY hXd hXd hfc with hlo | hhi
     · exfalso; apply hns_b; dsimp [pairPosDist, posDist]; omega
     · have hja_L : ja.val < mX - dstar - 1 := Classical.byContradiction fun hge => hns_b (by dsimp [pairPosDist, posDist]; omega)
       by_cases hd_eq : delta = (dstar : Int) + 1
@@ -1570,12 +1592,12 @@ private theorem contract_rect_edge_step_P {mX mY q dstar pV : Nat}
         rw [hproj_X_eq hka_L hka_dom (by dsimp [ka]; omega)] at hpa
         have hp_ka := (hXY_iff (rectProjY_lt_L' hka_L hka_dom) (rectProjY_lt_mY hmY_lo hpV_le hmX3 hka_L hka_dom)
           (by have := rectProjY_lt_L' hka_L hka_dom; omega)).mp hpa
-        exact (contract_rect_V_step_P hinv hmX3 hpV_pos hpV_le hV hmin_V huvz' hstep_P
+        exact (contract_V_step_P hinv hmX3 hpV_pos hpV_le hV hmin_V huvz' hstep_P
           (by omega) (by omega)
-          (fullMatch1_V_of_cross_pos hmX3 hmY_lo hinv.huvz (by omega) hfc)
+          (selfOverlap_V_of_cross_pos hmX3 hmY_lo hinv.huvz (by omega) hfc)
           hja_L hka_L (by dsimp [ka, q0]; omega) hb_in hka_dom).mpr hp_ka
   · subst h1; subst h2
-    rcases rect_single_star_cross_range (by omega) (by omega) (by omega) (by omega) hnoY hXd hXd hfc with hlo | hhi
+    rcases single_star_cross_range (by omega) (by omega) (by omega) (by omega) hnoY hXd hXd hfc with hlo | hhi
     · exfalso; apply hns_b; dsimp [pairPosDist, posDist]; omega
     · have hja_L : ja.val < mX - dstar - 1 := by omega
       by_cases hd_eq : delta = (dstar : Int) + 1
@@ -1589,17 +1611,17 @@ private theorem contract_rect_edge_step_P {mX mY q dstar pV : Nat}
           rcases hb_in with h | h
           · left; dsimp [ka]; omega
           · right; dsimp [ka]; omega
-        have hp_ka := (contract_rect_V_step_P hinv hmX3 hpV_pos hpV_le hV hmin_V huvz' hstep_P
+        have hp_ka := (contract_V_step_P hinv hmX3 hpV_pos hpV_le hV hmin_V huvz' hstep_P
           (by omega) (by omega)
-          (fullMatch1_V_of_cross_pos hmX3 hmY_lo hinv.huvz (by omega) hfc)
+          (selfOverlap_V_of_cross_pos hmX3 hmY_lo hinv.huvz (by omega) hfc)
           hja_L hka_L (by dsimp [ka, q0]; omega) ha_in hka_dom).mp hpa
         rw [hproj_X_eq hka_L hka_dom (by dsimp [ka]; omega)]
         exact (hXY_iff (rectProjY_lt_L' hka_L hka_dom) (rectProjY_lt_mY hmY_lo hpV_le hmX3 hka_L hka_dom)
           (by have := rectProjY_lt_L' hka_L hka_dom; omega)).mpr hp_ka
 
-private theorem contract_rect_gap_edge_shell {mX mY q dstar pV : Nat}
-    {X : MaskedWord mX q} {Y : MaskedWord mY q} {c₀ c₁ c₂ c₃ : Fin q}
-    (hinv : ShortYInv X Y dstar c₀ c₁ c₂ c₃)
+private theorem contract_gap_edge_shell {mX mY q dstar pV : Nat}
+    {X : MaskedWord mX q} {Y : MaskedWord mY q} {D : Distinct4 q}
+    (hinv : ShortYInv X Y dstar D)
     (hmX3 : 2 * dstar + 3 ≤ mX) (hpV_ge : dstar + 1 ≤ pV)
     (hpV_le : pV ≤ mX - dstar - 1 - dstar - 1)
     (hmin_V : ∀ r, 0 < r → r < mX - dstar - 1 → SelfOverlap (rectV X dstar (by omega)) r → pV ≤ r)
@@ -1621,7 +1643,7 @@ private theorem contract_rect_gap_edge_shell {mX mY q dstar pV : Nat}
   · dsimp [inDom_rect] at ha_in hb_in
     have hp_ge : pV ≤ p := by
       by_cases hpL : p < mX - dstar - 1
-      · exact hmin_V p hp0 hpL (fullMatch1_V_of_lt_L_oc (by omega) hmY_lo hinv.huvz hfmY)
+      · exact hmin_V p hp0 hpL (selfOverlap_V_of_lt_L_oc (by omega) hmY_lo hinv.huvz hfmY)
       · omega
     by_cases hj2_L : j₂.val < mX - dstar - 1
     · exfalso; omega
@@ -1629,27 +1651,127 @@ private theorem contract_rect_gap_edge_shell {mX mY q dstar pV : Nat}
   · dsimp [inDom_rect] at ha_in hb_in
     have hp_ge : pV ≤ p := by
       by_cases hpL : p < mX - dstar - 1
-      · exact hmin_V p hp0 hpL (fullMatch1_V_of_lt_L_oc (by omega) hmY_lo hinv.huvz hfmY)
+      · exact hmin_V p hp0 hpL (selfOverlap_V_of_lt_L_oc (by omega) hmY_lo hinv.huvz hfmY)
       · omega
     exfalso; omega
-  · rcases rect_single_star_cross_range (by omega) (by omega) (by omega) (by omega) hnoY hXd hXd hfc with hlo | hhi
+  · rcases single_star_cross_range (by omega) (by omega) (by omega) (by omega) hnoY hXd hXd hfc with hlo | hhi
     · dsimp [pairPosDist, posDist]; dsimp [inDom_rect] at ha_in; omega
     · by_cases hd_eq : delta = (dstar : Int) + 1
       · dsimp [inDom_rect] at ha_in hb_in; exfalso; omega
       · have hd_ge : (dstar : Int) + 2 ≤ delta := by omega
-        have hq_ge := hmin_V _ (by omega) (by omega) (fullMatch1_V_of_cross_pos hmX3 hmY_lo hinv.huvz hd_ge hfc)
+        have hq_ge := hmin_V _ (by omega) (by omega) (selfOverlap_V_of_cross_pos hmX3 hmY_lo hinv.huvz hd_ge hfc)
         dsimp [inDom_rect] at ha_in hb_in; exfalso; omega
-  · rcases rect_single_star_cross_range (by omega) (by omega) (by omega) (by omega) hnoY hXd hXd hfc with hlo | hhi
+  · rcases single_star_cross_range (by omega) (by omega) (by omega) (by omega) hnoY hXd hXd hfc with hlo | hhi
     · dsimp [inDom_rect] at ha_in; exfalso; omega
     · by_cases hd_eq : delta = (dstar : Int) + 1
       · dsimp [inDom_rect] at ha_in hb_in; exfalso; omega
       · have hd_ge : (dstar : Int) + 2 ≤ delta := by omega
-        have hq_ge := hmin_V _ (by omega) (by omega) (fullMatch1_V_of_cross_pos hmX3 hmY_lo hinv.huvz hd_ge hfc)
+        have hq_ge := hmin_V _ (by omega) (by omega) (selfOverlap_V_of_cross_pos hmX3 hmY_lo hinv.huvz hd_ge hfc)
         dsimp [inDom_rect] at ha_in; exfalso; omega
 
-private theorem contract_rect_reach_proj {mX mY q dstar pV : Nat}
-    {X : MaskedWord mX q} {Y : MaskedWord mY q} {c₀ c₁ c₂ c₃ : Fin q}
-    (hinv : ShortYInv X Y dstar c₀ c₁ c₂ c₃)
+/-- Shell positions stay in domain and remain within distance `dstar` under `proj_rect`. -/
+private theorem contract_reach_shell_proj {pV : Nat}
+    (hmX3 : 2 * dstar + 3 ≤ mX) (hmY_lo : mX - dstar - 1 ≤ mY)
+    (hpV_ge : dstar + 1 ≤ pV) (hpV_le : pV ≤ mX - dstar - 1 - dstar - 1)
+    {w : PairPos mX mY} (hle : pairPosDist mX mY w ≤ dstar) :
+    inDom_rect mX mY dstar pV w ∧
+    pairPosDist (mX - pV) (mY - pV) (proj_rect mX mY dstar pV (by omega) (by omega) hmY_lo w) ≤ dstar := by
+  cases w with
+  | inl i =>
+    have hi : i.val ≤ dstar ∨ mX - 1 - dstar ≤ i.val := by
+      dsimp [pairPosDist, posDist] at hle
+      rw [Nat.min_def] at hle; split at hle <;> omega
+    rcases hi with h | h
+    · have hlt : i.val < mX - pV := by omega
+      exact ⟨Or.inl hlt, by dsimp [proj_rect, pairPosDist, posDist]; simp only [hlt, ↓reduceIte]; omega⟩
+    · have hnot : ¬ (i.val < mX - pV) := by have := i.isLt; omega
+      exact ⟨Or.inr (by omega), by dsimp [proj_rect, pairPosDist, posDist]; simp only [hnot, ↓reduceIte]; omega⟩
+  | inr j =>
+    have hj : j.val ≤ dstar ∨ mY - 1 - dstar ≤ j.val := by
+      dsimp [pairPosDist, posDist] at hle
+      rw [Nat.min_def] at hle; split at hle <;> omega
+    rcases hj with h | h
+    · have hlt : j.val < mX - dstar - 1 - pV := by omega
+      exact ⟨Or.inl hlt, by dsimp [proj_rect, pairPosDist, posDist]; simp only [hlt, ↓reduceIte]; omega⟩
+    · have hj_not : ¬ j.val < mX - dstar - 1 - pV := by omega
+      exact ⟨Or.inr (by omega), by dsimp [proj_rect, pairPosDist, posDist]; simp only [hj_not, ↓reduceIte]; omega⟩
+
+/-- Handles the backward `Y`-period edge from a shell position `j₂ ≥ L` to `j₁ < L`. -/
+private theorem contract_reach_YY_bwd_from_shell {pV p : Nat} {D : Distinct4 q}
+    {j₁ j₂ : Fin mY}
+    (hinv : ShortYInv X Y dstar D)
+    (hmX3 : 2 * dstar + 3 ≤ mX) (hpV_pos : 0 < pV)
+    (hpV_ge : dstar + 1 ≤ pV) (hpV_le : pV ≤ mX - dstar - 1 - dstar - 1)
+    (hV : SelfOverlap (rectV X dstar (by omega)) pV)
+    (hmin_V : ∀ r, 0 < r → r < mX - dstar - 1 → SelfOverlap (rectV X dstar (by omega)) r → pV ≤ r)
+    (hnq' : ∀ u : PairPos (mX - pV) (mY - pV),
+      pairAt (contractX_ss X pV) (contractY_rect Y (mX - dstar - 1) pV) u ≠ .hole)
+    (huvz' : CrossOverlap (contractX_ss X pV) (contractY_rect Y (mX - dstar - 1) pV) ((dstar : Int) + 1))
+    (hp0 : 0 < p) (hfmY : SelfOverlap Y p) (hj : j₂.val = j₁.val + p)
+    (hj2_ge : ¬ j₂.val < mX - dstar - 1)
+    (hu : inDom_rect mX mY dstar pV (.inr j₁))
+    (hsh_b : ¬ pairPosDist mX mY (.inr j₁) ≤ dstar) :
+    ShellReach2 (contractX_ss X pV) (contractY_rect Y (mX - dstar - 1) pV) dstar
+      (proj_rect mX mY dstar pV (by omega) (by have := hinv.hmY_lo; omega) hinv.hmY_lo (.inr j₁)) := by
+  have hmY_lo := hinv.hmY_lo; have hmY_le := hinv.hmY_le; have hd1 := hinv.hd1
+  have hp_ge_pV : pV ≤ p := by
+    by_cases hpL : p < mX - dstar - 1
+    · exact hmin_V p hp0 hpL (selfOverlap_V_of_lt_L_oc (by omega) hmY_lo hinv.huvz hfmY)
+    · omega
+  have hj1_L : j₁.val < mX - dstar - 1 := Classical.byContradiction fun hge => hsh_b (by dsimp [pairPosDist, posDist]; omega)
+  by_cases hpeq : p = pV
+  · subst p
+    have hY'_pV : SelfOverlap (contractY_rect Y (mX - dstar - 1) pV) pV := fun k hk => by
+      dsimp [contractY_rect]
+      by_cases hk1 : k < mX - dstar - 1 - pV <;> by_cases hk2 : k + pV < mX - dstar - 1 - pV
+      · simp only [hk1, hk2, ↓reduceIte]; exact hfmY k (by omega)
+      · simp only [hk1, hk2, ↓reduceIte]; exact (hfmY k (by omega)).trans (hfmY (k + pV) (by omega))
+      · exfalso; omega
+      · simp only [hk1, hk2, ↓reduceIte]; exact hfmY (k + pV) (by omega)
+    have hj1_not : ¬ j₁.val < mX - dstar - 1 - pV := by omega
+    have hj1_ge : pV ≤ j₁.val := hu.elim (fun h => absurd h hj1_not) id
+    have hsh : ShellReach2 (contractX_ss X pV) (contractY_rect Y (mX - dstar - 1) pV) dstar (.inr ⟨j₂.val - pV, by omega⟩) :=
+      ShellReach2.shell _ (hnq' _) (by dsimp [pairPosDist, posDist]; omega)
+    dsimp [proj_rect]; simp only [hj1_not, ↓reduceIte]
+    exact ShellReach2.step _ _ hsh (Or.inr (Or.inl ⟨⟨j₁.val - pV, by omega⟩, ⟨j₂.val - pV, by omega⟩, pV, hpV_pos, hY'_pV, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩)) (hnq' _)
+  · by_cases hgap_p : mY - (mX - dstar - 1) ≤ p - pV
+    · have hj1_lt' : j₁.val < mX - dstar - 1 - pV := by omega
+      have hY'_sub : SelfOverlap (contractY_rect Y (mX - dstar - 1) pV) (p - pV) := fun k hk => by
+        dsimp [contractY_rect]
+        have hk1 : k < mX - dstar - 1 - pV := by omega
+        by_cases hk2 : k + (p - pV) < mX - dstar - 1 - pV
+        · simp only [hk1, hk2, ↓reduceIte]
+          have h1 := hfmY k (by omega); have h2 := hV (k + (p - pV)) (by omega)
+          have he1 := hinv.huvz.2 (dstar + 1 + (k + (p - pV))) (by omega) (k + (p - pV)) (by omega) (by omega)
+          have he2 := hinv.huvz.2 (dstar + 1 + (k + (p - pV) + pV)) (by omega) (k + p) (by omega) (by omega)
+          dsimp [rectV] at h2; exact h1.trans (he2.symm.trans (h2.symm.trans he1))
+        · simp only [hk1, hk2, ↓reduceIte]
+          have h1 := hfmY k (by omega)
+          have hidx : (⟨k + p, by omega⟩ : Fin mY) = ⟨k + (p - pV) + pV, by omega⟩ := Fin.ext (by dsimp; omega)
+          rwa [hidx] at h1
+      have hsh : ShellReach2 (contractX_ss X pV) (contractY_rect Y (mX - dstar - 1) pV) dstar (.inr ⟨j₂.val - pV, by omega⟩) :=
+        ShellReach2.shell _ (hnq' _) (by dsimp [pairPosDist, posDist]; omega)
+      dsimp [proj_rect]; simp only [hj1_lt', ↓reduceIte]
+      exact ShellReach2.step _ _ hsh (Or.inr (Or.inl ⟨⟨j₁.val, by omega⟩, ⟨j₂.val - pV, by omega⟩, p - pV, by omega, hY'_sub, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩)) (hnq' _)
+    · by_cases hj1_lt' : j₁.val < mX - dstar - 1 - pV
+      · have hshX : ShellReach2 (contractX_ss X pV) (contractY_rect Y (mX - dstar - 1) pV) dstar (.inl ⟨dstar + 1 + j₁.val, by omega⟩) :=
+          ShellReach2.shell _ (hnq' _) (by dsimp [pairPosDist, posDist]; omega)
+        dsimp [proj_rect]; simp only [hj1_lt', ↓reduceIte]
+        exact ShellReach2.step _ _ hshX (Or.inr (Or.inr ⟨⟨dstar + 1 + j₁.val, by omega⟩, ⟨j₁.val, by omega⟩, (dstar : Int) + 1, huvz', by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩)) (hnq' _)
+      · by_cases hsum : (mX - dstar - 1) + 2 ≤ pV + p
+        · dsimp [proj_rect]; simp only [hj1_lt', ↓reduceIte]
+          exact ShellReach2.shell _ (hnq' _) (by dsimp [pairPosDist, posDist]; omega)
+        · exfalso
+          have hVp := selfOverlap_V_of_lt_L_oc (by omega) hmY_lo hinv.huvz hfmY
+          have hgcd := selfOverlap_fine_wilf hV hVp hpV_pos hp0 (by have := Nat.gcd_pos_of_pos_left p hpV_pos; omega)
+          have hle_diff : Nat.gcd pV p ≤ p - pV :=
+            Nat.le_of_dvd (by omega) (Nat.dvd_sub (Nat.gcd_dvd_right pV p) (Nat.gcd_dvd_left pV p))
+          have := hmin_V (Nat.gcd pV p) (Nat.gcd_pos_of_pos_left p hpV_pos) (by omega) hgcd
+          have := Nat.le_of_dvd hpV_pos (Nat.gcd_dvd_left pV p)
+          omega
+
+private theorem contract_reach_proj {pV : Nat} {D : Distinct4 q}
+    (hinv : ShortYInv X Y dstar D)
     (hmX3 : 2 * dstar + 3 ≤ mX) (hpV_pos : 0 < pV)
     (hpV_ge : dstar + 1 ≤ pV) (hpV_le : pV ≤ mX - dstar - 1 - dstar - 1)
     (hV : SelfOverlap (rectV X dstar (by omega)) pV)
@@ -1666,34 +1788,6 @@ private theorem contract_rect_reach_proj {mX mY q dstar pV : Nat}
       pairAt (contractX_ss X pV) (contractY_rect Y (mX - dstar - 1) pV)
         (proj_rect mX mY dstar pV (by omega) (by omega) hmY_lo w) = pairAt X Y w :=
     fun hw => pairAt_proj_rect hmX3 hmY_lo hinv.huvz hV hpV_pos hpV_le hw
-  have hshell_proj : ∀ {w : PairPos mX mY}, pairPosDist mX mY w ≤ dstar →
-      inDom_rect mX mY dstar pV w ∧
-      pairPosDist (mX - pV) (mY - pV) (proj_rect mX mY dstar pV (by omega) (by omega) hmY_lo w) ≤ dstar := by
-    intro w hle
-    cases w with
-    | inl i =>
-      have hi : i.val ≤ dstar ∨ mX - 1 - dstar ≤ i.val := by
-        dsimp [pairPosDist, posDist] at hle
-        rw [Nat.min_def] at hle; split at hle <;> omega
-      rcases hi with h | h
-      · have hlt : i.val < mX - pV := by omega
-        refine ⟨Or.inl hlt, ?_⟩
-        dsimp [proj_rect, pairPosDist, posDist]; simp only [hlt, ↓reduceIte]; omega
-      · have hnot : ¬ (i.val < mX - pV) := by omega
-        refine ⟨Or.inr (by omega), ?_⟩
-        dsimp [proj_rect, pairPosDist, posDist]; simp only [hnot, ↓reduceIte]; omega
-    | inr j =>
-      have hj : j.val ≤ dstar ∨ mY - 1 - dstar ≤ j.val := by
-        dsimp [pairPosDist, posDist] at hle
-        rw [Nat.min_def] at hle; split at hle <;> omega
-      rcases hj with h | h
-      · have hlt : j.val < mX - dstar - 1 - pV := by omega
-        refine ⟨Or.inl hlt, ?_⟩
-        dsimp [proj_rect, pairPosDist, posDist]; simp only [hlt, ↓reduceIte]; omega
-      · have hj_ge : pV ≤ j.val := by omega
-        have hj_not : ¬ j.val < mX - dstar - 1 - pV := by omega
-        refine ⟨Or.inr hj_ge, ?_⟩
-        dsimp [proj_rect, pairPosDist, posDist]; simp only [hj_not, ↓reduceIte]; omega
   have hstep_R : ∀ {w₁ w₂}, OverlapEdge (contractX_ss X pV) (contractY_rect Y (mX - dstar - 1) pV) w₁ w₂ →
       pairAt (contractX_ss X pV) (contractY_rect Y (mX - dstar - 1) pV) w₂ =
       pairAt (contractX_ss X pV) (contractY_rect Y (mX - dstar - 1) pV) w₁ →
@@ -1701,117 +1795,64 @@ private theorem contract_rect_reach_proj {mX mY q dstar pV : Nat}
       ShellReach2 (contractX_ss X pV) (contractY_rect Y (mX - dstar - 1) pV) dstar w₂ :=
     fun he _ hr => ShellReach2.step _ _ hr he (hnq' _)
   induction hr with
-  | shell w hnq_w hdis => exact ShellReach2.shell _ (by rw [hpair_eq hu]; exact hnq_w) (hshell_proj hdis).2
+  | shell w hnq_w hdis =>
+    exact ShellReach2.shell _ (by rw [hpair_eq hu]; exact hnq_w) (contract_reach_shell_proj hmX3 hmY_lo hpV_ge hpV_le hdis).2
   | @step a b _ he hnq_b ih =>
     by_cases hsh_b : pairPosDist mX mY b ≤ dstar
-    · exact ShellReach2.shell _ (by rw [hpair_eq hu]; exact hnq_b) (hshell_proj hsh_b).2
+    · exact ShellReach2.shell _ (by rw [hpair_eq hu]; exact hnq_b) (contract_reach_shell_proj hmX3 hmY_lo hpV_ge hpV_le hsh_b).2
     by_cases ha_in : inDom_rect mX mY dstar pV a
     · by_cases hsh_a : pairPosDist mX mY a ≤ dstar
       · have he' := he
         rcases he' with ⟨_, _, _, _, _, _, ⟨h1, h2⟩ | ⟨h1, h2⟩⟩ |
             ⟨j₁, j₂, p, hp0, hfmY, hj, ⟨h1, h2⟩ | ⟨h1, h2⟩⟩ |
             ⟨_, _, _, _, _, ⟨h1, h2⟩ | ⟨h1, h2⟩⟩
-        · exact contract_rect_edge_step_P hinv hmX3 hpV_pos hpV_le hV hmin_V huvz' hno_xx hstep_R ha_in hu (by intro _ _ h; rw [h1] at h; cases h) hsh_b (ih ha_in) he
-        · exact contract_rect_edge_step_P hinv hmX3 hpV_pos hpV_le hV hmin_V huvz' hno_xx hstep_R ha_in hu (by intro _ _ h; rw [h1] at h; cases h) hsh_b (ih ha_in) he
-        · exact contract_rect_edge_step_P hinv hmX3 hpV_pos hpV_le hV hmin_V huvz' hno_xx hstep_R ha_in hu (by intro _ _ h h' _; rw [h1] at h; cases h; rw [h2] at h'; cases h'; omega) hsh_b (ih ha_in) he
+        · exact contract_edge_step_P hinv hmX3 hpV_pos hpV_le hV hmin_V huvz' hno_xx hstep_R ha_in hu (by intro _ _ h; rw [h1] at h; cases h) hsh_b (ih ha_in) he
+        · exact contract_edge_step_P hinv hmX3 hpV_pos hpV_le hV hmin_V huvz' hno_xx hstep_R ha_in hu (by intro _ _ h; rw [h1] at h; cases h) hsh_b (ih ha_in) he
+        · exact contract_edge_step_P hinv hmX3 hpV_pos hpV_le hV hmin_V huvz' hno_xx hstep_R ha_in hu (by intro _ _ h h' _; rw [h1] at h; cases h; rw [h2] at h'; cases h'; omega) hsh_b (ih ha_in) he
         · subst h1; subst h2
-          have hp_ge_pV : pV ≤ p := by
-            by_cases hpL : p < mX - dstar - 1
-            · exact hmin_V p hp0 hpL (fullMatch1_V_of_lt_L_oc (by omega) hmY_lo hinv.huvz hfmY)
-            · omega
-          have hj1_L : j₁.val < mX - dstar - 1 := Classical.byContradiction fun hge => hsh_b (by dsimp [pairPosDist, posDist]; omega)
           by_cases hj2_ltL : j₂.val < mX - dstar - 1
-          · exact (contract_rect_V_step_P hinv hmX3 hpV_pos hpV_le hV hmin_V huvz' hstep_R hp0 (by omega)
-              (fullMatch1_V_of_lt_L_oc (by omega) hmY_lo hinv.huvz hfmY) (by omega) hj2_ltL hj.symm hu ha_in).mpr (ih ha_in)
-          · by_cases hpeq : p = pV
-            · subst p
-              have hY'_pV : SelfOverlap (contractY_rect Y (mX - dstar - 1) pV) pV := fun k hk => by
-                dsimp [contractY_rect]
-                by_cases hk1 : k < mX - dstar - 1 - pV <;> by_cases hk2 : k + pV < mX - dstar - 1 - pV
-                · simp only [hk1, hk2, ↓reduceIte]; exact hfmY k (by omega)
-                · simp only [hk1, hk2, ↓reduceIte]; exact (hfmY k (by omega)).trans (hfmY (k + pV) (by omega))
-                · exfalso; omega
-                · simp only [hk1, hk2, ↓reduceIte]; exact hfmY (k + pV) (by omega)
-              have hj1_not : ¬ j₁.val < mX - dstar - 1 - pV := by omega
-              have hj1_ge : pV ≤ j₁.val := by rcases hu with h | h; exact absurd h hj1_not; exact h
-              have hsh : ShellReach2 (contractX_ss X pV) (contractY_rect Y (mX - dstar - 1) pV) dstar (.inr ⟨j₂.val - pV, by omega⟩) :=
-                ShellReach2.shell _ (hnq' _) (by dsimp [pairPosDist, posDist]; omega)
-              dsimp [proj_rect]; simp only [hj1_not, ↓reduceIte]
-              exact ShellReach2.step _ _ hsh (Or.inr (Or.inl ⟨⟨j₁.val - pV, by omega⟩, ⟨j₂.val - pV, by omega⟩, pV, hpV_pos, hY'_pV, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩)) (hnq' _)
-            · by_cases hgap_p : mY - (mX - dstar - 1) ≤ p - pV
-              · have hj1_lt' : j₁.val < mX - dstar - 1 - pV := by omega
-                have hY'_sub : SelfOverlap (contractY_rect Y (mX - dstar - 1) pV) (p - pV) := fun k hk => by
-                  dsimp [contractY_rect]
-                  have hk1 : k < mX - dstar - 1 - pV := by omega
-                  by_cases hk2 : k + (p - pV) < mX - dstar - 1 - pV
-                  · simp only [hk1, hk2, ↓reduceIte]
-                    have h1 := hfmY k (by omega); have h2 := hV (k + (p - pV)) (by omega)
-                    have he1 := hinv.huvz.2 (dstar + 1 + (k + (p - pV))) (by omega) (k + (p - pV)) (by omega) (by omega)
-                    have he2 := hinv.huvz.2 (dstar + 1 + (k + (p - pV) + pV)) (by omega) (k + p) (by omega) (by omega)
-                    dsimp [rectV] at h2; exact h1.trans (he2.symm.trans (h2.symm.trans he1))
-                  · simp only [hk1, hk2, ↓reduceIte]
-                    have h1 := hfmY k (by omega)
-                    have hidx : (⟨k + p, by omega⟩ : Fin mY) = ⟨k + (p - pV) + pV, by omega⟩ := Fin.ext (by dsimp; omega)
-                    rw [hidx] at h1; exact h1
-                have hsh : ShellReach2 (contractX_ss X pV) (contractY_rect Y (mX - dstar - 1) pV) dstar (.inr ⟨j₂.val - pV, by omega⟩) :=
-                  ShellReach2.shell _ (hnq' _) (by dsimp [pairPosDist, posDist]; omega)
-                dsimp [proj_rect]; simp only [hj1_lt', ↓reduceIte]
-                exact ShellReach2.step _ _ hsh (Or.inr (Or.inl ⟨⟨j₁.val, by omega⟩, ⟨j₂.val - pV, by omega⟩, p - pV, by omega, hY'_sub, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩)) (hnq' _)
-              · by_cases hj1_lt' : j₁.val < mX - dstar - 1 - pV
-                · have hshX : ShellReach2 (contractX_ss X pV) (contractY_rect Y (mX - dstar - 1) pV) dstar (.inl ⟨dstar + 1 + j₁.val, by omega⟩) :=
-                    ShellReach2.shell _ (hnq' _) (by dsimp [pairPosDist, posDist]; omega)
-                  dsimp [proj_rect]; simp only [hj1_lt', ↓reduceIte]
-                  exact ShellReach2.step _ _ hshX (Or.inr (Or.inr ⟨⟨dstar + 1 + j₁.val, by omega⟩, ⟨j₁.val, by omega⟩, (dstar : Int) + 1, huvz', by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩)) (hnq' _)
-                · have hj1_ge : pV ≤ j₁.val := by rcases hu with h | h; exact absurd h hj1_lt'; exact h
-                  by_cases hsum : (mX - dstar - 1) + 2 ≤ pV + p
-                  · dsimp [proj_rect]; simp only [hj1_lt', ↓reduceIte]
-                    exact ShellReach2.shell _ (hnq' _) (by dsimp [pairPosDist, posDist]; omega)
-                  · exfalso
-                    have hVp := fullMatch1_V_of_lt_L_oc (by omega) hmY_lo hinv.huvz hfmY
-                    have hgcd := fullMatch1_fine_wilf hV hVp hpV_pos hp0 (by have := Nat.gcd_pos_of_pos_left p hpV_pos; omega)
-                    have hle_diff : Nat.gcd pV p ≤ p - pV :=
-                      Nat.le_of_dvd (by omega) (Nat.dvd_sub (Nat.gcd_dvd_right pV p) (Nat.gcd_dvd_left pV p))
-                    have := hmin_V (Nat.gcd pV p) (Nat.gcd_pos_of_pos_left p hpV_pos) (by omega) hgcd
-                    omega
-        · exact contract_rect_edge_step_P hinv hmX3 hpV_pos hpV_le hV hmin_V huvz' hno_xx hstep_R ha_in hu (by intro _ _ h; rw [h1] at h; cases h) hsh_b (ih ha_in) he
-        · exact contract_rect_edge_step_P hinv hmX3 hpV_pos hpV_le hV hmin_V huvz' hno_xx hstep_R ha_in hu (by intro _ _ _ h; rw [h2] at h; cases h) hsh_b (ih ha_in) he
-      · exact contract_rect_edge_step_P hinv hmX3 hpV_pos hpV_le hV hmin_V huvz' hno_xx hstep_R ha_in hu
+          · exact (contract_V_step_P hinv hmX3 hpV_pos hpV_le hV hmin_V huvz' hstep_R hp0 (by omega)
+              (selfOverlap_V_of_lt_L_oc (by omega) hmY_lo hinv.huvz hfmY) (by omega) hj2_ltL hj.symm hu ha_in).mpr (ih ha_in)
+          · exact contract_reach_YY_bwd_from_shell hinv hmX3 hpV_pos hpV_ge hpV_le hV hmin_V hnq' huvz' hp0 hfmY hj hj2_ltL hu hsh_b
+        · exact contract_edge_step_P hinv hmX3 hpV_pos hpV_le hV hmin_V huvz' hno_xx hstep_R ha_in hu (by intro _ _ h; rw [h1] at h; cases h) hsh_b (ih ha_in) he
+        · exact contract_edge_step_P hinv hmX3 hpV_pos hpV_le hV hmin_V huvz' hno_xx hstep_R ha_in hu (by intro _ _ _ h; rw [h2] at h; cases h) hsh_b (ih ha_in) he
+      · exact contract_edge_step_P hinv hmX3 hpV_pos hpV_le hV hmin_V huvz' hno_xx hstep_R ha_in hu
           (fun {j₁ j₂} h _ _ => Classical.byContradiction fun hge =>
             hsh_a (by rw [h]; dsimp [pairPosDist, posDist]; exact Nat.le_trans (Nat.min_le_right _ _) (by omega)))
           hsh_b (ih ha_in) he
-    · exact absurd (contract_rect_gap_edge_shell hinv hmX3 hpV_ge hpV_le hmin_V hno_xx ha_in hu he) hsh_b
+    · exact absurd (contract_gap_edge_shell hinv hmX3 hpV_ge hpV_le hmin_V hno_xx ha_in hu he) hsh_b
 
-private def rect_lift2 (mX mY dstar pV : Nat) (hmX3 : 2 * dstar + 3 ≤ mX)
+private def lift2 (mX mY dstar pV : Nat) (hmX3 : 2 * dstar + 3 ≤ mX)
     (_hpV_le : pV ≤ mX - dstar - 1 - dstar - 1) (_hmY_lo : mX - dstar - 1 ≤ mY) :
     PairPos (mX - pV) (mY - pV) → PairPos mX mY
   | .inl i' => .inl ⟨i'.val, by omega⟩
   | .inr j' => if j'.val < mX - dstar - 1 - pV then .inr ⟨j'.val, by omega⟩
                else .inr ⟨j'.val + pV, by omega⟩
 
-private theorem rect_lift2_dom {mX mY dstar pV : Nat} (hmX3 : 2 * dstar + 3 ≤ mX)
+private theorem lift2_dom {mX mY dstar pV : Nat} (hmX3 : 2 * dstar + 3 ≤ mX)
     (hpV_le : pV ≤ mX - dstar - 1 - dstar - 1) (hmY_lo : mX - dstar - 1 ≤ mY)
     (w' : PairPos (mX - pV) (mY - pV)) :
-    inDom_rect mX mY dstar pV (rect_lift2 mX mY dstar pV hmX3 hpV_le hmY_lo w') := by
+    inDom_rect mX mY dstar pV (lift2 mX mY dstar pV hmX3 hpV_le hmY_lo w') := by
   cases w' with
   | inl i' => exact Or.inl i'.isLt
   | inr j' =>
-    dsimp only [rect_lift2]; split
+    dsimp only [lift2]; split
     · dsimp only [inDom_rect]; left; assumption
     · dsimp only [inDom_rect]; right; omega
 
-private theorem rect_lift2_proj {mX mY dstar pV : Nat} (hmX3 : 2 * dstar + 3 ≤ mX)
+private theorem lift2_proj {mX mY dstar pV : Nat} (hmX3 : 2 * dstar + 3 ≤ mX)
     (hpV_le : pV ≤ mX - dstar - 1 - dstar - 1) (hmY_lo : mX - dstar - 1 ≤ mY)
     (w' : PairPos (mX - pV) (mY - pV)) :
     proj_rect mX mY dstar pV (by omega) (by omega) hmY_lo
-      (rect_lift2 mX mY dstar pV hmX3 hpV_le hmY_lo w') = w' := by
+      (lift2 mX mY dstar pV hmX3 hpV_le hmY_lo w') = w' := by
   cases w' with
-  | inl i' => dsimp [rect_lift2, proj_rect]; congr 1; apply Fin.ext; simp [show i'.val < mX - pV from i'.isLt]
+  | inl i' => dsimp [lift2, proj_rect]; congr 1; apply Fin.ext; simp [show i'.val < mX - pV from i'.isLt]
   | inr j' =>
-    dsimp only [rect_lift2]; split <;> (dsimp only [proj_rect]; congr 1; apply Fin.ext; dsimp only; split <;> omega)
+    dsimp only [lift2]; split <;> (dsimp only [proj_rect]; congr 1; apply Fin.ext; dsimp only; split <;> omega)
 
-private theorem contract_rect_hunreach {mX mY q dstar pV : Nat}
-    {X : MaskedWord mX q} {Y : MaskedWord mY q} {c₀ c₁ c₂ c₃ : Fin q}
-    (hinv : ShortYInv X Y dstar c₀ c₁ c₂ c₃)
+private theorem contract_hunreach {mX mY q dstar pV : Nat}
+    {X : MaskedWord mX q} {Y : MaskedWord mY q} {D : Distinct4 q}
+    (hinv : ShortYInv X Y dstar D)
     (hmX3 : 2 * dstar + 3 ≤ mX) (hpV_pos : 0 < pV)
     (hpV_ge : dstar + 1 ≤ pV) (hpV_le : pV ≤ mX - dstar - 1 - dstar - 1)
     (hV : SelfOverlap (rectV X dstar (by omega)) pV)
@@ -1820,7 +1861,7 @@ private theorem contract_rect_hunreach {mX mY q dstar pV : Nat}
       pairAt (contractX_ss X pV) (contractY_rect Y (mX - dstar - 1) pV) u ≠ .hole)
     (huvz' : CrossOverlap (contractX_ss X pV) (contractY_rect Y (mX - dstar - 1) pV) ((dstar : Int) + 1))
     (hno_xx : ∀ {p : Nat}, 0 < p → p < mX → SelfOverlap X p → mX - dstar ≤ p) :
-    ∀ c : Fin q, c ≠ c₀ → c ≠ c₁ → c ≠ c₂ → c ≠ c₃ →
+    ∀ c : Fin q, ¬ D.mem c →
       ∀ u' : PairPos (mX - pV) (mY - pV),
         pairAt (contractX_ss X pV) (contractY_rect Y (mX - dstar - 1) pV) u' = .col c →
         ¬ ShellReach2 (contractX_ss X pV) (contractY_rect Y (mX - dstar - 1) pV) dstar u' →
@@ -1832,16 +1873,16 @@ private theorem contract_rect_hunreach {mX mY q dstar pV : Nat}
       pairAt (contractX_ss X pV) (contractY_rect Y (mX - dstar - 1) pV)
         (proj_rect mX mY dstar pV (by omega) (by omega) hmY_lo w) = pairAt X Y w :=
     fun hw => pairAt_proj_rect hmX3 hmY_lo hinv.huvz hV hpV_pos hpV_le hw
-  let lift2 := rect_lift2 mX mY dstar pV hmX3 hpV_le hmY_lo
-  have hlift_dom := rect_lift2_dom hmX3 hpV_le hmY_lo
-  have hlift_proj := rect_lift2_proj hmX3 hpV_le hmY_lo
-  intro c hc0 hc1 hc2 hc3 u' hu' hnr' v' hv'
+  let lift2 := lift2 mX mY dstar pV hmX3 hpV_le hmY_lo
+  have hlift_dom := lift2_dom hmX3 hpV_le hmY_lo
+  have hlift_proj := lift2_proj hmX3 hpV_le hmY_lo
+  intro c hnc u' hu' hnr' v' hv'
   have hu_nr : ¬ ShellReach2 X Y dstar (lift2 u') := fun hr => by
-    have hp := contract_rect_reach_proj hinv hmX3 hpV_pos hpV_ge hpV_le hV hmin_V hnq' huvz' hno_xx (hlift_dom u') hr
+    have hp := contract_reach_proj hinv hmX3 hpV_pos hpV_ge hpV_le hV hmin_V hnq' huvz' hno_xx (hlift_dom u') hr
     rw [hlift_proj u'] at hp; exact hnr' hp
   have hu_c : pairAt X Y (lift2 u') = .col c := by rw [← hpair_eq (hlift_dom u'), hlift_proj u']; exact hu'
   have hv_c : pairAt X Y (lift2 v') = .col c := by rw [← hpair_eq (hlift_dom v'), hlift_proj v']; exact hv'
-  have hcc := hinv.hunreach c hc0 hc1 hc2 hc3 (lift2 u') hu_c hu_nr (lift2 v') hv_c
+  have hcc := hinv.hunreach c hnc (lift2 u') hu_c hu_nr (lift2 v') hv_c
   have hpath_nr : ∀ w : PairPos mX mY, ColorConn X Y c (lift2 u') w → ¬ ShellReach2 X Y dstar w := by
     intro w hw hrw
     apply hu_nr
@@ -1864,26 +1905,26 @@ private theorem contract_rect_hunreach {mX mY q dstar pV : Nat}
             ColorConn (contractX_ss X pV) (contractY_rect Y (mX - dstar - 1) pV) c u' w₁ →
             ColorConn (contractX_ss X pV) (contractY_rect Y (mX - dstar - 1) pV) c u' w₂ :=
           fun he hp hcc₁ => ColorConn.step hcc₁ he (hp.trans (by cases hcc₁ with | refl h => exact h | step _ _ h => exact h))
-        exact contract_rect_edge_step_P hinv hmX3 hpV_pos hpV_le hV hmin_V huvz' hno_xx hstep_C
+        exact contract_edge_step_P hinv hmX3 hpV_pos hpV_le hV hmin_V huvz' hno_xx hstep_C
           ha_in hwin (fun {j₁ j₂} h _ _ => Classical.byContradiction fun hge =>
             have hmY_le := hinv.hmY_le
             hpath_nr a hcc_a (ShellReach2.shell _ (hinv.hnq _) (by rw [h]; dsimp [pairPosDist, posDist]; exact Nat.le_trans (Nat.min_le_right _ _) (by omega))))
           (fun h => hnr_b (ShellReach2.shell _ (hinv.hnq _) h)) (ih ha_in) hedge
       · exact absurd (ShellReach2.shell _ (hinv.hnq _)
-          (contract_rect_gap_edge_shell hinv hmX3 hpV_ge hpV_le hmin_V hno_xx ha_in hwin hedge)) hnr_b
+          (contract_gap_edge_shell hinv hmX3 hpV_ge hpV_le hmin_V hno_xx ha_in hwin hedge)) hnr_b
   have hfin := hcc_in (lift2 v') hcc (hlift_dom v')
   rw [hlift_proj v'] at hfin; exact hfin
 
-private theorem contract_rect_proj_build_next {mX mY q dstar pV : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
-    {c₀ c₁ c₂ c₃ : Fin q} (hinv : ShortYInv X Y dstar c₀ c₁ c₂ c₃)
+private theorem contract_proj_build_next {mX mY q dstar pV : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+    {D : Distinct4 q} (hinv : ShortYInv X Y dstar D)
     (hmX3 : 2 * dstar + 3 ≤ mX) (hpV_pos : 0 < pV)
     (hpV_ge : dstar + 1 ≤ pV) (hpV_le : pV ≤ mX - dstar - 1 - dstar - 1)
     (hV : SelfOverlap (rectV X dstar (by omega)) pV)
     (hmin_V : ∀ r, 0 < r → r < mX - dstar - 1 → SelfOverlap (rectV X dstar (by omega)) r → pV ≤ r) :
-    ShortYInv (contractX_ss X pV) (contractY_rect Y (mX - dstar - 1) pV) dstar c₀ c₁ c₂ c₃ := by
+    ShortYInv (contractX_ss X pV) (contractY_rect Y (mX - dstar - 1) pV) dstar D := by
   have hd1 := hinv.hd1
   have hmY_lo := hinv.hmY_lo
-  rcases contract_rect_basic hinv hmX3 hpV_pos hpV_le with
+  rcases contract_basic hinv hmX3 hpV_pos hpV_le with
     ⟨hmX', hmY'_lo, hmY'_le, hstar', hnq', huvz'⟩
   have hstar_X : ∀ i : Fin mX, X i = .target ↔ i.val = dstar := fun i => by
     have h := hinv.hstar (.inl i)
@@ -1891,27 +1932,24 @@ private theorem contract_rect_proj_build_next {mX mY q dstar pV : Nat} {X : Mask
     exact ⟨fun hst => congrArg Fin.val (h.mp hst), fun hv => h.mpr (Fin.ext hv)⟩
   have hno_xx : ∀ {p : Nat}, 0 < p → p < mX → SelfOverlap X p → mX - dstar ≤ p :=
     fun hp0 hpm hfm => single_star_no_xx_short_oc (by omega) hstar_X hp0 hpm hfm
-  let lift2 := rect_lift2 mX mY dstar pV hmX3 hpV_le hmY_lo
-  have hlift_dom := rect_lift2_dom hmX3 hpV_le hmY_lo
-  have hlift_proj := rect_lift2_proj hmX3 hpV_le hmY_lo
+  let lift2 := lift2 mX mY dstar pV hmX3 hpV_le hmY_lo
+  have hlift_dom := lift2_dom hmX3 hpV_le hmY_lo
+  have hlift_proj := lift2_proj hmX3 hpV_le hmY_lo
   have hreach' : ∀ u' : PairPos (mX - pV) (mY - pV),
-      (pairAt (contractX_ss X pV) (contractY_rect Y (mX - dstar - 1) pV) u' = .col c₀ ∨
-       pairAt (contractX_ss X pV) (contractY_rect Y (mX - dstar - 1) pV) u' = .col c₁ ∨
-       pairAt (contractX_ss X pV) (contractY_rect Y (mX - dstar - 1) pV) u' = .col c₂ ∨
-       pairAt (contractX_ss X pV) (contractY_rect Y (mX - dstar - 1) pV) u' = .col c₃) →
+      D.symMem (pairAt (contractX_ss X pV) (contractY_rect Y (mX - dstar - 1) pV) u') →
       ShellReach2 (contractX_ss X pV) (contractY_rect Y (mX - dstar - 1) pV) dstar u' := by
     intro u' hc
     have hpe := pairAt_proj_rect hmX3 hmY_lo hinv.huvz hV hpV_pos hpV_le (hlift_dom u')
     rw [hlift_proj u'] at hpe
-    have hr := contract_rect_reach_proj hinv hmX3 hpV_pos hpV_ge hpV_le hV hmin_V hnq' huvz' hno_xx
+    have hr := contract_reach_proj hinv hmX3 hpV_pos hpV_ge hpV_le hV hmin_V hnq' huvz' hno_xx
       (hlift_dom u') (hinv.hreach (lift2 u') (by rw [← hpe]; exact hc))
     rw [hlift_proj u'] at hr; exact hr
   exact ⟨hd1, hmX', hmY'_lo, hmY'_le, hstar', hnq', huvz', hreach',
-    contract_rect_hunreach hinv hmX3 hpV_pos hpV_ge hpV_le hV hmin_V hnq' huvz' hno_xx⟩
+    contract_hunreach hinv hmX3 hpV_pos hpV_ge hpV_le hV hmin_V hnq' huvz' hno_xx⟩
 
-private theorem shortY_blocks1_pV_descend_of_fullMatch_Y {mX mY q dstar pV : Nat}
-    {X : MaskedWord mX q} {Y : MaskedWord mY q} {c₀ c₁ c₂ c₃ c : Fin q}
-    (hinv : ShortYInv X Y dstar c₀ c₁ c₂ c₃)
+private theorem shortY_selfBlocks_pV_descend_of_fullMatch_Y {mX mY q dstar pV : Nat}
+    {X : MaskedWord mX q} {Y : MaskedWord mY q} {D : Distinct4 q} {c : Fin q}
+    (hinv : ShortYInv X Y dstar D)
     (hmX3 : 2 * dstar + 3 ≤ mX) (_hpV_pos : 0 < pV)
     (hpV_ge : dstar + 1 ≤ pV) (_hpV_le : pV ≤ mX - dstar - 1 - dstar - 1)
     (h2pV : 2 * pV ≤ mY) (hY_pV : SelfOverlap Y pV) (hb : SelfBlocks X c pV) :
@@ -1925,7 +1963,7 @@ private theorem shortY_blocks1_pV_descend_of_fullMatch_Y {mX mY q dstar pV : Nat
     have h := hinv.hstar (.inl i)
     simp only [pairAt, Sum.inl.injEq] at h
     exact ⟨fun hst => congrArg Fin.val (h.mp hst), fun hv => h.mpr (Fin.ext hv)⟩
-  rcases rect_blocks1_info (by omega) hstar_X hb with ⟨_, _, hds, hXc⟩
+  rcases selfBlocks_info (by omega) hstar_X hb with ⟨_, _, hds, hXc⟩
   constructor
   · intro x hx y hy hrel
     change pairRel c (X ⟨x, by omega⟩) (contractY_rect Y L pV ⟨y, hy⟩)
@@ -1958,9 +1996,94 @@ private theorem shortY_blocks1_pV_descend_of_fullMatch_Y {mX mY q dstar pV : Nat
         exact hYc_base
     exact ⟨hdst, hYc⟩
 
-private theorem shortY_caseIII_at_most_three {mX mY q dstar pV p' : Nat}
-    {X : MaskedWord mX q} {Y : MaskedWord mY q} {c₀ c₁ c₂ c₃ : Fin q}
-    (hinv : ShortYInv X Y dstar c₀ c₁ c₂ c₃)
+/-- Classifies every blocked colour in Case III into `P₀`, `P_bad`, or `P₂`. -/
+private theorem shortY_caseIII_descend {pV : Nat} {D : Distinct4 q} {c : Fin q}
+    (hinv : ShortYInv X Y dstar D)
+    (hmX3 : 2 * dstar + 3 ≤ mX) (hpV_pos : 0 < pV)
+    (hpV_ge : dstar + 1 ≤ pV) (hpV_le : pV ≤ mX - dstar - 1 - dstar - 1)
+    (hV : SelfOverlap (rectV X dstar (by omega)) pV)
+    (hmin_V : ∀ r, 0 < r → r < mX - dstar - 1 → SelfOverlap (rectV X dstar (by omega)) r → pV ≤ r)
+    (hbc : Blocks X Y c) :
+    let L := mX - dstar - 1; let L' := L - pV
+    let X' := contractX_ss X pV; let Y' := contractY_rect Y L pV
+    ((∃ s', SelfBlocks X' c s') ∨ (∃ r', dstar + r' < L' ∧ CrossBlocks X' Y' c (-(r' : Int)))) ∨
+    (∃ a : Nat, pV - dstar - 1 ≤ a ∧ a ≤ pV - 1 ∧ CrossBlocks X (rectV X dstar (by omega)) c (-(a : Int))) ∨
+    (∃ r' : Nat, L' - dstar ≤ r' ∧ r' ≤ mY - pV - 1 - dstar ∧ CrossBlocks X' Y' c (-(r' : Int))) := by
+  intro L L' X' Y'
+  have hmY_lo := hinv.hmY_lo; have hmY_le := hinv.hmY_le
+  have hstar_X := hstar_X_of_hstar hmX3 hinv.hstar
+  rcases hbc with ⟨s, hbX⟩ | ⟨s, hbY⟩ | ⟨delta, hbC⟩
+  · rcases selfBlocks_info (by omega) hstar_X hbX with ⟨hs_le, hVs, _, hXc⟩
+    have hs_ge_pV : pV ≤ s := by
+      by_cases hs_lt : s < L
+      · exact hmin_V s hbX.1 hs_lt hVs
+      · dsimp [L] at *; omega
+    by_cases hs_gt : pV + dstar + 1 ≤ s
+    · exact Or.inl (Or.inl ⟨s - pV, contractX_selfBlocks_descend hmX3 hpV_le hstar_X hV hs_gt hs_le hXc hbX⟩)
+    · exact Or.inr (Or.inl ⟨s - dstar - 1, by omega, by omega,
+        crossBlocks_XV_of_selfBlocks_oc (by omega) hstar_X (by omega) (by omega) hbX⟩)
+  · exact absurd hbY (no_yy (by omega) hinv.hstar)
+  · rcases cross_range (by omega) (by omega) hinv.hstar hbC with ⟨_, hhi⟩
+    by_cases hpos : 1 ≤ delta
+    · exact False.elim (no_cross_pos_of_no_short hmX3 hmY_lo hinv.hstar hinv.huvz
+        (fun p hp1 hpd hfm => absurd (hmin_V p hp1 (by omega) hfm) (by omega)) hpos hhi hbC)
+    · let r := (-delta).toNat
+      have hr_eq : -(r : Int) = delta := by dsimp [r]; omega
+      have hbC' : CrossBlocks X Y c (-(r : Int)) := by rw [hr_eq]; exact hbC
+      have hr_ge : pV - dstar - 1 ≤ r := by
+        by_cases hrl : dstar + 1 + r < L
+        · have hVr := selfOverlap_V_of_cross_nonpos hmX3 hmY_lo hinv.hstar hinv.huvz (by omega) hbC'
+          have := hmin_V (dstar + 1 + r) (by omega) (by omega) hVr; omega
+        · dsimp [L] at *; omega
+      by_cases hr_hi : r ≤ pV - 1
+      · rcases cross_nonpos_info (by omega) hmY_lo hinv.hstar hinv.huvz (by omega) hbC' with ⟨_, hYc, _⟩
+        refine Or.inr (Or.inl ⟨r, hr_ge, hr_hi, ?_, dstar, by omega, dstar + r, by omega, by omega, Or.inl ?_⟩)
+        · intro x hx y hy hrel
+          have h1 := hinv.huvz.2 (dstar + 1 + y) (by omega) y (by omega) (by omega)
+          dsimp [rectV]; rw [h1]; exact hbC'.1 x (by omega) y (by omega) hrel
+        · have h1 := hinv.huvz.2 (dstar + 1 + (dstar + r)) (by omega) (dstar + r) (by omega) (by omega)
+          dsimp [rectV]; rw [h1, hYc]; exact ⟨(hstar_X ⟨dstar, by omega⟩).mpr rfl, rfl⟩
+      · rcases cross_nonpos_info (by omega) hmY_lo hinv.hstar hinv.huvz (by dsimp [r] at *; omega) hbC' with ⟨hdr, hYc, _⟩
+        have hbC_desc := contract_cross_descend hmX3 hmY_lo hpV_le hstar_X hinv.huvz hV (by omega) hdr hYc hbC'
+        by_cases hr'_hi : dstar + (r - pV) < L'
+        · exact Or.inl (Or.inr ⟨r - pV, hr'_hi, hbC_desc⟩)
+        · exact Or.inr (Or.inr ⟨r - pV, by dsimp [L', L] at *; omega, by dsimp [r] at *; omega, hbC_desc⟩)
+
+/-- Extracts a `CloseXPair` in `contractX_ss X pV` from two distinct `P_bad` colours. -/
+private theorem shortY_caseIII_mkPair_bad {pV : Nat} {ca cb : Fin q}
+    (hmX3 : 2 * dstar + 3 ≤ mX) (hpV_le : pV ≤ mX - dstar - 1 - dstar - 1)
+    (hstar_X : ∀ i : Fin mX, X i = .target ↔ i.val = dstar)
+    (hab : ca ≠ cb)
+    (ha : ∃ a : Nat, pV - dstar - 1 ≤ a ∧ a ≤ pV - 1 ∧ CrossBlocks X (rectV X dstar (by omega)) ca (-(a : Int)))
+    (hb : ∃ a : Nat, pV - dstar - 1 ≤ a ∧ a ≤ pV - 1 ∧ CrossBlocks X (rectV X dstar (by omega)) cb (-(a : Int))) :
+    ∃ t, CloseXPair (contractX_ss X pV) dstar t ca cb ∨ CloseXPair (contractX_ss X pV) dstar t cb ca := by
+  let L := mX - dstar - 1
+  let V0 := rectV X dstar (by omega)
+  rcases ha with ⟨a₁, ha11, ha12, hba⟩
+  rcases hb with ⟨a₂, ha21, ha22, hbb⟩
+  have hne : a₁ ≠ a₂ := fun h => hab (crossBlocks_same_eq_col hba (h ▸ hbb))
+  have hminXV0 : ∀ u : PairPos mX L, pairAt X V0 u = .target ↔ u = .inl ⟨dstar, by omega⟩ := fun u => by
+    cases u with
+    | inl i => simpa [pairAt, Sum.inl.injEq, Fin.ext_iff] using hstar_X i
+    | inr y =>
+      refine ⟨fun hst => ?_, fun h => by cases h⟩
+      have := (hstar_X ⟨dstar + 1 + y.val, by dsimp [L] at *; omega⟩).mp hst; dsimp at this; omega
+  have hV0_uvz : CrossOverlap X V0 ((dstar : Int) + 1) :=
+    ⟨fun _ => by omega, fun x hx y hy hrel => by
+      dsimp [V0, rectV]; rw [show (⟨dstar + 1 + y, by omega⟩ : Fin mX) = ⟨x, hx⟩ from Fin.ext (by dsimp; omega)]⟩
+  have mkp : ∀ {r₁ r₂ : Nat} {c₁ c₂ : Fin q}, r₁ < r₂ → r₂ ≤ pV - 1 → r₂ - r₁ ≤ dstar →
+      CrossBlocks X V0 c₁ (-(r₁ : Int)) → CrossBlocks X V0 c₂ (-(r₂ : Int)) →
+      CloseXPair (contractX_ss X pV) dstar (r₂ - r₁) c₁ c₂ := fun hlt hr2 hd h1 h2 => by
+    have hp := closeXPair_of_cross_XY (by omega) (by dsimp [L]; omega) hminXV0 hV0_uvz hlt
+      (by dsimp [L] at *; omega) hd h1 h2
+    exact ⟨hp.hp1, hp.hpd, by omega, fun x hx => hp.hU x hx, hp.hca, fun k hk => hp.hUV k hk, hp.hcb⟩
+  rcases Nat.lt_trichotomy a₁ a₂ with hlt | heq | hgt
+  · exact ⟨a₂ - a₁, Or.inl (mkp hlt ha22 (by omega) hba hbb)⟩
+  · exact absurd heq hne
+  · exact ⟨a₁ - a₂, Or.inr (mkp hgt ha12 (by omega) hbb hba)⟩
+
+private theorem shortY_caseIII_at_most_three {pV p' : Nat} {D : Distinct4 q}
+    (hinv : ShortYInv X Y dstar D)
     (hmX3 : 2 * dstar + 3 ≤ mX) (hpV_pos : 0 < pV)
     (hpV_ge : dstar + 1 ≤ pV) (hpV_le : pV ≤ mX - dstar - 1 - dstar - 1)
     (hV : SelfOverlap (rectV X dstar (by omega)) pV)
@@ -1969,28 +2092,15 @@ private theorem shortY_caseIII_at_most_three {mX mY q dstar pV p' : Nat}
     (hV' : SelfOverlap (rectV (contractX_ss X pV) dstar (by omega)) p')
     (hmin_V' : ∀ r, 0 < r → r < mX - pV - dstar - 1 →
       SelfOverlap (rectV (contractX_ss X pV) dstar (by omega)) r → p' ≤ r)
-    (h01 : c₀ ≠ c₁) (h02 : c₀ ≠ c₂) (h03 : c₀ ≠ c₃)
-    (h12 : c₁ ≠ c₂) (h13 : c₁ ≠ c₃) (h23 : c₂ ≠ c₃)
-    (hb0 : Blocks X Y c₀) (hb1 : Blocks X Y c₁)
-    (hb2 : Blocks X Y c₂) (hb3 : Blocks X Y c₃) : False := by
-  have hd1 := hinv.hd1
-  have hmY_lo := hinv.hmY_lo
-  have hmY_le := hinv.hmY_le
-  let L := mX - dstar - 1
-  let mX' := mX - pV
-  let mY' := mY - pV
-  let L' := L - pV
-  let X' := contractX_ss X pV
-  let Y' := contractY_rect Y L pV
-  rcases contract_rect_basic hinv hmX3 hpV_pos hpV_le with
+    (hb : Blocked4 X Y D) : False := by
+  have hd1 := hinv.hd1; have hmY_lo := hinv.hmY_lo; have hmY_le := hinv.hmY_le
+  let L := mX - dstar - 1; let mX' := mX - pV; let mY' := mY - pV; let L' := L - pV
+  let X' := contractX_ss X pV; let Y' := contractY_rect Y L pV
+  rcases contract_basic hinv hmX3 hpV_pos hpV_le with
     ⟨hmX', hmY'_lo, hmY'_le, hstar', hnq', huvz'⟩
-  have hstar_X : ∀ i : Fin mX, X i = .target ↔ i.val = dstar := fun i => by
-    have h := hinv.hstar (.inl i)
-    simp only [pairAt, Sum.inl.injEq] at h
-    exact ⟨fun hst => congrArg Fin.val (h.mp hst), fun hv => h.mpr (Fin.ext hv)⟩
+  have hstar_X := hstar_X_of_hstar hmX3 hinv.hstar
   have hstar_X' : ∀ i : Fin mX', X' i = .target ↔ i.val = dstar := fun i => by
-    have h := hstar' (.inl i)
-    simp only [pairAt, Sum.inl.injEq] at h
+    have h := hstar' (.inl i); simp only [pairAt, Sum.inl.injEq] at h
     exact ⟨fun hst => congrArg Fin.val (h.mp hst), fun hv => h.mpr (Fin.ext hv)⟩
   have hL'_eq : L' = mX' - dstar - 1 := by dsimp [L', mX', L]; omega
   let P₀ (c : Fin q) : Prop := (∃ s', SelfBlocks X' c s') ∨ (∃ r', dstar + r' < L' ∧ CrossBlocks X' Y' c (-(r' : Int)))
@@ -1998,150 +2108,56 @@ private theorem shortY_caseIII_at_most_three {mX mY q dstar pV p' : Nat}
   let P₂ (c : Fin q) : Prop := ∃ r' : Nat, L' - dstar ≤ r' ∧ r' ≤ mY' - 1 - dstar ∧ CrossBlocks X' Y' c (-(r' : Int))
   have hXP'_notst : X' ⟨dstar - p', by omega⟩ ≠ .target := fun hst => by
     have := (hstar_X' ⟨dstar - p', by omega⟩).mp hst; dsimp at this; omega
-  have hXP'_nq : X' ⟨dstar - p', by omega⟩ ≠ .hole := hnq' (.inl ⟨dstar - p', by omega⟩)
   cases hXP' : X' ⟨dstar - p', by omega⟩ with
   | target => exact absurd hXP' hXP'_notst
-  | hole => exact absurd hXP' hXP'_nq
+  | hole => exact absurd hXP' (hnq' (.inl ⟨dstar - p', by omega⟩))
   | col cP' =>
     have h0_le1 : ∀ a b, P₀ a → P₀ b → a = b := by
-      have helper : ∀ {c : Fin q}, P₀ c → c = cP' := by
-        intro c hc
-        rcases hc with ⟨s', hbX'⟩ | ⟨r', hr', hbC'⟩
-        · have hinfo := single_star_short_pV_blocks1_eq hmX' hstar_X' hp'_pos hp'_d
+      have helper : ∀ {c : Fin q}, P₀ c → c = cP' := fun hc => by
+        rcases hc with ⟨_, hbX'⟩ | ⟨_, hr', hbC'⟩
+        · have hinfo := single_star_short_pV_selfBlocks_eq hmX' hstar_X' hp'_pos hp'_d
             (by simpa [hL'_eq] using hV') (by simpa [hL'_eq] using hmin_V') hbX'
           exact MaskedSym.col_inj (hinfo.2.2.1.symm.trans hXP')
-        · have hbX' := blocks1_X_of_cross_nonpos_lt_L hmX' hmY'_lo hstar' huvz' (by omega) hbC'
-          have hinfo := single_star_short_pV_blocks1_eq hmX' hstar_X' hp'_pos hp'_d
+        · have hbX' := selfBlocks_X_of_cross_nonpos_lt_L hmX' hmY'_lo hstar' huvz' (by omega) hbC'
+          have hinfo := single_star_short_pV_selfBlocks_eq hmX' hstar_X' hp'_pos hp'_d
             (by simpa [hL'_eq] using hV') (by simpa [hL'_eq] using hmin_V') hbX'
           exact MaskedSym.col_inj (hinfo.2.2.1.symm.trans hXP')
       intro a b ha hb; exact (helper ha).trans (helper hb).symm
     have hminXV : ∀ u : PairPos mX L, pairAt X (rectV X dstar (by omega)) u = .target → dstar ≤ pairPosDist mX L u := fun u hu => by
       cases u with
       | inl i => have := (hstar_X i).mp hu; dsimp [pairPosDist, posDist]; omega
-      | inr y =>
-        have hst := (hstar_X ⟨dstar + 1 + y.val, by dsimp [L] at *; omega⟩).mp hu
-        dsimp at hst; omega
+      | inr y => have := (hstar_X ⟨dstar + 1 + y.val, by dsimp [L] at *; omega⟩).mp hu; dsimp at this; omega
     have hminXY' : ∀ u : PairPos mX' mY', pairAt X' Y' u = .target → dstar ≤ pairPosDist mX' mY' u := fun u hu => by
       rw [(hstar' u).mp hu]; dsimp [pairPosDist, posDist]; omega
     have hbad_le2 : ∀ a b c, P_bad a → P_bad b → P_bad c → a = b ∨ a = c ∨ b = c :=
       fun _ _ _ ha hb hc => cross_neg_window_at_most_two (by dsimp [L]; omega) hminXV ha hb hc (by omega)
     have h2_le2 : ∀ a b c, P₂ a → P₂ b → P₂ c → a = b ∨ a = c ∨ b = c :=
       fun _ _ _ ha hb hc => cross_neg_window_at_most_two (by dsimp [mX', mY']; omega) hminXY' ha hb hc (by dsimp [L', mX', mY', L]; omega)
-    have hdesc : ∀ {c : Fin q}, Blocks X Y c → P₀ c ∨ P_bad c ∨ P₂ c := by
-      intro c hb
-      rcases hb with ⟨s, hbX⟩ | ⟨s, hbY⟩ | ⟨delta, hbC⟩
-      · rcases rect_blocks1_info (by omega) hstar_X hbX with ⟨hs_le, hVs, hds, hXc⟩
-        have hs_ge_pV : pV ≤ s := by
-          by_cases hs_lt : s < L
-          · exact hmin_V s hbX.1 hs_lt hVs
-          · dsimp [L] at *; omega
-        by_cases hs_gt : pV + dstar + 1 ≤ s
-        · exact Or.inl (Or.inl ⟨s - pV, contractX_blocks1_descend hmX3 hpV_le hstar_X hV hs_gt hs_le hXc hbX⟩)
-        · exact Or.inr (Or.inl ⟨s - dstar - 1, by omega, by omega,
-            blocksCross_XV_of_blocks1_oc (by omega) hstar_X (by omega) (by dsimp [L] at *; omega) hbX⟩)
-      · exact absurd hbY (rect_no_yy (by omega) hinv.hstar)
-      · rcases rect_cross_range (by omega) (by omega) hinv.hstar hbC with ⟨hlo, hhi⟩
-        by_cases hpos : 1 ≤ delta
-        · exact False.elim (rect_no_cross_pos_of_no_short hmX3 hmY_lo hinv.hstar hinv.huvz
-            (fun p hp1 hpd hfm => absurd (hmin_V p hp1 (by omega) hfm) (by omega)) hpos hhi hbC)
-        · let r := (-delta).toNat
-          have hr_eq : -(r : Int) = delta := by dsimp [r]; omega
-          have hbC' : CrossBlocks X Y c (-(r : Int)) := by rw [hr_eq]; exact hbC
-          have hr_ge : pV - dstar - 1 ≤ r := by
-            by_cases hrl : dstar + 1 + r < L
-            · rcases rect_cross_nonpos_info (by omega) hmY_lo hinv.hstar hinv.huvz (by omega) hbC' with
-                ⟨_, _, hYfm⟩
-              have hVr : SelfOverlap (rectV X dstar (by omega)) (dstar + 1 + r) := fun k hk => by
-                dsimp [rectV]
-                have h1 := hinv.huvz.2 (dstar + 1 + k) (by omega) k (by omega) (by omega)
-                have h2 := hYfm k (by omega) (by omega)
-                have h3 := hinv.huvz.2 (dstar + 1 + (k + (dstar + 1 + r))) (by omega)
-                  (k + (dstar + 1 + r)) (by omega) (by omega)
-                exact h1.trans (h2.trans h3.symm)
-              have hge := hmin_V (dstar + 1 + r) (by omega) (by omega) hVr
-              omega
-            · dsimp [L] at *; omega
-          by_cases hr_hi : r ≤ pV - 1
-          · have hbXV : CrossBlocks X (rectV X dstar (by omega)) c (-(r : Int)) := by
-              rcases rect_cross_nonpos_info (by omega) hmY_lo hinv.hstar hinv.huvz (by omega) hbC' with
-                ⟨_, hYc, _⟩
-              constructor
-              · intro x hx y hy hrel
-                have h1 := hinv.huvz.2 (dstar + 1 + y) (by omega) y (by omega) (by omega)
-                dsimp [rectV]; rw [h1]
-                exact hbC'.1 x (by omega) y (by omega) hrel
-              · refine ⟨dstar, by omega, dstar + r, by dsimp [L] at *; omega, by omega, Or.inl ?_⟩
-                have h1 := hinv.huvz.2 (dstar + 1 + (dstar + r)) (by dsimp [L] at *; omega)
-                  (dstar + r) (by omega) (by omega)
-                dsimp [rectV]; rw [h1, hYc]
-                exact ⟨(hstar_X ⟨dstar, by omega⟩).mpr rfl, rfl⟩
-            exact Or.inr (Or.inl ⟨r, hr_ge, hr_hi, hbXV⟩)
-          · have hr_pV : pV ≤ r := by omega
-            rcases rect_cross_nonpos_info (by omega) hmY_lo hinv.hstar hinv.huvz (by dsimp [r] at *; omega) hbC' with
-              ⟨hdr, hYc, _⟩
-            have hbC_desc := contract_rect_cross_descend hmX3 hmY_lo hpV_le hstar_X hinv.huvz hV hr_pV hdr hYc hbC'
-            by_cases hr'_hi : dstar + (r - pV) < L'
-            · exact Or.inl (Or.inr ⟨r - pV, hr'_hi, hbC_desc⟩)
-            · exact Or.inr (Or.inr ⟨r - pV, by dsimp [L', L] at *; omega, by dsimp [mY', r] at *; omega, hbC_desc⟩)
-    have hmkPair_bad : ∀ {ca cb : Fin q}, ca ≠ cb → P_bad ca → P_bad cb →
-        ∃ t, CloseXPair X' dstar t ca cb ∨ CloseXPair X' dstar t cb ca := by
-      rintro ca cb hab ⟨a₁, ha11, ha12, hba⟩ ⟨a₂, ha21, ha22, hbb⟩
-      have hne : a₁ ≠ a₂ := fun h => hab (blocksCross_same_eq_col hba (h ▸ hbb))
-      let V0 := rectV X dstar (by omega)
-      have hminXV0 : ∀ u : PairPos mX L, pairAt X V0 u = .target ↔ u = .inl ⟨dstar, by omega⟩ := fun u => by
-        cases u with
-        | inl i => simpa [pairAt, Sum.inl.injEq, Fin.ext_iff] using hstar_X i
-        | inr y =>
-          constructor
-          · intro hst
-            have hst' := (hstar_X ⟨dstar + 1 + y.val, by dsimp [L] at *; omega⟩).mp hst
-            dsimp at hst'; omega
-          · intro h; cases h
-      have hV0_uvz : CrossOverlap X V0 ((dstar : Int) + 1) := by
-        constructor
-        · intro h; omega
-        · intro x hx y hy hrel
-          dsimp [V0, rectV]
-          have : (⟨dstar + 1 + y, by omega⟩ : Fin mX) = ⟨x, hx⟩ := Fin.ext (by dsimp; omega)
-          rw [this]
-      have mkp : ∀ {r₁ r₂ : Nat} {c₁ c₂ : Fin q}, r₁ < r₂ → r₂ ≤ pV - 1 → r₂ - r₁ ≤ dstar →
-          CrossBlocks X V0 c₁ (-(r₁ : Int)) → CrossBlocks X V0 c₂ (-(r₂ : Int)) →
-          CloseXPair X' dstar (r₂ - r₁) c₁ c₂ := fun hlt hr2 hd h1 h2 => by
-        have hp := closeXPair_of_cross_XY (by omega) (by dsimp [L]; omega) hminXV0 hV0_uvz hlt
-          (by dsimp [L] at *; omega) hd h1 h2
-        exact ⟨hp.hp1, hp.hpd, hmX',
-          fun x hx => hp.hU x hx, hp.hca, fun k hk => hp.hUV k hk, hp.hcb⟩
-      rcases Nat.lt_trichotomy a₁ a₂ with hlt | heq | hgt
-      · exact ⟨a₂ - a₁, Or.inl (mkp hlt ha22 (by omega) hba hbb)⟩
-      · exact absurd heq hne
-      · exact ⟨a₁ - a₂, Or.inr (mkp hgt ha12 (by omega) hbb hba)⟩
     have hmkPair_2 : ∀ {ca cb : Fin q}, ca ≠ cb → P₂ ca → P₂ cb →
         ∃ t, CloseXPair X' dstar t ca cb ∨ CloseXPair X' dstar t cb ca := by
       rintro ca cb hab ⟨r₁, hr11, hr12, hba⟩ ⟨r₂, hr21, hr22, hbb⟩
-      have hne : r₁ ≠ r₂ := fun h => hab (blocksCross_same_eq_col hba (h ▸ hbb))
+      have hne : r₁ ≠ r₂ := fun h => hab (crossBlocks_same_eq_col hba (h ▸ hbb))
       rcases Nat.lt_trichotomy r₁ r₂ with hlt | heq | hgt
       · exact ⟨r₂ - r₁, Or.inl (closeXPair_of_cross_XY hmX' hmY'_lo hstar' huvz' hlt hr22
           (by dsimp [L', mY', L] at *; omega) hba hbb)⟩
       · exact absurd heq hne
       · exact ⟨r₁ - r₂, Or.inr (closeXPair_of_cross_XY hmX' hmY'_lo hstar' huvz' hgt hr12
           (by dsimp [L', mY', L] at *; omega) hbb hba)⟩
-    rcases pigeonhole_four_1_2_2 h01 h02 h03 h12 h13 h23 h0_le1 hbad_le2 h2_le2
-        (hdesc hb0) (hdesc hb1) (hdesc hb2) (hdesc hb3) with
+    rcases pigeonhole_four_1_2_2 D h0_le1 hbad_le2 h2_le2
+        (fun c hc => shortY_caseIII_descend hinv hmX3 hpV_pos hpV_ge hpV_le hV hmin_V (hb.blocks_of_mem hc)) with
       ⟨a, b, c, d, hab, hac, had, hbc, hbd, hcd, ha, hb, hc, hd⟩ |
       ⟨a, b, c, hab, hac, hbc, ha, hbc_pair⟩
-    · rcases hmkPair_bad hab ha hb with ⟨p, hp | hp⟩ <;>
+    · rcases shortY_caseIII_mkPair_bad hmX3 hpV_le hstar_X hab ha hb with ⟨p, hp | hp⟩ <;>
         rcases hmkPair_2 hcd hc hd with ⟨t, ht | ht⟩ <;>
         rcases two_closeXPair_contra hp ht with h | h | h <;> contradiction
-    · have hpair_ex : ∃ t, CloseXPair X' dstar t b c ∨ CloseXPair X' dstar t c b := by
-        rcases hbc_pair with ⟨hb, hc⟩ | ⟨hb, hc⟩
-        · exact hmkPair_bad hbc hb hc
-        · exact hmkPair_2 hbc hb hc
-      have hblk0 : ∀ t ca cb, CloseXPair X' dstar t ca cb → a = ca ∨ a = cb ∨ ca = cb := by
-        intro t ca cb hpair
-        rcases ha with ⟨s', hbX'⟩ | ⟨r', hr', hbC'⟩
+    · have hpair_ex : ∃ t, CloseXPair X' dstar t b c ∨ CloseXPair X' dstar t c b :=
+        hbc_pair.elim (fun ⟨hb, hc⟩ => shortY_caseIII_mkPair_bad hmX3 hpV_le hstar_X hbc hb hc)
+          (fun ⟨hb, hc⟩ => hmkPair_2 hbc hb hc)
+      have hblk0 : ∀ t ca cb, CloseXPair X' dstar t ca cb → a = ca ∨ a = cb ∨ ca = cb := fun t ca cb hpair => by
+        rcases ha with ⟨_, hbX'⟩ | ⟨_, hr', hbC'⟩
         · exact short_pV_blk0_closeXPair_contra hmX' hstar_X' hp'_pos hp'_d
             (by simpa [hL'_eq] using hV') (by simpa [hL'_eq] using hmin_V') hbX' hpair
-        · have hbX' := blocks1_X_of_cross_nonpos_lt_L hmX' hmY'_lo hstar' huvz' (by omega) hbC'
+        · have hbX' := selfBlocks_X_of_cross_nonpos_lt_L hmX' hmY'_lo hstar' huvz' (by omega) hbC'
           exact short_pV_blk0_closeXPair_contra hmX' hstar_X' hp'_pos hp'_d
             (by simpa [hL'_eq] using hV') (by simpa [hL'_eq] using hmin_V') hbX' hpair
       rcases hpair_ex with ⟨t, hp | hp⟩
@@ -2151,15 +2167,76 @@ private theorem shortY_caseIII_at_most_three {mX mY q dstar pV p' : Nat}
         · exact hab h
         · exact hbc h.symm
 
-private theorem shortY_gap_unique_color {mX mY q dstar pV : Nat}
-    {X : MaskedWord mX q} {Y : MaskedWord mY q} {c₀ c₁ c₂ c₃ : Fin q}
-    (hinv : ShortYInv X Y dstar c₀ c₁ c₂ c₃)
+/-- Shows that the gap pair `(Y[pV - 1], X[d* + pV])` is isolated from all other graph vertices. -/
+private theorem shortY_gap_neighbors {pV : Nat} {D : Distinct4 q}
+    (hinv : ShortYInv X Y dstar D)
+    (hmX3 : 2 * dstar + 3 ≤ mX) (hpV_pos : 0 < pV)
+    (hpV_ge : dstar + 1 ≤ pV) (hpV_le : pV ≤ mX - dstar - 1 - dstar - 1)
+    (hmin_V : ∀ r, 0 < r → r < mX - dstar - 1 → SelfOverlap (rectV X dstar (by omega)) r → pV ≤ r)
+    (h2pV : mX - dstar - 1 + 1 ≤ 2 * pV)
+    (hnoY : ∀ q0, pV ≤ q0 → q0 ≤ mY - pV → ¬ SelfOverlap Y q0)
+    {v : PairPos mX mY}
+    (hv : OverlapEdge X Y (.inr ⟨pV - 1, by have := hinv.hmY_lo; omega⟩) v ∨
+          OverlapEdge X Y (.inl ⟨dstar + 1 + (pV - 1), by omega⟩) v) :
+    v = .inr ⟨pV - 1, by have := hinv.hmY_lo; omega⟩ ∨ v = .inl ⟨dstar + 1 + (pV - 1), by omega⟩ := by
+  have hmY_lo := hinv.hmY_lo; have hmY_le := hinv.hmY_le; have hd1 := hinv.hd1
+  have hstar_X := hstar_X_of_hstar hmX3 hinv.hstar
+  have hno_xx : ∀ {p : Nat}, 0 < p → p < mX → SelfOverlap X p → mX - dstar ≤ p :=
+    fun hp0 hpm hfm => single_star_no_xx_short_oc (by omega) hstar_X hp0 hpm hfm
+  have hnoY' : ∀ j : Fin mY, Y j ≠ .target := fun j hj => by cases (hinv.hstar (.inr j)).mp hj
+  have hXd' : X ⟨dstar, by omega⟩ = .target := (hinv.hstar (.inl ⟨dstar, by omega⟩)).mpr rfl
+  rcases hv with hY | hX
+  · rcases hY with ⟨_, _, _, _, _, _, ⟨h, _⟩ | ⟨h, _⟩⟩ |
+        ⟨j₁, j₂, p, hp0, hfmY, hj, ⟨h1, _⟩ | ⟨h1, _⟩⟩ |
+        ⟨ia, ja, delta, hfc, hrel, ⟨h1, _⟩ | ⟨h1, h2⟩⟩
+    · cases h
+    · cases h
+    · have hj1 : j₁.val = pV - 1 := (congrArg Fin.val (Sum.inr.inj h1)).symm
+      have hp_ge : pV ≤ p := by
+        by_cases hpL : p < mX - dstar - 1
+        · exact hmin_V p hp0 hpL (selfOverlap_V_of_lt_L_oc (by omega) hmY_lo hinv.huvz hfmY)
+        · omega
+      exact absurd hfmY (hnoY p hp_ge (by omega))
+    · have hj2 : j₂.val = pV - 1 := (congrArg Fin.val (Sum.inr.inj h1)).symm
+      have hp_ge : pV ≤ p := by
+        by_cases hpL : p < mX - dstar - 1
+        · exact hmin_V p hp0 hpL (selfOverlap_V_of_lt_L_oc (by omega) hmY_lo hinv.huvz hfmY)
+        · omega
+      omega
+    · cases h1
+    · have hja : ja.val = pV - 1 := (congrArg Fin.val (Sum.inr.inj h1)).symm
+      rcases single_star_cross_range (by omega) (by omega) (by omega) (by omega) hnoY' hXd' hXd' hfc with hlo | hhi
+      · omega
+      · by_cases hd_eq : delta = (dstar : Int) + 1
+        · right; subst h2; apply congrArg Sum.inl; exact Fin.ext (by dsimp; omega)
+        · have := hmin_V _ (by omega) (by omega) (selfOverlap_V_of_cross_pos hmX3 hmY_lo hinv.huvz (by omega) hfc)
+          omega
+  · rcases hX with ⟨i₁, i₂, p, hp0, hfmX, hi, ⟨h1, _⟩ | ⟨h1, _⟩⟩ |
+        ⟨_, _, _, _, _, _, ⟨h1, _⟩ | ⟨h1, _⟩⟩ |
+        ⟨ia, ja, delta, hfc, hrel, ⟨h1, h2⟩ | ⟨h1, _⟩⟩
+    · have hi1 : i₁.val = dstar + 1 + (pV - 1) := (congrArg Fin.val (Sum.inl.inj h1)).symm
+      have := hno_xx hp0 (by omega) hfmX; omega
+    · have hi2 : i₂.val = dstar + 1 + (pV - 1) := (congrArg Fin.val (Sum.inl.inj h1)).symm
+      have := hno_xx hp0 (by omega) hfmX; omega
+    · cases h1
+    · cases h1
+    · have hia : ia.val = dstar + 1 + (pV - 1) := (congrArg Fin.val (Sum.inl.inj h1)).symm
+      rcases single_star_cross_range (by omega) (by omega) (by omega) (by omega) hnoY' hXd' hXd' hfc with hlo | hhi
+      · omega
+      · by_cases hd_eq : delta = (dstar : Int) + 1
+        · left; subst h2; apply congrArg Sum.inr; exact Fin.ext (by dsimp; omega)
+        · have := hmin_V _ (by omega) (by omega) (selfOverlap_V_of_cross_pos hmX3 hmY_lo hinv.huvz (by omega) hfc)
+          omega
+    · cases h1
+
+private theorem shortY_gap_unique_color {pV : Nat} {D : Distinct4 q}
+    (hinv : ShortYInv X Y dstar D)
     (hmX3 : 2 * dstar + 3 ≤ mX) (hpV_pos : 0 < pV)
     (hpV_ge : dstar + 1 ≤ pV) (hpV_le : pV ≤ mX - dstar - 1 - dstar - 1)
     (hmin_V : ∀ r, 0 < r → r < mX - dstar - 1 → SelfOverlap (rectV X dstar (by omega)) r → pV ≤ r)
     (h2pV : mX - dstar - 1 + 1 ≤ 2 * pV)
     (hnoY : ∀ q0, pV ≤ q0 → q0 ≤ mY - pV → ¬ SelfOverlap Y q0) :
-    ∃ cg : Fin q, cg ≠ c₀ ∧ cg ≠ c₁ ∧ cg ≠ c₂ ∧ cg ≠ c₃ ∧
+    ∃ cg : Fin q, ¬ D.mem cg ∧
       Y ⟨pV - 1, by have := hinv.hmY_lo; omega⟩ = .col cg ∧
       X ⟨dstar + pV, by omega⟩ = .col cg ∧
       (∀ v : PairPos mX mY, pairAt X Y v = .col cg →
@@ -2168,114 +2245,45 @@ private theorem shortY_gap_unique_color {mX mY q dstar pV : Nat}
   let k₀ := pV - 1
   let uY : PairPos mX mY := .inr ⟨k₀, by dsimp [k₀]; omega⟩
   let uX : PairPos mX mY := .inl ⟨dstar + 1 + k₀, by dsimp [k₀]; omega⟩
-  have hstar_X : ∀ i : Fin mX, X i = .target ↔ i.val = dstar := fun i => by
-    have h := hinv.hstar (.inl i)
-    simp only [pairAt, Sum.inl.injEq] at h
-    exact ⟨fun hst => congrArg Fin.val (h.mp hst), fun hv => h.mpr (Fin.ext hv)⟩
-  have huv : ∀ v : PairPos mX mY, OverlapEdge X Y uY v ∨ OverlapEdge X Y uX v → v = uY ∨ v = uX := by
-    intro v hv
-    have hno_xx : ∀ {p : Nat}, 0 < p → p < mX → SelfOverlap X p → mX - dstar ≤ p :=
-      fun hp0 hpm hfm => single_star_no_xx_short_oc (by omega) hstar_X hp0 hpm hfm
-    rcases hv with hY | hX
-    · rcases hY with ⟨_, _, _, _, _, _, ⟨h, _⟩ | ⟨h, _⟩⟩ |
-          ⟨j₁, j₂, p, hp0, hfmY, hj, ⟨h1, h2⟩ | ⟨h1, h2⟩⟩ |
-          ⟨ia, ja, delta, hfc, hrel, ⟨h1, h2⟩ | ⟨h1, h2⟩⟩
-      · dsimp [uY] at h; cases h
-      · dsimp [uY] at h; cases h
-      · have hj1 : j₁.val = k₀ := (congrArg Fin.val (Sum.inr.inj h1)).symm
-        have hp_ge : pV ≤ p := by
-          by_cases hpL : p < mX - dstar - 1
-          · exact hmin_V p hp0 hpL (fullMatch1_V_of_lt_L_oc (by omega) hmY_lo hinv.huvz hfmY)
-          · omega
-        dsimp [k₀] at hj1
-        exact absurd hfmY (hnoY p hp_ge (by omega))
-      · have hj2 : j₂.val = k₀ := (congrArg Fin.val (Sum.inr.inj h1)).symm
-        have hp_ge : pV ≤ p := by
-          by_cases hpL : p < mX - dstar - 1
-          · exact hmin_V p hp0 hpL (fullMatch1_V_of_lt_L_oc (by omega) hmY_lo hinv.huvz hfmY)
-          · omega
-        dsimp [k₀] at hj2; omega
-      · dsimp [uY] at h1; cases h1
-      · have hja : ja.val = k₀ := (congrArg Fin.val (Sum.inr.inj h1)).symm
-        have hnoY' : ∀ j : Fin mY, Y j ≠ .target := fun j hj => by cases (hinv.hstar (.inr j)).mp hj
-        have hXd' : X ⟨dstar, by omega⟩ = .target := (hinv.hstar (.inl ⟨dstar, by omega⟩)).mpr rfl
-        rcases rect_single_star_cross_range (by omega) (by omega) (by omega) (by omega) hnoY' hXd' hXd' hfc with hlo | hhi
-        · dsimp [k₀] at hja; omega
-        · by_cases hd_eq : delta = (dstar : Int) + 1
-          · right; subst h2; apply congrArg Sum.inl; apply Fin.ext; dsimp [uX]; omega
-          · have := hmin_V _ (by omega) (by omega) (fullMatch1_V_of_cross_pos hmX3 hmY_lo hinv.huvz (by omega) hfc)
-            dsimp [k₀] at hja; omega
-    · rcases hX with ⟨i₁, i₂, p, hp0, hfmX, hi, ⟨h1, h2⟩ | ⟨h1, h2⟩⟩ |
-          ⟨_, _, _, _, _, _, ⟨h1, _⟩ | ⟨h1, _⟩⟩ |
-          ⟨ia, ja, delta, hfc, hrel, ⟨h1, h2⟩ | ⟨h1, h2⟩⟩
-      · have hi1 : i₁.val = dstar + 1 + k₀ := (congrArg Fin.val (Sum.inl.inj h1)).symm
-        have := hno_xx hp0 (by omega) hfmX
-        dsimp [k₀] at hi1; omega
-      · have hi2 : i₂.val = dstar + 1 + k₀ := (congrArg Fin.val (Sum.inl.inj h1)).symm
-        have := hno_xx hp0 (by omega) hfmX
-        dsimp [k₀] at hi2; omega
-      · dsimp [uX] at h1; cases h1
-      · dsimp [uX] at h1; cases h1
-      · have hia : ia.val = dstar + 1 + k₀ := (congrArg Fin.val (Sum.inl.inj h1)).symm
-        have hnoY' : ∀ j : Fin mY, Y j ≠ .target := fun j hj => by cases (hinv.hstar (.inr j)).mp hj
-        have hXd' : X ⟨dstar, by omega⟩ = .target := (hinv.hstar (.inl ⟨dstar, by omega⟩)).mpr rfl
-        rcases rect_single_star_cross_range (by omega) (by omega) (by omega) (by omega) hnoY' hXd' hXd' hfc with hlo | hhi
-        · dsimp [k₀] at hia; omega
-        · by_cases hd_eq : delta = (dstar : Int) + 1
-          · left; subst h2; apply congrArg Sum.inr; apply Fin.ext; dsimp [uY]; omega
-          · have := hmin_V _ (by omega) (by omega) (fullMatch1_V_of_cross_pos hmX3 hmY_lo hinv.huvz (by omega) hfc)
-            dsimp [k₀] at hia; omega
-      · dsimp [uX] at h1; cases h1
+  have huv : ∀ v : PairPos mX mY, OverlapEdge X Y uY v ∨ OverlapEdge X Y uX v → v = uY ∨ v = uX :=
+    fun _ hv => shortY_gap_neighbors hinv hmX3 hpV_pos hpV_ge hpV_le hmin_V h2pV hnoY hv
   have hnr_uY : ¬ ShellReach2 X Y dstar uY := by
-    have hclosed : ∀ v : PairPos mX mY, ShellReach2 X Y dstar v → v ≠ uY ∧ v ≠ uX := by
-      intro v hr
+    have hclosed : ∀ v : PairPos mX mY, ShellReach2 X Y dstar v → v ≠ uY ∧ v ≠ uX := fun v hr => by
       induction hr with
-      | shell w _ hdis =>
+      | shell _ _ hdis =>
         constructor <;> intro heq <;> subst heq <;> dsimp [uY, uX, pairPosDist, posDist, k₀] at hdis <;> omega
-      | @step a b _ hedge _ ih =>
-        have hedge_symm := OverlapEdge.symm hedge
+      | @step a _ _ hedge _ ih =>
+        have hsym := OverlapEdge.symm hedge
         constructor <;> intro heq <;> subst heq
-        · rcases huv a (Or.inl hedge_symm) with h1 | h2
-          · exact ih.1 h1
-          · exact ih.2 h2
-        · rcases huv a (Or.inr hedge_symm) with h1 | h2
-          · exact ih.1 h1
-          · exact ih.2 h2
+        · rcases huv a (Or.inl hsym) with h1 | h2; exact ih.1 h1; exact ih.2 h2
+        · rcases huv a (Or.inr hsym) with h1 | h2; exact ih.1 h1; exact ih.2 h2
     exact fun hr => (hclosed uY hr).1 rfl
   have huY_notst : Y ⟨k₀, by dsimp [k₀]; omega⟩ ≠ .target := fun hst => by
-    have heq := (hinv.hstar uY).mp hst
-    dsimp [uY] at heq; cases heq
-  have huY_nq : Y ⟨k₀, by dsimp [k₀]; omega⟩ ≠ .hole := hinv.hnq uY
-  obtain ⟨sy, hc_gap⟩ : ∃ sy, Y ⟨k₀, by dsimp [k₀]; omega⟩ = sy := ⟨_, rfl⟩
-  cases sy with
-  | target => exfalso; exact huY_notst hc_gap
-  | hole => exfalso; exact huY_nq hc_gap
+    have heq := (hinv.hstar uY).mp hst; dsimp [uY] at heq; cases heq
+  cases hc_gap : Y ⟨k₀, by dsimp [k₀]; omega⟩ with
+  | target => exact absurd hc_gap huY_notst
+  | hole => exact absurd hc_gap (hinv.hnq uY)
   | col cg =>
-    have hcg0 : cg ≠ c₀ := fun h => hnr_uY (hinv.hreach uY (Or.inl (by change Y ⟨k₀, _⟩ = _; rw [hc_gap, h])))
-    have hcg1 : cg ≠ c₁ := fun h => hnr_uY (hinv.hreach uY (Or.inr (Or.inl (by change Y ⟨k₀, _⟩ = _; rw [hc_gap, h]))))
-    have hcg2 : cg ≠ c₂ := fun h => hnr_uY (hinv.hreach uY (Or.inr (Or.inr (Or.inl (by change Y ⟨k₀, _⟩ = _; rw [hc_gap, h])))))
-    have hcg3 : cg ≠ c₃ := fun h => hnr_uY (hinv.hreach uY (Or.inr (Or.inr (Or.inr (by change Y ⟨k₀, _⟩ = _; rw [hc_gap, h])))))
+    have hncg : ¬ D.mem cg := fun hm =>
+      hnr_uY (hinv.hreach uY (by change D.symMem (Y ⟨k₀, _⟩); rw [hc_gap]; exact Distinct4.symMem_col_iff.mpr hm))
     have huniq_cg : ∀ v : PairPos mX mY, pairAt X Y v = .col cg →
-        v = .inr ⟨pV - 1, by omega⟩ ∨ v = .inl ⟨dstar + pV, by omega⟩ := by
-      intro v hv
-      have hcc := hinv.hunreach cg hcg0 hcg1 hcg2 hcg3 uY hc_gap hnr_uY v hv
-      clear hv
-      have h_ind : ∀ {w}, ColorConn X Y cg uY w → w = uY ∨ w = uX := by
-        intro w hw
+        v = .inr ⟨pV - 1, by omega⟩ ∨ v = .inl ⟨dstar + pV, by omega⟩ := fun v hv => by
+      have hcc := hinv.hunreach cg hncg uY hc_gap hnr_uY v hv
+      have h_ind : ∀ {w}, ColorConn X Y cg uY w → w = uY ∨ w = uX := fun hw => by
         induction hw with
         | refl _ => exact Or.inl rfl
-        | @step a _ _ hedge _ ih =>
+        | @step _ _ _ hedge _ ih =>
           rcases ih with rfl | rfl
           · exact huv _ (Or.inl hedge)
           · exact huv _ (Or.inr hedge)
       rcases h_ind hcc with h1 | h2
-      · left; exact h1
-      · right; subst h2; apply congrArg Sum.inl; apply Fin.ext; dsimp [uX, k₀]; omega
+      · exact Or.inl h1
+      · right; subst h2; exact congrArg Sum.inl (Fin.ext (by dsimp [uX, k₀]; omega))
     have hX_gap_col : X ⟨dstar + pV, by omega⟩ = .col cg :=
       (hinv.huvz.2 (dstar + pV) (by omega) (pV - 1) (by omega) (by omega)).trans hc_gap
-    exact ⟨cg, hcg0, hcg1, hcg2, hcg3, hc_gap, hX_gap_col, huniq_cg⟩
+    exact ⟨cg, hncg, rfl, hX_gap_col, huniq_cg⟩
 
-private theorem shortY_gap_blocks1_descend {mX mY q dstar pV s : Nat}
+private theorem shortY_gap_selfBlocks_descend {mX mY q dstar pV s : Nat}
     {X : MaskedWord mX q} {Y : MaskedWord mY q} {cg c : Fin q}
     (hmX3 : 2 * dstar + 3 ≤ mX) (hmY_lo : mX - dstar - 1 ≤ mY)
     (hpV_pos : 0 < pV) (hpV_le : pV ≤ mX - dstar - 1 - dstar - 1)
@@ -2286,7 +2294,7 @@ private theorem shortY_gap_blocks1_descend {mX mY q dstar pV s : Nat}
       v = .inr ⟨pV - 1, by omega⟩ ∨ v = .inl ⟨dstar + pV, by omega⟩)
     (hne_cg : c ≠ cg) (hbX : SelfBlocks X c s) :
     Blocks (contractX_ss X pV) (contractY_rect Y (mX - dstar - 1) pV) c := by
-  rcases rect_blocks1_info (by omega) hstar_X hbX with ⟨hs_le, _, hds, hXc⟩
+  rcases selfBlocks_info (by omega) hstar_X hbX with ⟨hs_le, _, hds, hXc⟩
   have hs_ge_pd : pV + dstar + 1 ≤ s := by
     apply Classical.byContradiction; intro hlt
     have hs_le_dpV : s ≤ dstar + pV := by omega
@@ -2301,11 +2309,11 @@ private theorem shortY_gap_blocks1_descend {mX mY q dstar pV s : Nat}
         dsimp at hval; have := hbX.1; omega
     · exact hne_cg (MaskedSym.col_inj hc).symm
     · exact absurd hst MaskedSym.col_ne_target
-  exact Or.inl ⟨s - pV, contractX_blocks1_descend hmX3 hpV_le hstar_X hV (by omega) hs_le hXc hbX⟩
+  exact Or.inl ⟨s - pV, contractX_selfBlocks_descend hmX3 hpV_le hstar_X hV (by omega) hs_le hXc hbX⟩
 
 private theorem shortY_gap_cross_descend {mX mY q dstar pV : Nat}
-    {X : MaskedWord mX q} {Y : MaskedWord mY q} {c₀ c₁ c₂ c₃ cg c : Fin q} {delta : Int}
-    (hinv : ShortYInv X Y dstar c₀ c₁ c₂ c₃)
+    {X : MaskedWord mX q} {Y : MaskedWord mY q} {D : Distinct4 q} {cg c : Fin q} {delta : Int}
+    (hinv : ShortYInv X Y dstar D)
     (hmX3 : 2 * dstar + 3 ≤ mX) (hpV_pos : 0 < pV)
     (hpV_ge : dstar + 1 ≤ pV) (hpV_le : pV ≤ mX - dstar - 1 - dstar - 1)
     (hV : SelfOverlap (rectV X dstar (by omega)) pV)
@@ -2317,22 +2325,22 @@ private theorem shortY_gap_cross_descend {mX mY q dstar pV : Nat}
     (hne_cg : c ≠ cg) (hbC : CrossBlocks X Y c delta) :
     Blocks (contractX_ss X pV) (contractY_rect Y (mX - dstar - 1) pV) c := by
   have hmY_lo := hinv.hmY_lo; have hmY_le := hinv.hmY_le
-  rcases rect_cross_range (by omega) (by omega) hinv.hstar hbC with ⟨hlo, hhi⟩
+  rcases cross_range (by omega) (by omega) hinv.hstar hbC with ⟨hlo, hhi⟩
   by_cases hpos : 1 ≤ delta
-  · exact False.elim (rect_no_cross_pos_of_no_short hmX3 hmY_lo hinv.hstar hinv.huvz
+  · exact False.elim (no_cross_pos_of_no_short hmX3 hmY_lo hinv.hstar hinv.huvz
       (fun p hp1 hpd hfm => absurd (hmin_V p hp1 (by omega) hfm) (by omega)) hpos hhi hbC)
   · let r := (-delta).toNat
     have hr_eq : -(r : Int) = delta := by dsimp only [r]; omega
     have hr_le : r ≤ mY - 1 - dstar := by dsimp only [r]; omega
     have hbC' : CrossBlocks X Y c (-(r : Int)) := by rw [hr_eq]; exact hbC
-    rcases rect_cross_nonpos_info (by omega) hmY_lo hinv.hstar hinv.huvz hr_le hbC' with
+    rcases cross_nonpos_info (by omega) hmY_lo hinv.hstar hinv.huvz hr_le hbC' with
       ⟨hdr, hYc, _⟩
     have hr_ge_pV : pV ≤ r := by
       apply Classical.byContradiction; intro hlt
       by_cases hrl : dstar + r < mX - dstar - 1
-      · have hbX := blocks1_X_of_cross_nonpos_lt_L (by omega) hmY_lo hinv.hstar hinv.huvz
+      · have hbX := selfBlocks_X_of_cross_nonpos_lt_L (by omega) hmY_lo hinv.hstar hinv.huvz
           (by omega) hbC'
-        rcases rect_blocks1_info (by omega) hstar_X hbX with ⟨_, hVs, _, _⟩
+        rcases selfBlocks_info (by omega) hstar_X hbX with ⟨_, hVs, _, _⟩
         have hge := hmin_V _ hbX.1 (by omega) hVs
         have hrel := (hbC'.1 (pV - 1 - r) (by omega) (pV - 1) (by omega) (by omega)).2.2
         have heq_idx : (⟨pV - 1, by omega⟩ : Fin mY) = ⟨pV - 1, by omega⟩ := rfl
@@ -2345,124 +2353,151 @@ private theorem shortY_gap_cross_descend {mX mY q dstar pV : Nat}
         · exact hne_cg (MaskedSym.col_inj hc).symm
         · exact absurd hst MaskedSym.col_ne_target
       · omega
-    exact Or.inr (Or.inr ⟨-((r - pV : Nat) : Int), contract_rect_cross_descend hmX3 hmY_lo hpV_le hstar_X hinv.huvz hV hr_ge_pV hdr hYc hbC'⟩)
+    exact Or.inr (Or.inr ⟨-((r - pV : Nat) : Int), contract_cross_descend hmX3 hmY_lo hpV_le hstar_X hinv.huvz hV hr_ge_pV hdr hYc hbC'⟩)
 
-private theorem shortY_gap_blocks2_descend {mX mY q dstar pV : Nat}
-    {X : MaskedWord mX q} {Y : MaskedWord mY q} {c₀ c₁ c₂ c₃ : Fin q}
-    (hinv : ShortYInv X Y dstar c₀ c₁ c₂ c₃)
+private theorem shortY_gap_blocks_descend {mX mY q dstar pV : Nat}
+    {X : MaskedWord mX q} {Y : MaskedWord mY q} {D : Distinct4 q}
+    (hinv : ShortYInv X Y dstar D)
     (hmX3 : 2 * dstar + 3 ≤ mX) (hpV_pos : 0 < pV)
     (hpV_ge : dstar + 1 ≤ pV) (hpV_le : pV ≤ mX - dstar - 1 - dstar - 1)
     (hV : SelfOverlap (rectV X dstar (by omega)) pV)
     (hmin_V : ∀ r, 0 < r → r < mX - dstar - 1 → SelfOverlap (rectV X dstar (by omega)) r → pV ≤ r)
     (h2pV : mX - dstar - 1 + 1 ≤ 2 * pV)
     (hnoY : ∀ q0, pV ≤ q0 → q0 ≤ mY - pV → ¬ SelfOverlap Y q0)
-    (_h01 : c₀ ≠ c₁) (_h02 : c₀ ≠ c₂) (_h03 : c₀ ≠ c₃)
-    (_h12 : c₁ ≠ c₂) (_h13 : c₁ ≠ c₃) (_h23 : c₂ ≠ c₃) :
-    ∀ {c : Fin q}, (c = c₀ ∨ c = c₁ ∨ c = c₂ ∨ c = c₃) →
-      Blocks X Y c → Blocks (contractX_ss X pV) (contractY_rect Y (mX - dstar - 1) pV) c := by
+    (hb : Blocked4 X Y D) :
+    Blocked4 (contractX_ss X pV) (contractY_rect Y (mX - dstar - 1) pV) D := by
   have hmY_lo := hinv.hmY_lo
   have hstar_X : ∀ i : Fin mX, X i = .target ↔ i.val = dstar := fun i => by
     have h := hinv.hstar (.inl i)
     simp only [pairAt, Sum.inl.injEq] at h
     exact ⟨fun hst => congrArg Fin.val (h.mp hst), fun hv => h.mpr (Fin.ext hv)⟩
   rcases shortY_gap_unique_color hinv hmX3 hpV_pos hpV_ge hpV_le hmin_V h2pV hnoY with
-    ⟨cg, hcg0, hcg1, hcg2, hcg3, hc_gap, hX_gap_col, huniq_cg⟩
-  intro c hc_mem hb
-  have hne_cg : c ≠ cg := fun h => by subst h; rcases hc_mem with rfl | rfl | rfl | rfl <;> contradiction
-  rcases hb with ⟨s, hbX⟩ | ⟨s, hbY⟩ | ⟨delta, hbC⟩
-  · exact shortY_gap_blocks1_descend hmX3 hmY_lo hpV_pos hpV_le hV hstar_X hX_gap_col huniq_cg hne_cg hbX
-  · exact absurd hbY (rect_no_yy (by omega) hinv.hstar)
+    ⟨cg, hncg, hc_gap, hX_gap_col, huniq_cg⟩
+  refine hb.map fun c hc_mem hbc => ?_
+  have hne_cg : c ≠ cg := fun h => hncg (h ▸ hc_mem)
+  rcases hbc with ⟨s, hbX⟩ | ⟨s, hbY⟩ | ⟨delta, hbC⟩
+  · exact shortY_gap_selfBlocks_descend hmX3 hmY_lo hpV_pos hpV_le hV hstar_X hX_gap_col huniq_cg hne_cg hbX
+  · exact absurd hbY (no_yy (by omega) hinv.hstar)
   · exact shortY_gap_cross_descend hinv hmX3 hpV_pos hpV_ge hpV_le hV hmin_V hstar_X hc_gap
       (fun v hv => by rcases huniq_cg v hv with h | h; exact Or.inl h; exact Or.inr h) hne_cg hbC
 
+/-- Descends `Blocks X Y c` across Branch B of `shortY_inv_at_most_three`. -/
+private theorem shortY_branchB_blocks_descend {pV : Nat} {D : Distinct4 q} {c : Fin q}
+    (hinv : ShortYInv X Y dstar D)
+    (hmX3 : 2 * dstar + 3 ≤ mX) (hpV_pos : 0 < pV)
+    (hpV_ge : dstar + 1 ≤ pV) (hpV_le : pV ≤ mX - dstar - 1 - dstar - 1)
+    (hV : SelfOverlap (rectV X dstar (by omega)) pV)
+    (hmin_V : ∀ r, 0 < r → r < mX - dstar - 1 → SelfOverlap (rectV X dstar (by omega)) r → pV ≤ r)
+    (hex_short : ¬ ∃ p, 1 ≤ p ∧ p ≤ dstar ∧ SelfOverlap (rectV X dstar (by omega)) p)
+    (hbranchC : ¬ ∃ q0, 1 ≤ q0 ∧ q0 ≤ dstar ∧ SelfOverlap (rectV (contractX_ss X pV) dstar (by omega)) q0)
+    (hhalf : 2 * pV ≤ mX - dstar - 1 ∨ (mX - dstar - 1 + 1 ≤ 2 * pV ∧ 2 * pV ≤ mY ∧ SelfOverlap Y pV))
+    (hbc : Blocks X Y c) :
+    Blocks (contractX_ss X pV) (contractY_rect Y (mX - dstar - 1) pV) c := by
+  have hmY_lo := hinv.hmY_lo; have hmY_le := hinv.hmY_le
+  let L := mX - dstar - 1
+  have hstar_X := hstar_X_of_hstar hmX3 hinv.hstar
+  have hV_contract : ∀ {q0 : Nat}, pV < q0 → q0 < L → SelfOverlap (rectV X dstar (by omega)) q0 →
+      SelfOverlap (rectV (contractX_ss X pV) dstar (by omega)) (q0 - pV) := fun {q0} hlt hqL hVq k hk => by
+    dsimp [rectV, contractX_ss]
+    have h1 := hVq k (by dsimp [L] at *; omega)
+    have h2 := hV (k + (q0 - pV)) (by omega)
+    dsimp [rectV] at h1 h2
+    have hidx : (⟨dstar + 1 + (k + (q0 - pV) + pV), by omega⟩ : Fin mX) = ⟨dstar + 1 + (k + q0), by omega⟩ :=
+      Fin.ext (by dsimp; omega)
+    rw [hidx] at h2; rw [h1, ← h2]
+  rcases hbc with ⟨s, hbX⟩ | ⟨s, hbY⟩ | ⟨delta, hbC⟩
+  · rcases selfBlocks_info (by omega) hstar_X hbX with ⟨hs_le, hVs, _, hXc⟩
+    have hs_ge_pV : pV ≤ s := by
+      by_cases hs_lt : s < L
+      · exact hmin_V s hbX.1 hs_lt hVs
+      · dsimp [L] at *; omega
+    by_cases hs_lt_pd : s ≤ pV + dstar
+    · by_cases hs_eq : s = pV
+      · subst s
+        rcases hhalf with hsmall | ⟨_, h2pm, hY_pV⟩
+        · exact Or.inl ⟨pV, hpV_pos, by omega, fun j hj => hbX.2.2.1 j (by omega),
+            ⟨dstar, by omega, Or.inl ⟨(hstar_X ⟨dstar, by omega⟩).mpr rfl, hXc⟩⟩⟩
+        · exact Or.inr (Or.inr ⟨_, shortY_selfBlocks_pV_descend_of_fullMatch_Y hinv hmX3 hpV_pos hpV_ge
+            (by dsimp [L] at *; omega) h2pm hY_pV hbX⟩)
+      · exact False.elim (hbranchC ⟨s - pV, by omega, by omega, hV_contract (by omega) (by dsimp [L] at *; omega) hVs⟩)
+    · exact Or.inl ⟨s - pV, contractX_selfBlocks_descend hmX3 (by dsimp [L] at *; omega) hstar_X hV (by omega) hs_le hXc hbX⟩
+  · exact absurd hbY (no_yy (by omega) hinv.hstar)
+  · rcases cross_range (by omega) (by omega) hinv.hstar hbC with ⟨_, hhi⟩
+    by_cases hpos : 1 ≤ delta
+    · exact False.elim (no_cross_pos_of_no_short hmX3 hmY_lo hinv.hstar hinv.huvz
+        (fun p hp1 hpd hfm => hex_short ⟨p, hp1, hpd, hfm⟩) hpos hhi hbC)
+    · let r := (-delta).toNat
+      have hr_eq : -(r : Int) = delta := by dsimp [r]; omega
+      have hbC' : CrossBlocks X Y c (-(r : Int)) := by rw [hr_eq]; exact hbC
+      rcases cross_nonpos_info (by omega) hmY_lo hinv.hstar hinv.huvz (by dsimp [r] at *; omega) hbC' with
+        ⟨hdr, hYc, _⟩
+      by_cases hr_pV : pV ≤ r
+      · exact Or.inr (Or.inr ⟨-((r - pV : Nat) : Int), contract_cross_descend hmX3 hmY_lo (by dsimp [L] at *; omega) hstar_X hinv.huvz hV hr_pV hdr hYc hbC'⟩)
+      · have hrl : dstar + r < L := by dsimp [L] at *; omega
+        have hVr := selfOverlap_V_of_cross_nonpos hmX3 hmY_lo hinv.hstar hinv.huvz (by omega) hbC'
+        have hge := hmin_V (dstar + 1 + r) (by omega) (by omega) hVr
+        by_cases hgt_pV : pV < dstar + 1 + r
+        · exact False.elim (hbranchC ⟨dstar + 1 + r - pV, by omega, by omega, hV_contract hgt_pV (by dsimp [L] at *; omega) hVr⟩)
+        · have hbX_eq := selfBlocks_X_of_cross_nonpos_lt_L (by omega) hmY_lo hinv.hstar hinv.huvz (by omega) hbC'
+          have hpeq : dstar + 1 + r = pV := by omega
+          rw [hpeq] at hbX_eq
+          rcases selfBlocks_info (by omega) hstar_X hbX_eq with ⟨_, _, _, hX_pV⟩
+          rcases hhalf with hsmall | ⟨_, h2pm, hY_pV⟩
+          · exact Or.inl ⟨pV, hpV_pos, by omega, fun j hj => hbX_eq.2.2.1 j (by omega),
+              ⟨dstar, by omega, Or.inl ⟨(hstar_X ⟨dstar, by omega⟩).mpr rfl, hX_pV⟩⟩⟩
+          · exact Or.inr (Or.inr ⟨_, shortY_selfBlocks_pV_descend_of_fullMatch_Y hinv hmX3 hpV_pos hpV_ge
+              (by dsimp [L] at *; omega) h2pm hY_pV hbX_eq⟩)
+
+end ShortYContract
+
 private theorem shortY_inv_at_most_three :
     ∀ (mX : Nat) {mY q dstar : Nat} (X : MaskedWord mX q) (Y : MaskedWord mY q)
-      {c₀ c₁ c₂ c₃ : Fin q},
-      ShortYInv X Y dstar c₀ c₁ c₂ c₃ →
-      c₀ ≠ c₁ → c₀ ≠ c₂ → c₀ ≠ c₃ →
-      c₁ ≠ c₂ → c₁ ≠ c₃ → c₂ ≠ c₃ →
-      Blocks X Y c₀ → Blocks X Y c₁ →
-      Blocks X Y c₂ → Blocks X Y c₃ → False := by
+      {D : Distinct4 q},
+      ShortYInv X Y dstar D →
+      Blocked4 X Y D → False := by
   intro mX
   induction mX using Nat.strongRecOn with
   | ind mX ih =>
-    intro mY q dstar X Y c₀ c₁ c₂ c₃ hinv h01 h02 h03 h12 h13 h23 hb0 hb1 hb2 hb3
-    have hmX := hinv.hmX
-    have hmY_lo := hinv.hmY_lo
-    have hmY_le := hinv.hmY_le
-    have hd1 := hinv.hd1
+    intro mY q dstar X Y D hinv hb
+    have hmX := hinv.hmX; have hmY_lo := hinv.hmY_lo; have hmY_le := hinv.hmY_le; have hd1 := hinv.hd1
     by_cases hmX_eq : mX = 2 * dstar + 2
     · have hmin : HasMinTargetDist X Y dstar :=
-        ⟨⟨.inl ⟨dstar, by omega⟩, (hinv.hstar (.inl ⟨dstar, by omega⟩)).mpr rfl,
-          by dsimp [pairPosDist, posDist]; omega⟩,
+        ⟨⟨.inl ⟨dstar, by omega⟩, (hinv.hstar (.inl ⟨dstar, by omega⟩)).mpr rfl, by dsimp [pairPosDist, posDist]; omega⟩,
          fun u hu => by rw [(hinv.hstar u).mp hu]; dsimp [pairPosDist, posDist]; omega⟩
       have hvis : ∀ u : PairPos mX mY, pairAt X Y u ≠ .hole → ShellReach2 X Y dstar u := fun u hnq =>
-        ShellReach2.shell u hnq (by
-          cases u with
-          | inl i => dsimp [pairPosDist, posDist]; omega
-          | inr j => dsimp [pairPosDist, posDist]; omega)
+        ShellReach2.shell u hnq (by cases u <;> (dsimp [pairPosDist, posDist]; omega))
       have hsconn : ∀ u v : PairPos mX mY, pairAt X Y u = .target → pairAt X Y v = .target → TargetConn X Y u v :=
         fun u v hu hv => by
           rw [(hinv.hstar u).mp hu, (hinv.hstar v).mp hv]
           exact TargetConn.refl (.inl ⟨dstar, by omega⟩) ((hinv.hstar (.inl ⟨dstar, by omega⟩)).mpr rfl)
-      exact two_word_ccenter_at_most_three hmin (by omega) (by omega) hvis hsconn
-        h01 h02 h03 h12 h13 h23 hb0 hb1 hb2 hb3
+      exact two_word_shortShell_at_most_three hmin (by omega) (by omega) hvis hsconn hb
     · have hmX3 : 2 * dstar + 3 ≤ mX := by omega
       let L := mX - dstar - 1
       let V := rectV X dstar (by omega)
       by_cases hex_short : ∃ p, 1 ≤ p ∧ p ≤ dstar ∧ SelfOverlap V p
-      · rcases fullMatch1_V_min_exists (by rcases hex_short with ⟨p, hp1, hpd, hfm⟩; exact ⟨p, hp1, by dsimp [L] at *; omega, hfm⟩) with
-          ⟨pV, hpV_pos, hpV_lt, hV, hmin_V⟩
-        have hpV_le : pV ≤ dstar := by
-          rcases hex_short with ⟨p, hp1, hpd, hfm⟩
-          exact Nat.le_trans (hmin_V p hp1 (by dsimp [L] at *; omega) hfm) hpd
-        exact shortY_short_pV_at_most_three hd1 hmX3 hmY_lo hmY_le hinv.hstar hinv.hnq hinv.huvz
-          hpV_pos hpV_le hV hmin_V h01 h02 h03 h12 h13 h23 hb0 hb1 hb2 hb3
+      · rcases selfOverlap_V_min_exists (by rcases hex_short with ⟨p, hp1, hpd, hfm⟩; exact ⟨p, hp1, by omega, hfm⟩) with
+          ⟨pV, hpV_pos, _, hV, hmin_V⟩
+        have hpV_le : pV ≤ dstar := by rcases hex_short with ⟨p, hp1, hpd, hfm⟩; exact Nat.le_trans (hmin_V p hp1 (by omega) hfm) hpd
+        exact shortY_short_pV_at_most_three hd1 hmX3 hmY_lo hmY_le hinv.hstar hinv.hnq hinv.huvz hpV_pos hpV_le hV hmin_V hb
       · by_cases hex_mid : ∃ p, 1 ≤ p ∧ p ≤ L - dstar - 1 ∧ SelfOverlap V p
-        · rcases fullMatch1_V_min_exists (by rcases hex_mid with ⟨p, hp1, hple, hfm⟩; exact ⟨p, hp1, by dsimp [L] at *; omega, hfm⟩) with
-            ⟨pV, hpV_pos, hpV_lt, hV, hmin_V⟩
+        · rcases selfOverlap_V_min_exists (by rcases hex_mid with ⟨p, hp1, hple, hfm⟩; exact ⟨p, hp1, by dsimp [L] at *; omega, hfm⟩) with
+            ⟨pV, hpV_pos, _, hV, hmin_V⟩
           have hpV_le : pV ≤ L - dstar - 1 := by
-            rcases hex_mid with ⟨p, hp1, hple, hfm⟩
-            exact Nat.le_trans (hmin_V p hp1 (by dsimp [L] at *; omega) hfm) hple
-          have hpV_ge : dstar + 1 ≤ pV := Classical.byContradiction fun hlt =>
-            hex_short ⟨pV, hpV_pos, by omega, hV⟩
+            rcases hex_mid with ⟨p, hp1, hple, hfm⟩; exact Nat.le_trans (hmin_V p hp1 (by dsimp [L] at *; omega) hfm) hple
+          have hpV_ge : dstar + 1 ≤ pV := Classical.byContradiction fun hlt => hex_short ⟨pV, hpV_pos, by omega, hV⟩
           by_cases hbranchA : L + 1 ≤ 2 * pV ∧ (∀ q0, pV ≤ q0 → q0 ≤ mY - pV → ¬ SelfOverlap Y q0)
-          · have hb0' := shortY_gap_blocks2_descend hinv hmX3 hpV_pos hpV_ge (by dsimp [L] at *; omega)
-              hV hmin_V hbranchA.1 hbranchA.2 h01 h02 h03 h12 h13 h23 (Or.inl rfl) hb0
-            have hb1' := shortY_gap_blocks2_descend hinv hmX3 hpV_pos hpV_ge (by dsimp [L] at *; omega)
-              hV hmin_V hbranchA.1 hbranchA.2 h01 h02 h03 h12 h13 h23 (Or.inr (Or.inl rfl)) hb1
-            have hb2' := shortY_gap_blocks2_descend hinv hmX3 hpV_pos hpV_ge (by dsimp [L] at *; omega)
-              hV hmin_V hbranchA.1 hbranchA.2 h01 h02 h03 h12 h13 h23 (Or.inr (Or.inr (Or.inl rfl))) hb2
-            have hb3' := shortY_gap_blocks2_descend hinv hmX3 hpV_pos hpV_ge (by dsimp [L] at *; omega)
-              hV hmin_V hbranchA.1 hbranchA.2 h01 h02 h03 h12 h13 h23 (Or.inr (Or.inr (Or.inr rfl))) hb3
-            have hinv' := contract_rect_proj_build_next hinv hmX3 hpV_pos hpV_ge (by dsimp [L] at *; omega) hV hmin_V
-            exact ih (mX - pV) (by omega) (contractX_ss X pV) (contractY_rect Y L pV)
-              hinv' h01 h02 h03 h12 h13 h23 hb0' hb1' hb2' hb3'
+          · exact ih (mX - pV) (by omega) (contractX_ss X pV) (contractY_rect Y L pV)
+              (contract_proj_build_next hinv hmX3 hpV_pos hpV_ge (by dsimp [L] at *; omega) hV hmin_V)
+              (shortY_gap_blocks_descend hinv hmX3 hpV_pos hpV_ge (by dsimp [L] at *; omega) hV hmin_V hbranchA.1 hbranchA.2 hb)
           · let X' := contractX_ss X pV
             let Y' := contractY_rect Y L pV
-            let mX' := mX - pV
-            let mY' := mY - pV
-            let L' := mX' - dstar - 1
             let V' := rectV X' dstar (by omega)
             by_cases hbranchC : ∃ q0, 1 ≤ q0 ∧ q0 ≤ dstar ∧ SelfOverlap V' q0
-            · rcases fullMatch1_V_min_exists (by rcases hbranchC with ⟨q0, hq1, hqd, hfm⟩; exact ⟨q0, hq1, by dsimp [L', mX'] at *; omega, hfm⟩) with
-                ⟨p', hp'_pos, hp'_lt, hV', hmin_V'⟩
-              have hp'_le : p' ≤ dstar := by
-                rcases hbranchC with ⟨q0, hq1, hqd, hfm⟩
-                exact Nat.le_trans (hmin_V' q0 hq1 (by dsimp [L', mX'] at *; omega) hfm) hqd
-              exact shortY_caseIII_at_most_three hinv hmX3 hpV_pos hpV_ge (by dsimp [L] at *; omega)
-                hV hmin_V hp'_pos hp'_le hV' hmin_V' h01 h02 h03 h12 h13 h23 hb0 hb1 hb2 hb3
-            · -- Branch B
-              have hV_contract : ∀ {q0 : Nat}, pV < q0 → q0 < L → SelfOverlap V q0 → SelfOverlap V' (q0 - pV) :=
-                fun {q0} hlt hqL hVq k hk => by
-                  dsimp [V', rectV, X', contractX_ss]
-                  have h1 := hVq k (by dsimp [L] at *; omega)
-                  have h2 := hV (k + (q0 - pV)) (by dsimp [L] at *; omega)
-                  dsimp [V, rectV] at h1 h2
-                  have hidx : (⟨dstar + 1 + (k + (q0 - pV) + pV), by omega⟩ : Fin mX) =
-                      ⟨dstar + 1 + (k + q0), by omega⟩ := Fin.ext (by dsimp; omega)
-                  rw [hidx] at h2; rw [h1, ← h2]
-              have hhalf : 2 * pV ≤ L ∨ (L + 1 ≤ 2 * pV ∧ 2 * pV ≤ mY ∧ SelfOverlap Y pV) := by
+            · rcases selfOverlap_V_min_exists (by rcases hbranchC with ⟨q0, hq1, hqd, hfm⟩; exact ⟨q0, hq1, by omega, hfm⟩) with
+                ⟨p', hp'_pos, _, hV', hmin_V'⟩
+              have hp'_le : p' ≤ dstar := by rcases hbranchC with ⟨q0, hq1, hqd, hfm⟩; exact Nat.le_trans (hmin_V' q0 hq1 (by omega) hfm) hqd
+              exact shortY_caseIII_at_most_three hinv hmX3 hpV_pos hpV_ge (by omega) hV hmin_V hp'_pos hp'_le hV' hmin_V' hb
+            · have hhalf : 2 * pV ≤ L ∨ (L + 1 ≤ 2 * pV ∧ 2 * pV ≤ mY ∧ SelfOverlap Y pV) := by
                 by_cases h2p : L + 1 ≤ 2 * pV
                 · right
                   by_cases h2pm : 2 * pV ≤ mY
@@ -2470,94 +2505,32 @@ private theorem shortY_inv_at_most_three :
                     have hex_q0 : ∃ q0, pV ≤ q0 ∧ q0 ≤ mY - pV ∧ SelfOverlap Y q0 :=
                       Classical.byContradiction fun hno => hbranchA ⟨h2p, fun q0 h1 h2 hf => hno ⟨q0, h1, h2, hf⟩⟩
                     rcases hex_q0 with ⟨q0, hq0_ge, hq0_le, hfm_q0⟩
-                    have hq0_gt : pV < q0 := Classical.byContradiction fun hle =>
-                      hnoYpV ((show q0 = pV by omega) ▸ hfm_q0)
-                    have hVq : SelfOverlap V q0 := fullMatch1_V_of_lt_L_oc (by omega) hmY_lo hinv.huvz hfm_q0
-                    exact hbranchC ⟨q0 - pV, by omega, by dsimp [L] at *; omega, hV_contract hq0_gt (by dsimp [L] at *; omega) hVq⟩
+                    have hq0_gt : pV < q0 := Classical.byContradiction fun hle => hnoYpV ((show q0 = pV by omega) ▸ hfm_q0)
+                    have hVq := selfOverlap_V_of_lt_L_oc (by omega) hmY_lo hinv.huvz hfm_q0
+                    exact hbranchC ⟨q0 - pV, by omega, by dsimp [L] at *; omega, fun k hk => by
+                      dsimp [V', rectV, X', contractX_ss]
+                      have h1 := hVq k (by dsimp [L] at *; omega)
+                      have h2 := hV (k + (q0 - pV)) (by omega)
+                      dsimp [V, rectV] at h1 h2
+                      have hidx : (⟨dstar + 1 + (k + (q0 - pV) + pV), by omega⟩ : Fin mX) = ⟨dstar + 1 + (k + q0), by omega⟩ :=
+                        Fin.ext (by dsimp; omega)
+                      rw [hidx] at h2; rw [h1, ← h2]⟩
                   · exact False.elim (hbranchA ⟨h2p, fun q0 h1 h2 _ => by omega⟩)
                 · left; omega
-              have hstar_X : ∀ i : Fin mX, X i = .target ↔ i.val = dstar := fun i => by
-                have h := hinv.hstar (.inl i)
-                simp only [pairAt, Sum.inl.injEq] at h
-                exact ⟨fun hst => congrArg Fin.val (h.mp hst), fun hv => h.mpr (Fin.ext hv)⟩
-              have hdesc_B : ∀ {c : Fin q}, Blocks X Y c → Blocks X' Y' c := by
-                intro c hb
-                rcases contract_rect_basic hinv hmX3 hpV_pos (by dsimp [L] at *; omega) with
-                  ⟨hmX', hmY'_lo, hmY'_le, hstar', hnq', huvz'⟩
-                rcases hb with ⟨s, hbX⟩ | ⟨s, hbY⟩ | ⟨delta, hbC⟩
-                · rcases rect_blocks1_info (by omega) hstar_X hbX with ⟨hs_le, hVs, hds, hXc⟩
-                  have hs_ge_pV : pV ≤ s := by
-                    by_cases hs_lt : s < L
-                    · exact hmin_V s hbX.1 hs_lt hVs
-                    · dsimp [L] at *; omega
-                  by_cases hs_lt_pd : s ≤ pV + dstar
-                  · by_cases hs_eq : s = pV
-                    · subst s
-                      rcases hhalf with hsmall | ⟨_, h2pm, hY_pV⟩
-                      · left
-                        exact ⟨pV, hpV_pos, by omega, fun j hj => hbX.2.2.1 j (by omega),
-                          ⟨dstar, by omega, Or.inl ⟨(hstar_X ⟨dstar, by omega⟩).mpr rfl, hXc⟩⟩⟩
-                      · right; right
-                        exact ⟨_, shortY_blocks1_pV_descend_of_fullMatch_Y hinv hmX3 hpV_pos hpV_ge
-                          (by dsimp [L] at *; omega) h2pm hY_pV hbX⟩
-                    · exfalso
-                      exact hbranchC ⟨s - pV, by omega, by omega, hV_contract (by omega) (by dsimp [L] at *; omega) hVs⟩
-                  · exact Or.inl ⟨s - pV, contractX_blocks1_descend hmX3 (by dsimp [L] at *; omega) hstar_X hV (by omega) hs_le hXc hbX⟩
-                · exact absurd hbY (rect_no_yy (by omega) hinv.hstar)
-                · rcases rect_cross_range (by omega) (by omega) hinv.hstar hbC with ⟨hlo, hhi⟩
-                  by_cases hpos : 1 ≤ delta
-                  · exact False.elim (rect_no_cross_pos_of_no_short hmX3 hmY_lo hinv.hstar hinv.huvz
-                      (fun p hp1 hpd hfm => hex_short ⟨p, hp1, hpd, hfm⟩) hpos hhi hbC)
-                  · let r := (-delta).toNat
-                    have hr_eq : -(r : Int) = delta := by dsimp [r]; omega
-                    have hbC' : CrossBlocks X Y c (-(r : Int)) := by rw [hr_eq]; exact hbC
-                    rcases rect_cross_nonpos_info (by omega) hmY_lo hinv.hstar hinv.huvz (by dsimp [r] at *; omega) hbC' with
-                      ⟨hdr, hYc, _⟩
-                    by_cases hr_pV : pV ≤ r
-                    · exact Or.inr (Or.inr ⟨-((r - pV : Nat) : Int), contract_rect_cross_descend hmX3 hmY_lo (by dsimp [L] at *; omega) hstar_X hinv.huvz hV hr_pV hdr hYc hbC'⟩)
-                    · have hrl : dstar + r < L := by dsimp [L] at *; omega
-                      rcases rect_cross_nonpos_info (by omega) hmY_lo hinv.hstar hinv.huvz (by omega) hbC' with
-                        ⟨_, _, hYfm⟩
-                      have hVr : SelfOverlap V (dstar + 1 + r) := fun k hk => by
-                        dsimp [V, rectV]
-                        have h1 := hinv.huvz.2 (dstar + 1 + k) (by omega) k (by omega) (by omega)
-                        have h2 := hYfm k (by omega) (by omega)
-                        have h3 := hinv.huvz.2 (dstar + 1 + (k + (dstar + 1 + r))) (by omega)
-                          (k + (dstar + 1 + r)) (by omega) (by omega)
-                        exact h1.trans (h2.trans h3.symm)
-                      have hge := hmin_V (dstar + 1 + r) (by omega) (by omega) hVr
-                      by_cases hgt_pV : pV < dstar + 1 + r
-                      · exfalso
-                        exact hbranchC ⟨dstar + 1 + r - pV, by omega, by omega, hV_contract hgt_pV (by dsimp [L] at *; omega) hVr⟩
-                      · have hbX_eq := blocks1_X_of_cross_nonpos_lt_L hmX hmY_lo hinv.hstar hinv.huvz
-                          (by dsimp [L] at hrl; omega) hbC'
-                        have hpeq : dstar + 1 + r = pV := by omega
-                        rw [hpeq] at hbX_eq
-                        rcases rect_blocks1_info (by omega) hstar_X hbX_eq with ⟨_, _, _, hX_pV⟩
-                        rcases hhalf with hsmall | ⟨_, h2pm, hY_pV⟩
-                        · left
-                          exact ⟨pV, hpV_pos, by omega, fun j hj => hbX_eq.2.2.1 j (by omega),
-                            ⟨dstar, by omega, Or.inl ⟨(hstar_X ⟨dstar, by omega⟩).mpr rfl, hX_pV⟩⟩⟩
-                        · right; right
-                          exact ⟨_, shortY_blocks1_pV_descend_of_fullMatch_Y hinv hmX3 hpV_pos hpV_ge
-                            (by dsimp [L] at *; omega) h2pm hY_pV hbX_eq⟩
-              have hinv' := contract_rect_proj_build_next hinv hmX3 hpV_pos hpV_ge (by dsimp [L] at *; omega) hV hmin_V
-              exact ih (mX - pV) (by omega) X' Y' hinv' h01 h02 h03 h12 h13 h23
-                (hdesc_B hb0) (hdesc_B hb1) (hdesc_B hb2) (hdesc_B hb3)
+              exact ih (mX - pV) (by omega) X' Y'
+                (contract_proj_build_next hinv hmX3 hpV_pos hpV_ge (by dsimp [L] at *; omega) hV hmin_V)
+                (hb.map fun _ _ h => shortY_branchB_blocks_descend hinv hmX3 hpV_pos hpV_ge (by dsimp [L] at *; omega)
+                  hV hmin_V hex_short hbranchC hhalf h)
         · exact shortY_no_mid_at_most_three hd1 hmX3 hmY_lo hmY_le hinv.hstar hinv.huvz
             (fun p hp1 hpd hfm => hex_short ⟨p, hp1, hpd, hfm⟩)
-            (fun p hp1 hpm hfm => hex_mid ⟨p, hp1, by dsimp [L]; omega, hfm⟩)
-            h01 h02 h03 h12 h13 h23 hb0 hb1 hb2 hb3
+            (fun p hp1 hpm hfm => hex_mid ⟨p, hp1, by dsimp [L]; omega, hfm⟩) hb
 
-theorem rect_shortY_at_most_three {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
-    {c₀ c₁ c₂ c₃ : Fin q}
-    (h01 : c₀ ≠ c₁) (h02 : c₀ ≠ c₂) (h03 : c₀ ≠ c₃)
-    (h12 : c₁ ≠ c₂) (h13 : c₁ ≠ c₃) (h23 : c₂ ≠ c₃)
-    (hinv : OneSidedInv X Y dstar c₀ c₁ c₂ c₃)
+/-- Closes every `OneSidedInv` configuration with `mY ≤ mX`: four distinct blocked colours are impossible. -/
+theorem shortY_at_most_three {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+    {D : Distinct4 q}
+    (hinv : OneSidedInv X Y dstar D)
     (hmYX : mY ≤ mX)
-    (hb0 : Blocks X Y c₀) (hb1 : Blocks X Y c₁)
-    (hb2 : Blocks X Y c₂) (hb3 : Blocks X Y c₃) : False :=
+    (hb : Blocked4 X Y D) : False :=
   shortY_inv_at_most_three mX X Y
     ⟨hinv.hd1, by have := hinv.hmX; omega, hinv.hmY, hmYX,
-     hinv.hstar, hinv.hnq, hinv.huvz, hinv.hreach, hinv.hunreach⟩
-    h01 h02 h03 h12 h13 h23 hb0 hb1 hb2 hb3
+     hinv.hstar, hinv.hnq, hinv.huvz, hinv.hreach, hinv.hunreach⟩ hb

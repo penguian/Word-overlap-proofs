@@ -1,6 +1,20 @@
 /-
-  Single-word same-symbol paths (`SameSymPath`, `TargetConn1`, `ColorConn1`),
-  reversal helpers, and Fine–Wilf border-projection lemmas.
+  Purpose:
+    Single-word same-symbol paths, target and colour connectivity, reversal
+    symmetries, and Fine–Wilf border-projection lemmas.
+
+  Main exports:
+    - `SameSymPath`, `TargetConn1`, `ColorConn1`
+    - `sameSymPath_trans`, `sameSymPath_symm`, `sameSymPath_dst_eq`,
+      `SameSymPath.rev`, `ShellReach1.rev`, `HasMinTargetDist1.rev`
+    - `shellReach1_of_sameSymPath`, `targetConn1_to_targetConn`,
+      `sameSymPath_ne_of_deg0`, `shellReach1_gt_dstar_not_deg0`, `no_step_outside_dom`
+    - `border_proj_sameSymPath_prefix`, `border_proj_shellReach1_prefix`,
+      `border_preserves_hasMinTargetDist1`, `min_period_len_ge`, `selfOverlap_min_exists`
+
+  Key idea:
+    For the least positive self-overlap `p₀`, Fine–Wilf folds every longer
+    self-overlap step onto the prefix of length `m - p₀`.
 
   Zero external dependencies (Lean 4 core only), zero `sorry`, zero `axiom`.
 -/
@@ -18,14 +32,16 @@ inductive SameSymPath {m q : Nat} (W : MaskedWord m q) (sym : MaskedSym q) (u₀
   | stepLeft {u : Fin m} (p : Nat) (hp0 : 0 < p) (hfm : SelfOverlap W p) (hb : p ≤ u.val) :
       SameSymPath W sym u₀ u → W ⟨u.val - p, by omega⟩ = sym → SameSymPath W sym u₀ ⟨u.val - p, by omega⟩
 
-theorem symPath1_trans {m q : Nat} {W : MaskedWord m q} {sym : MaskedSym q} {u v w : Fin m}
+/-- Transitivity of single-word same-symbol paths. -/
+theorem sameSymPath_trans {m q : Nat} {W : MaskedWord m q} {sym : MaskedSym q} {u v w : Fin m}
     (h1 : SameSymPath W sym u v) (h2 : SameSymPath W sym v w) : SameSymPath W sym u w := by
   induction h2 with
   | refl _ => exact h1
   | stepRight p hp0 hfm hb _ hw ih => exact SameSymPath.stepRight p hp0 hfm hb ih hw
   | stepLeft p hp0 hfm hb _ hw ih => exact SameSymPath.stepLeft p hp0 hfm hb ih hw
 
-theorem symPath1_symm {m q : Nat} {W : MaskedWord m q} {sym : MaskedSym q} {u v : Fin m}
+/-- Symmetry of single-word same-symbol paths. -/
+theorem sameSymPath_symm {m q : Nat} {W : MaskedWord m q} {sym : MaskedSym q} {u v : Fin m}
     (h : SameSymPath W sym u v) : SameSymPath W sym v u := by
   induction h with
   | refl hu => exact SameSymPath.refl hu
@@ -35,7 +51,7 @@ theorem symPath1_symm {m q : Nat} {W : MaskedWord m q} {sym : MaskedSym q} {u v 
     have hstep := SameSymPath.stepLeft p hp0 hfm (u := ⟨a.val + p, hb⟩) (by dsimp; omega)
       (SameSymPath.refl hw) (by rw [heq]; exact ha)
     rw [heq] at hstep
-    exact symPath1_trans hstep ih
+    exact sameSymPath_trans hstep ih
   | @stepLeft a p hp0 hfm hb _ hw ih =>
     have hidx : (⟨a.val - p + p, by omega⟩ : Fin m) = a := Fin.ext (by dsimp; omega)
     have ha : W a = sym := by
@@ -43,9 +59,10 @@ theorem symPath1_symm {m q : Nat} {W : MaskedWord m q} {sym : MaskedSym q} {u v 
     have hstep := SameSymPath.stepRight p hp0 hfm (u := ⟨a.val - p, by omega⟩) (by dsimp; omega)
       (SameSymPath.refl hw) (by rw [hidx]; exact ha)
     rw [hidx] at hstep
-    exact symPath1_trans hstep ih
+    exact sameSymPath_trans hstep ih
 
-theorem symPath1_dst_eq {m q : Nat} {W : MaskedWord m q} {sym : MaskedSym q} {u v : Fin m}
+/-- The endpoint of a `SameSymPath W sym` carries symbol `sym`. -/
+theorem sameSymPath_dst_eq {m q : Nat} {W : MaskedWord m q} {sym : MaskedSym q} {u v : Fin m}
     (h : SameSymPath W sym u v) : W v = sym := by
   induction h with
   | refl hu => exact hu
@@ -105,6 +122,7 @@ theorem ShellReach1.rev {m q dstar : Nat} {W : MaskedWord m q} {u : Fin m}
         Fin.ext (by dsimp; omega)])
     rwa [hidx] at hstep
 
+/-- Reversal preserves single-word minimum target boundary distance `HasMinTargetDist1`. -/
 theorem HasMinTargetDist1.rev {m q dstar : Nat} {W : MaskedWord m q}
     (hmin : HasMinTargetDist1 W dstar) : HasMinTargetDist1 W.reverse dstar :=
   ⟨let ⟨u, hust, hud⟩ := hmin.1
@@ -124,7 +142,8 @@ abbrev TargetConn1 {m q : Nat} (X : MaskedWord m q) : Fin m → Fin m → Prop :
 abbrev ColorConn1 {m q : Nat} (X : MaskedWord m q) (c : Fin q) : Fin m → Fin m → Prop :=
   SameSymPath X (.col c)
 
-theorem reach1_of_symPath1 {m q dstar : Nat} {W : MaskedWord m q} {sym : MaskedSym q} {u v : Fin m}
+/-- Transport `ShellReach1` along a same-symbol path of non-hole symbols. -/
+theorem shellReach1_of_sameSymPath {m q dstar : Nat} {W : MaskedWord m q} {sym : MaskedSym q} {u v : Fin m}
     (hru : ShellReach1 W dstar u) (hnq : sym ≠ .hole) (hp : SameSymPath W sym u v) :
     ShellReach1 W dstar v := by
   induction hp with
@@ -134,7 +153,8 @@ theorem reach1_of_symPath1 {m q dstar : Nat} {W : MaskedWord m q} {sym : MaskedS
   | stepLeft p hp0 hfm hb _ hw ih =>
     exact ShellReach1.stepLeft _ p hp0 hfm hb ih (by rw [hw]; exact hnq)
 
-theorem starConn1_to_starConn {mX mY q : Nat} {X : MaskedWord mX q} (Y : MaskedWord mY q)
+/-- Lift single-word target connectivity in `X` into two-word `TargetConn X Y`. -/
+theorem targetConn1_to_targetConn {mX mY q : Nat} {X : MaskedWord mX q} (Y : MaskedWord mY q)
     {i₁ i₂ : Fin mX} (hc : TargetConn1 X i₁ i₂) :
     TargetConn X Y (.inl i₁) (.inl i₂) := by
   induction hc with
@@ -145,10 +165,11 @@ theorem starConn1_to_starConn {mX mY q : Nat} {X : MaskedWord mX q} (Y : MaskedW
     exact TargetConn.step ih
       (Or.inl ⟨⟨a.val - p, by omega⟩, a, p, hp0, hfm, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩) hw
 
-theorem symPath1_ne_of_deg0 {m q : Nat} {W : MaskedWord m q} {sym : MaskedSym q} {u v : Fin m}
+/-- A degree-`0` position has no non-trivial `SameSymPath` neighbours. -/
+theorem sameSymPath_ne_of_deg0 {m q : Nat} {W : MaskedWord m q} {sym : MaskedSym q} {u v : Fin m}
     (hdeg : ∀ p, 0 < p → SelfOverlap W p → ¬ (u.val + p < m) ∧ ¬ (p ≤ u.val))
     (hp : SameSymPath W sym u v) : v = u := by
-  suffices ∀ {w : Fin m}, SameSymPath W sym v w → w = u → v = u from this (symPath1_symm hp) rfl
+  suffices ∀ {w : Fin m}, SameSymPath W sym v w → w = u → v = u from this (sameSymPath_symm hp) rfl
   intro w hw hwu
   induction hw with
   | refl _ => exact hwu
@@ -159,7 +180,8 @@ theorem symPath1_ne_of_deg0 {m q : Nat} {W : MaskedWord m q} {sym : MaskedSym q}
     have hv := congrArg Fin.val hwu; dsimp at hv
     exact False.elim ((hdeg p hp0 hfm).1 (by omega))
 
-theorem reach1_gt_dstar_not_deg0 {m q dstar : Nat} {W : MaskedWord m q} {u : Fin m}
+/-- A degree-`0` position strictly outside the boundary shell cannot reach it. -/
+theorem shellReach1_gt_dstar_not_deg0 {m q dstar : Nat} {W : MaskedWord m q} {u : Fin m}
     (hgt : dstar < posDist m u)
     (hdeg : ∀ p, 0 < p → SelfOverlap W p → ¬ (u.val + p < m) ∧ ¬ (p ≤ u.val)) :
     ¬ ShellReach1 W dstar u := by
@@ -171,6 +193,7 @@ theorem reach1_gt_dstar_not_deg0 {m q dstar : Nat} {W : MaskedWord m q} {u : Fin
 
 /-! ### Border-Projection Lemmas (Fine–Wilf Lifting) -/
 
+/-- Any position in the gap `[m - p₀, p₀)` for least self-overlap `p₀` has degree `0`. -/
 theorem no_step_outside_dom {m p₀ m' q : Nat} {X : MaskedWord m q}
     (hm' : m' = m - p₀)
     (hmin_p : ∀ p, 0 < p → p < m → SelfOverlap X p → p₀ ≤ p)
@@ -179,7 +202,7 @@ theorem no_step_outside_dom {m p₀ m' q : Nat} {X : MaskedWord m q}
   intro p hp0 hfm
   constructor <;> intro h <;> have := hmin_p p hp0 (by omega) hfm <;> omega
 
-private theorem symPath1_step_walk_right {m q p₀ : Nat} {B : MaskedWord m q} {sym : MaskedSym q}
+private theorem sameSymPath_step_walk_right {m q p₀ : Nat} {B : MaskedWord m q} {sym : MaskedSym q}
     (hp₀_pos : 0 < p₀) (hBfm : SelfOverlap B p₀) :
     ∀ (k x : Nat) (hx : x + k * p₀ < m) {x₀ : Fin m},
       SameSymPath B sym x₀ ⟨x, by omega⟩ →
@@ -193,7 +216,7 @@ private theorem symPath1_step_walk_right {m q p₀ : Nat} {B : MaskedWord m q} {
     have hx_add : x + k * p₀ + p₀ < m := by rw [Nat.add_assoc, ← hk_add]; exact hx
     have hprev := ih x (by omega) hx₀
     have hsym_next : B ⟨x + k * p₀ + p₀, hx_add⟩ = sym :=
-      (hBfm (x + k * p₀) hx_add).symm.trans (symPath1_dst_eq hprev)
+      (hBfm (x + k * p₀) hx_add).symm.trans (sameSymPath_dst_eq hprev)
     have hstep := SameSymPath.stepRight (u := ⟨x + k * p₀, by omega⟩) p₀ hp₀_pos hBfm hx_add hprev hsym_next
     rwa [show (⟨x + (k + 1) * p₀, hx⟩ : Fin m) = ⟨x + k * p₀ + p₀, hx_add⟩ from
       Fin.ext (by dsimp; rw [hk_add]; omega)]
@@ -234,7 +257,7 @@ private theorem border_proj_stepRight {m p₀ m' q : Nat} {X : MaskedWord m q}
       rw [hpi_s]; exact hrefl
   · have hp_gt : p₀ < p := by omega
     by_cases hp_le_m' : p ≤ m'
-    · have hfw := fullMatch1_fine_wilf hp₀ hfm hp₀_pos hp0
+    · have hfw := selfOverlap_fine_wilf hp₀ hfm hp₀_pos hp0
         (by have := Nat.le_of_dvd hp₀_pos (Nat.gcd_dvd_left p₀ p); omega)
       have hgcd_eq : Nat.gcd p₀ p = p₀ := by
         have h1 := Nat.gcd_pos_of_pos_left p hp₀_pos
@@ -245,13 +268,13 @@ private theorem border_proj_stepRight {m p₀ m' q : Nat} {X : MaskedWord m q}
       have hpk' : k * p₀ = p := by rw [Nat.mul_comm]; exact hpk.symm
       rw [hpi_b] at hrefl
       by_cases hsum_lt : b.val + p < m'
-      · have hw := symPath1_step_walk_right hp₀_pos hBfm k b.val (by omega) hrefl
+      · have hw := sameSymPath_step_walk_right hp₀_pos hBfm k b.val (by omega) hrefl
         rw [show pi ⟨b.val + p, hb⟩ hsum_ok = ⟨b.val + k * p₀, by omega⟩ from
           Fin.ext (by dsimp [pi]; simp [hsum_lt, hpk'])]
         rw [hpi_b]; exact hw
       · have hk1 : (k - 1) * p₀ + p₀ = p := by
           rw [← hpk']; cases k with | zero => omega | succ k' => simp [Nat.succ_mul]
-        have hw := symPath1_step_walk_right hp₀_pos hBfm (k - 1) b.val (by omega) hrefl
+        have hw := sameSymPath_step_walk_right hp₀_pos hBfm (k - 1) b.val (by omega) hrefl
         rw [show pi ⟨b.val + p, hb⟩ hsum_ok = ⟨b.val + (k - 1) * p₀, by omega⟩ from
           Fin.ext (by dsimp [pi]; simp [hsum_lt]; omega)]
         rw [hpi_b]; exact hw
@@ -271,7 +294,7 @@ private theorem border_proj_stepRight {m p₀ m' q : Nat} {X : MaskedWord m q}
         ((hBfm_sub b.val hsum_s).symm.trans (by
           change X ⟨b.val, _⟩ = sym; exact hbs))
 
-theorem border_proj_symPath1 {m p₀ m' q : Nat} {X : MaskedWord m q}
+private theorem border_proj_sameSymPath {m p₀ m' q : Nat} {X : MaskedWord m q}
     (hp₀_pos : 0 < p₀) (hp₀_lt : p₀ < m) (hp₀ : SelfOverlap X p₀)
     (hmin_p : ∀ p, 0 < p → p < m → SelfOverlap X p → p₀ ≤ p)
     (hm' : m' = m - p₀) :
@@ -302,7 +325,7 @@ theorem border_proj_symPath1 {m p₀ m' q : Nat} {X : MaskedWord m q}
         · exact Or.inr (by omega)
     have hpath_b := ih ha_ok hb_ok
     have hbs : X b = sym := (hfm b.val hb).trans hws
-    exact symPath1_trans hpath_b
+    exact sameSymPath_trans hpath_b
       (border_proj_stepRight hp₀_pos hp₀_lt hp₀ hmin_p hm' hp0 hfm hb hb_ok hsum_ok hbs)
   | @stepLeft b p hp0 hfm hb _ hws ih =>
     intro ha_ok hdiff_ok
@@ -323,21 +346,22 @@ theorem border_proj_symPath1 {m p₀ m' q : Nat} {X : MaskedWord m q}
       Fin.ext (by dsimp; by_cases hlt : b.val < m' <;> simp [Nat.sub_add_cancel hb, hlt])
     dsimp at hstep
     rw [hidx] at hstep
-    exact symPath1_trans hpath_b (symPath1_symm hstep)
+    exact sameSymPath_trans hpath_b (sameSymPath_symm hstep)
 
-theorem border_proj_symPath1_prefix {m p₀ m' q : Nat} {X : MaskedWord m q}
+/-- Project a `SameSymPath` between positions inside the prefix `[0, m - p₀)` onto the border word. -/
+theorem border_proj_sameSymPath_prefix {m p₀ m' q : Nat} {X : MaskedWord m q}
     (hp₀_pos : 0 < p₀) (hp₀_lt : p₀ < m) (hp₀ : SelfOverlap X p₀)
     (hmin_p : ∀ p, 0 < p → p < m → SelfOverlap X p → p₀ ≤ p)
     (hm' : m' = m - p₀) {sym : MaskedSym q} {i₁ i₂ : Fin m'}
     (hc : SameSymPath X sym ⟨i₁.val, by omega⟩ ⟨i₂.val, by omega⟩) :
     SameSymPath (fun i : Fin m' => X ⟨i.val, by omega⟩) sym i₁ i₂ := by
-  have hbp := border_proj_symPath1 hp₀_pos hp₀_lt hp₀ hmin_p hm' hc (Or.inl i₁.isLt) (Or.inl i₂.isLt)
+  have hbp := border_proj_sameSymPath hp₀_pos hp₀_lt hp₀ hmin_p hm' hc (Or.inl i₁.isLt) (Or.inl i₂.isLt)
   rwa [show (⟨if i₁.val < m' then i₁.val else i₁.val - p₀, by split <;> omega⟩ : Fin m') = i₁ from
         Fin.ext (by simp [i₁.isLt]),
        show (⟨if i₂.val < m' then i₂.val else i₂.val - p₀, by split <;> omega⟩ : Fin m') = i₂ from
         Fin.ext (by simp [i₂.isLt])] at hbp
 
-private theorem reach1_to_symPath1 {m q dstar : Nat} {X : MaskedWord m q} {u : Fin m}
+private theorem shellReach1_to_sameSymPath {m q dstar : Nat} {X : MaskedWord m q} {u : Fin m}
     (hr : ShellReach1 X dstar u) :
     ∃ w : Fin m, X w ≠ .hole ∧ posDist m w ≤ dstar ∧ SameSymPath X (X u) w u := by
   induction hr with
@@ -355,16 +379,17 @@ private theorem reach1_to_symPath1 {m q dstar : Nat} {X : MaskedWord m q} {u : F
     rw [ha_eq] at hpath
     exact ⟨w, hwnq, hwle, SameSymPath.stepLeft p hp0 hfm hb hpath rfl⟩
 
-theorem border_proj_reach1_prefix {m p₀ m' q dstar : Nat} {X : MaskedWord m q}
+/-- Project single-word shell reachability of a prefix position onto the border word. -/
+theorem border_proj_shellReach1_prefix {m p₀ m' q dstar : Nat} {X : MaskedWord m q}
     (hp₀_pos : 0 < p₀) (hp₀_lt : p₀ < m) (hp₀ : SelfOverlap X p₀)
     (hmin_p : ∀ p, 0 < p → p < m → SelfOverlap X p → p₀ ≤ p)
     (hm' : m' = m - p₀) (hmd : dstar + 2 ≤ m')
     {i : Fin m'} (hr : ShellReach1 X dstar ⟨i.val, by omega⟩) :
     ShellReach1 (fun j : Fin m' => X ⟨j.val, by omega⟩) dstar i := by
   let B : MaskedWord m' q := fun j => X ⟨j.val, by omega⟩
-  rcases reach1_to_symPath1 hr with ⟨w, hwnq, hwle, hpath⟩
+  rcases shellReach1_to_sameSymPath hr with ⟨w, hwnq, hwle, hpath⟩
   have hw_ok : w.val < m' ∨ p₀ ≤ w.val := by dsimp [posDist] at hwle; omega
-  have hpB := border_proj_symPath1 hp₀_pos hp₀_lt hp₀ hmin_p hm' hpath hw_ok (Or.inl i.isLt)
+  have hpB := border_proj_sameSymPath hp₀_pos hp₀_lt hp₀ hmin_p hm' hpath hw_ok (Or.inl i.isLt)
   rw [show (⟨if i.val < m' then i.val else i.val - p₀, by split <;> omega⟩ : Fin m') = i from
     Fin.ext (by simp [i.isLt])] at hpB
   have hwB : B ⟨if w.val < m' then w.val else w.val - p₀, by split <;> omega⟩ = X w := by
@@ -376,10 +401,11 @@ theorem border_proj_reach1_prefix {m p₀ m' q dstar : Nat} {X : MaskedWord m q}
   have hB_shell : ShellReach1 B dstar ⟨if w.val < m' then w.val else w.val - p₀, by split <;> omega⟩ :=
     ShellReach1.shell _ (by rw [hwB]; exact hwnq) (by split <;> (dsimp [posDist] at hwle ⊢; omega))
   have hsym_nq : X ⟨i.val, by omega⟩ ≠ .hole := fun hq =>
-    hwnq (by have := symPath1_dst_eq (symPath1_symm hpath); rwa [hq] at this)
-  exact reach1_of_symPath1 hB_shell hsym_nq hpB
+    hwnq (by have := sameSymPath_dst_eq (sameSymPath_symm hpath); rwa [hq] at this)
+  exact shellReach1_of_sameSymPath hB_shell hsym_nq hpB
 
-theorem border_preserves_hasMinStarDist1 {m p₀ m' q dstar : Nat} {X : MaskedWord m q}
+/-- Border contraction preserves `HasMinTargetDist1` whenever `2 * d* + 1 ≤ m - p₀`. -/
+theorem border_preserves_hasMinTargetDist1 {m p₀ m' q dstar : Nat} {X : MaskedWord m q}
     (hp₀ : SelfOverlap X p₀) (hm' : m' = m - p₀)
     (hmd : 2 * dstar + 1 ≤ m') (hpd : p₀ ≤ m - dstar - 2)
     (hmin : HasMinTargetDist1 X dstar) :
@@ -402,6 +428,7 @@ theorem border_preserves_hasMinStarDist1 {m p₀ m' q dstar : Nat} {X : MaskedWo
     have hd2 := hmin.2 ⟨v.val + p₀, by omega⟩ heq.symm
     dsimp [posDist] at hd1 hd2 ⊢; omega
 
+/-- A self-overlap with `p < m - d* - 1` leaves border length at least `2 * d* + 1`. -/
 theorem min_period_len_ge {m q dstar p : Nat} {X : MaskedWord m q}
     (hmin : HasMinTargetDist1 X dstar) (hp_lt : p < m - dstar - 1) (hfm : SelfOverlap X p) :
     2 * dstar + 1 ≤ m - p :=
@@ -415,7 +442,8 @@ theorem min_period_len_ge {m q dstar p : Nat} {X : MaskedWord m q}
       rw [show (⟨(u.val - p) + p, by omega⟩ : Fin m) = u from Fin.ext (by dsimp; omega), hust] at hleft
       have hd := hmin.2 ⟨u.val - p, by omega⟩ hleft; dsimp [posDist] at hd; omega
 
-theorem fullMatch1_min_exists {m q : Nat} {X : MaskedWord m q}
+/-- Any word admitting a proper positive self-overlap has a least such self-overlap `p₀`. -/
+theorem selfOverlap_min_exists {m q : Nat} {X : MaskedWord m q}
     (hex : ∃ p, 0 < p ∧ p < m ∧ SelfOverlap X p) :
     ∃ p₀, 0 < p₀ ∧ p₀ < m ∧ SelfOverlap X p₀ ∧
       ∀ p, 0 < p → p < m → SelfOverlap X p → p₀ ≤ p := by
