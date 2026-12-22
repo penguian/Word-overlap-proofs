@@ -30,12 +30,6 @@ theorem blocks1_ge_dstar_add_one_of_two {m q dstar s₁ s₂ : Nat} {W : PWord m
       subst heq
       exact absurd (blocks1_same_shift_eq_col hb₁ hb₂) h12
 
-private theorem starConn_dst_star {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
-    {u v : VSlot mX mY} (hc : StarConn X Y u v) : pairAt X Y v = .star := by
-  induction hc with
-  | refl h => exact h
-  | step _ _ h => exact h
-
 /-- Whenever `S` touches both `X` and `Y`, `StarConn` forces a cross-word full-match shift
     `S(delta)` that aligns some `*` of `X` with some `*` of `Y`. -/
 theorem starConn_exists_star_cross {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
@@ -58,7 +52,7 @@ theorem starConn_exists_star_cross {mX mY q : Nat} {X : PWord mX q} {Y : PWord m
       rintro ⟨j, rfl⟩
       cases b with
       | inl i =>
-        have hbi : X i = .star := starConn_dst_star hsc_b
+        have hbi : X i = .star := hsc_b.dst_star
         rcases hedge with ⟨_, _, _, _, _, _, ⟨_, h⟩ | ⟨_, h⟩⟩ |
             ⟨_, _, _, _, _, _, ⟨h, _⟩ | ⟨h, _⟩⟩ |
             ⟨i', j', delta, hfc, hrel, ⟨hi, hj⟩ | ⟨h1, _⟩⟩

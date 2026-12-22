@@ -97,17 +97,22 @@ theorem fmY_of_fmc_lt {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
   have hd := hfc.2 x hx_lt (z + ((d1N : Int) - d).toNat) hz (by dsimp [x]; omega)
   exact h1.symm.trans hd
 
-/-- In the straddling regime `mX - q0 ≤ d1N + mY`, the prefix truncation `r4Y' q0 X`
-is extensionally equal to `dropSeg d1N q0 h X`. -/
-theorem dropSeg_eq_r4Y' {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
-    {d1N q0 : Nat} (h : d1N + q0 ≤ mX) (hstrad : mX - q0 ≤ d1N + mY)
-    (hfc1 : FullMatchCross X Y (d1N : Int))
-    (hfc2 : FullMatchCross X Y ((d1N + q0 : Nat) : Int)) :
-    r4Y' q0 X = dropSeg d1N q0 h X := by
-  funext i
-  exact (dropSeg_eq_left_of_fmc h hfc1 hfc2 i.isLt (by omega)).symm
-
 /-! ### Reusable Gap, Reachability, and Blocking Helpers -/
+
+theorem cross_right_rem_ge {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
+    (hmin : HasMinStarDist2 X Y dstar)
+    {d₀ d₁ : Int} (hd0_0 : 0 ≤ d₀) (hd01 : d₀ < d₁) (hd1_M : (mX : Int) - mY < d₁)
+    (hd1star : StarCrossShift X Y d₁) :
+    d₁.toNat < mX ∧
+      2 * dstar + 1 ≤ mX - d₁.toNat ∧
+      mX - d₁.toNat < mY ∧
+      0 < d₁.toNat - d₀.toNat ∧
+      2 * dstar + 1 ≤ mX - (d₁.toNat - d₀.toNat) ∧
+      mX - (d₁.toNat - d₀.toNat) = d₀.toNat + (mX - d₁.toNat) := by
+  rcases hd1star with ⟨_, i, j, hij, hi, hj⟩
+  have hdj : dstar ≤ j.val := by have h := hmin.2 (.inr j) hj; dsimp [vslotDist2, slotDist] at h; omega
+  have hdi : dstar ≤ mX - 1 - i.val := by have h := hmin.2 (.inl i) hi; dsimp [vslotDist2, slotDist] at h; have := i.isLt; omega
+  have := i.isLt; have := j.isLt; omega
 
 theorem no_cross_between_of_no_starCross {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
     {d₁ d₂ : Int} (hd1_0 : 0 ≤ d₁)
@@ -290,22 +295,24 @@ private theorem dropSegX_step_prop {mX mY q : Nat} {X : PWord mX q} {Y : PWord m
     (iha : DropSegXProp d1N q0 h X Y P a) :
     DropSegXProp d1N q0 h X Y P b := by
   have hfmY_q0 := dropSeg_fmY_of_fmc_pair hd1_mY hfc1 hfc2
+  have hbridge_path : ∀ {x : Nat} (hx1 : x < d1N + mY) (hx_mx : x < mX - q0) (hx2 : d1N + q0 ≤ x),
+      SoftPath (dropSeg d1N q0 h X) Y (.inl ⟨x - q0, by omega⟩) (.inl ⟨x, hx_mx⟩) := fun {x} hx1 hx_mx hx2 =>
+    let e1 : SoftEdge (dropSeg d1N q0 h X) Y (.inl ⟨x - q0, by omega⟩) (.inr ⟨x - (d1N + q0), by omega⟩) :=
+      Or.inr (Or.inr ⟨⟨x - q0, by omega⟩, ⟨x - (d1N + q0), by omega⟩, (d1N : Int),
+        dropSegX_fmc_L h hfc1 hfc2 (Int.le_refl _) hfc1, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩)
+    let e2 : SoftEdge (dropSeg d1N q0 h X) Y (.inr ⟨x - (d1N + q0), by omega⟩) (.inr ⟨x - d1N, by omega⟩) :=
+      Or.inr (Or.inl ⟨⟨x - (d1N + q0), by omega⟩, ⟨x - d1N, by omega⟩,
+        q0, hq0_pos, hfmY_q0, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩)
+    let e3 : SoftEdge (dropSeg d1N q0 h X) Y (.inr ⟨x - d1N, by omega⟩) (.inl ⟨x, hx_mx⟩) :=
+      Or.inr (Or.inr ⟨⟨x, hx_mx⟩, ⟨x - d1N, by omega⟩, (d1N : Int),
+        dropSegX_fmc_L h hfc1 hfc2 (Int.le_refl _) hfc1, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩)
+    ((SoftPath.single e1).step e2).step e3
   have hbridge_lr : ∀ {x : Nat} (hx1 : x < d1N + mY) (hx_mx : x < mX - q0) (hx2 : d1N + q0 ≤ x),
-      P (.inl ⟨x - q0, by omega⟩) → P (.inl ⟨x, hx_mx⟩) := fun {x} hx1 hx_mx hx2 hp =>
-    let h1 := hP hp (Or.inr (Or.inr ⟨⟨x - q0, by omega⟩, ⟨x - (d1N + q0), by omega⟩, (d1N : Int),
-      dropSegX_fmc_L h hfc1 hfc2 (Int.le_refl _) hfc1, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩))
-    let h2 := hP h1 (Or.inr (Or.inl ⟨⟨x - (d1N + q0), by omega⟩, ⟨x - d1N, by omega⟩,
-      q0, hq0_pos, hfmY_q0, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩))
-    hP h2 (Or.inr (Or.inr ⟨⟨x, hx_mx⟩, ⟨x - d1N, by omega⟩, (d1N : Int),
-      dropSegX_fmc_L h hfc1 hfc2 (Int.le_refl _) hfc1, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩))
+      P (.inl ⟨x - q0, by omega⟩) → P (.inl ⟨x, hx_mx⟩) :=
+    fun hx1 hx_mx hx2 hp => (hbridge_path hx1 hx_mx hx2).elim hP hp
   have hbridge_rl : ∀ {x : Nat} (hx1 : x < d1N + mY) (hx_mx : x < mX - q0) (hx2 : d1N + q0 ≤ x),
-      P (.inl ⟨x, hx_mx⟩) → P (.inl ⟨x - q0, by omega⟩) := fun {x} hx1 hx_mx hx2 hp =>
-    let h1 := hP hp (Or.inr (Or.inr ⟨⟨x, hx_mx⟩, ⟨x - d1N, by omega⟩, (d1N : Int),
-      dropSegX_fmc_L h hfc1 hfc2 (Int.le_refl _) hfc1, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩))
-    let h2 := hP h1 (Or.inr (Or.inl ⟨⟨x - (d1N + q0), by omega⟩, ⟨x - d1N, by omega⟩,
-      q0, hq0_pos, hfmY_q0, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩))
-    hP h2 (Or.inr (Or.inr ⟨⟨x - q0, by omega⟩, ⟨x - (d1N + q0), by omega⟩, (d1N : Int),
-      dropSegX_fmc_L h hfc1 hfc2 (Int.le_refl _) hfc1, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩))
+      P (.inl ⟨x, hx_mx⟩) → P (.inl ⟨x - q0, by omega⟩) :=
+    fun hx1 hx_mx hx2 hp => (hbridge_path hx1 hx_mx hx2).symm.elim hP hp
   rcases hedge with ⟨i₁, i₂, p, hp0, hfm, hib, hpair⟩ |
       ⟨j₁, j₂, p, hp0, hfm, hjb, hpair⟩ | ⟨i, j, d, hfc, hrel, hpair⟩
   · have hpb := hp_bnd p hp0 hfm
@@ -533,5 +540,87 @@ theorem dropSegX_starConn_transfer {mX mY q dstar : Nat} {X : PWord mX q} {Y : P
             dsimp [pairAt] at hv ⊢; rwa [dropSeg_eq_ge X h hi'_lt hi_ge'] at hv
           have hres := (hinv_star (.inl i) hinit (hinv.hsconn (.inl ⟨i.val + q0, by omega⟩) (.inl ⟨i'.val + q0, by omega⟩) hu' hv')).2.1 (by dsimp; omega)
           rwa [← (Fin.ext (by dsimp; omega) : (⟨i'.val + q0 - q0, by omega⟩ : Fin (mX - q0)) = i')]
+
+/-- Unified `X`-splice contraction covering both `R2_EmbSplice` (`d₂ ≤ mX - mY`)
+    and `R5_StraddlePref` (`mX - mY < d₂`). -/
+theorem dropSegX_contract {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
+    {c₀ c₁ c₂ c₃ : Fin q}
+    (hinv : RectTwoSidedInv X Y dstar c₀ c₁ c₂ c₃)
+    {d₁ d₂ : Int} (hd1_0 : 0 ≤ d₁) (hd12 : d₁ < d₂) (hd1_M : d₁ ≤ (mX : Int) - mY)
+    (hd1star : StarCrossShift X Y d₁) (hd2star : StarCrossShift X Y d₂)
+    (hno_bet : ∀ d : Int, d₁ < d → d < d₂ → ¬ StarCrossShift X Y d)
+    (hp_bnd : ∀ p : Nat, 0 < p → FullMatch1 X p → d₂ < (p : Int) ∧ (mX : Int) - p < d₁ + mY)
+    (hrem : 2 * dstar + 1 ≤ mX - d₂.toNat) :
+    False ∨ ∃ (mX' mY' : Nat) (X' : PWord mX' q) (Y' : PWord mY' q),
+      mX' + mY' < mX + mY ∧ RectTwoSidedInv X' Y' dstar c₀ c₁ c₂ c₃ := by
+  let d1N : Nat := d₁.toNat
+  let d2N : Nat := d₂.toNat
+  let q0 : Nat := d2N - d1N
+  have hq0_pos : 0 < q0 := by dsimp [d1N, d2N, q0]; omega
+  rcases hd2star with ⟨hfc2, i₂, j₂, hij2, hXi₂, hYj₂⟩
+  have hi2_lt := i₂.isLt; have hj2_lt := j₂.isLt
+  have hd_fit : d1N + q0 ≤ mX := by dsimp [d1N, d2N, q0]; omega
+  have hfc1' : FullMatchCross X Y (d1N : Int) := by
+    rw [show (d1N : Int) = d₁ by dsimp [d1N]; omega]; exact hd1star.1
+  have hfc2' : FullMatchCross X Y ((d1N + q0 : Nat) : Int) := by
+    rw [show ((d1N + q0 : Nat) : Int) = d₂ by dsimp [d1N, d2N, q0]; omega]; exact hfc2
+  have hno_fmc : ∀ d : Int, (d1N : Int) < d → d < ((d1N + q0 : Nat) : Int) →
+      ¬ FullMatchCross X Y d := fun d hgt hlt =>
+    no_cross_between_of_no_starCross hd1_0 ⟨j₂, hYj₂, by omega⟩ hno_bet
+      (by dsimp [d1N] at hgt; omega) (by dsimp [d1N, d2N, q0] at hlt; omega)
+  have hp_nat : ∀ p : Nat, 0 < p → FullMatch1 X p → d1N + q0 < p ∧ mX - p < d1N + mY :=
+    fun p hp0 hfm => by have ⟨h1, h2⟩ := hp_bnd p hp0 hfm; dsimp [d1N, d2N, q0]; omega
+  have hgap_nostar := gap_nostar_X hinv hno_fmc hp_nat
+  have hmY := hinv.hmY
+  let X' := dropSeg d1N q0 hd_fit X
+  have hnq_new := dropSeg_ne_qmark_X hinv.hnq hd_fit
+  have hrem' : 2 * dstar + 1 ≤ mX - (d1N + q0) := by dsimp [d1N, d2N, q0]; omega
+  have hstarX_new : ∃ i : Fin (mX - q0), X' i = .star := by
+    refine ⟨⟨i₂.val - q0, by omega⟩, ?_⟩
+    dsimp [X']
+    rw [dropSeg_eq_ge X hd_fit (by omega) (by dsimp [d1N, d2N, q0]; omega)]
+    rwa [(Fin.ext (by dsimp; omega) : (⟨i₂.val - q0 + q0, by omega⟩ : Fin mX) = i₂)]
+  let M : Nat := min mY (mX - d2N)
+  have hstarM : ∃ sL sR : VSlot mX mY,
+      pairAt X Y sL = .star ∧ pairAt X Y sR = .star ∧
+      leftLen mX mY sL + rightLen mX mY sR + 1 ≤ M := by
+    by_cases h : mY ≤ mX - d2N
+    · exact ⟨.inr j₂, .inr j₂, hYj₂, hYj₂, by dsimp [M, leftLen, rightLen]; omega⟩
+    · exact ⟨.inr j₂, .inl i₂, hYj₂, hXi₂, by dsimp [M, d2N, leftLen, rightLen]; omega⟩
+  have hb_reduce : ∀ {c : Fin q},
+      (∀ u : VSlot mX mY, pairAt X Y u = .col c → Reach2 X Y dstar u) →
+      Blocks2 X Y c → Blocks2 X' Y c :=
+    fun hrc hb => universal_blocks2_transfer (M := M)
+      hinv.hmin hnq_new hinv.hsconn
+      (by dsimp [M, d1N, d2N, q0]; omega) (by dsimp [M, d1N, d2N, q0]; omega)
+      (fun i hi => dropSeg_eq_left_of_fmc hd_fit hfc1' hfc2' (by omega) (by dsimp [M] at hi; omega))
+      (fun k hk => by
+        rw [dropSeg_eq_ge X hd_fit (by omega) (by dsimp [M, d1N, d2N, q0] at hk ⊢; omega)]
+        congr 1; exact Fin.ext (by dsimp; omega))
+      (Nat.min_le_left _ _) (Nat.min_le_left _ _) (fun _ _ => rfl) (fun _ _ => rfl)
+      hstarM hrc hb
+  have hs_inv : SoftRectInv X' Y dstar c₀ c₁ c₂ c₃ :=
+    { hd1 := hinv.hd1
+      hmX := by omega
+      hmY := hmY
+      hmin := dropSegX_min_new hinv.hmin hmY hd_fit (by dsimp [d1N]; omega) hrem' hfc1' hfc2' hgap_nostar
+      hnq := hnq_new
+      hstarX := hstarX_new
+      hstarY := hinv.hstarY
+      hsconn := dropSegX_starConn_transfer hinv hq0_pos hd_fit (by dsimp [d1N]; omega) hrem' hfc1' hfc2' hno_fmc hp_nat
+      h01 := hinv.h01
+      h02 := hinv.h02
+      h03 := hinv.h03
+      h12 := hinv.h12
+      h13 := hinv.h13
+      h23 := hinv.h23
+      hreach := dropSegX_reach2_transfer hinv hq0_pos hd_fit (by dsimp [d1N]; omega) hrem' hfc1' hfc2' hno_fmc hp_nat hnq_new
+      hb0 := hb_reduce (fun u hu => hinv.hreach u (Or.inl hu)) hinv.hb0
+      hb1 := hb_reduce (fun u hu => hinv.hreach u (Or.inr (Or.inl hu))) hinv.hb1
+      hb2 := hb_reduce (fun u hu => hinv.hreach u (Or.inr (Or.inr (Or.inl hu)))) hinv.hb2
+      hb3 := hb_reduce (fun u hu => hinv.hreach u (Or.inr (Or.inr (Or.inr hu)))) hinv.hb3 }
+  rcases softRectInv_to_inv_or_false hs_inv with hf | hstrict
+  · exact Or.inl hf
+  · exact Or.inr ⟨mX - q0, mY, X', Y, by omega, hstrict⟩
 
 end WordOverlapProofs.Pair

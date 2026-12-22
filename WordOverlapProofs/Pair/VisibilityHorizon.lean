@@ -676,7 +676,7 @@ private theorem sort3_int {q : Nat} {P : Fin q → Int → Prop}
     · exact ⟨u₁, a₃, u₂, z₁, x₃, z₂, hz1_lt, hz2_gt, hu13, hu12, Ne.symm hu23, hpu₁, hp₃, hpu₂⟩
   · exact ⟨a₃, u₁, u₂, x₃, z₁, z₂, hz1_gt, hz12, Ne.symm hu13, Ne.symm hu23, hu12, hp₃, hpu₁, hpu₂⟩
 
-private theorem sort4_int {q : Nat} {P : Fin q → Int → Prop}
+theorem sort4_int {q : Nat} {P : Fin q → Int → Prop}
     {a₁ a₂ a₃ a₄ : Fin q} {x₁ x₂ x₃ x₄ : Int}
     (h12 : a₁ ≠ a₂) (h13 : a₁ ≠ a₃) (h14 : a₁ ≠ a₄)
     (h23 : a₂ ≠ a₃) (h24 : a₂ ≠ a₄) (h34 : a₃ ≠ a₄)
@@ -1004,10 +1004,8 @@ private theorem ccenter_no_two_stars_X {mX mY q dstar : Nat} {X : PWord mX q} {Y
       · have hmY_eq : mY = 2 * dstar + 2 := by
           have := hminY ja hust; dsimp [slotDist] at this; omega
         exact hfc.1 (by omega) (by omega)
-  have hstar_dst : ∀ {a b : VSlot mX mY}, StarConn X Y a b → pairAt X Y b = .star := by
-    intro a b hc; cases hc with | refl h => exact h | step _ _ h => exact h
   cases hsc : hsconn (.inl ⟨dstar, by omega⟩) (.inl ⟨dstar + 1, by omega⟩) hx_d hx_d1 with
-  | step hprev hedge _ => exact hno_edge (hstar_dst hprev) hedge
+  | step hprev hedge _ => exact hno_edge hprev.dst_star hedge
 
 private theorem ccenter_delta_zero {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
     (hminX : ∀ i : Fin mX, X i = .star → dstar ≤ slotDist mX i)

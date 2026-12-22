@@ -134,12 +134,39 @@ theorem pigeonhole_four_1_2_2 {α : Type} {P₀ P₁ P₂ : α → Prop} {c₀ c
 private theorem mod_add_mod_l {a b n : Nat} : (a % n + b) % n = (a + b) % n := by
   rw [Nat.add_mod a b n, Nat.add_mod (a % n) b n, Nat.mod_mod]
 
-private theorem add_mod_mod_r {a b n : Nat} : (a + b % n) % n = (a + b) % n := by
-  rw [Nat.add_mod a (b % n) n, Nat.mod_mod, ← Nat.add_mod a b n]
-
-private theorem add_mod_eq_add_mod {a b c n : Nat} (h : a % n = b % n) :
-    (a + c) % n = (b + c) % n := by
-  rw [Nat.add_mod, h, ← Nat.add_mod]
+private theorem per_eq_of_mod {α : Type} {m : Nat} (hm : 0 < m) {f : Int → α}
+    (hper : ∀ x : Int, f (x + m) = f x) {x y : Int} (h : x % m = y % m) :
+    f x = f y := by
+  have hm_ne : (m : Int) ≠ 0 := by omega
+  have hnat : ∀ (a : Int) (k : Nat), f (a + (m : Int) * k) = f a := by
+    intro a k; induction k with
+    | zero => simp
+    | succ k ih =>
+      have : a + (m : Int) * ↑(k + 1) = (a + (m : Int) * k) + m := by
+        rw [Int.natCast_add, Int.natCast_one, Int.mul_add, Int.mul_one, Int.add_assoc]
+      rw [this, hper, ih]
+  have hneg : ∀ (a : Int) (k : Nat), f (a - (m : Int) * k) = f a := by
+    intro a k; induction k with
+    | zero => simp
+    | succ k ih =>
+      have : a - (m : Int) * ↑(k + 1) + m = a - (m : Int) * k := by
+        rw [Int.natCast_add, Int.natCast_one, Int.mul_add, Int.mul_one]; omega
+      rw [← hper (a - (m : Int) * ↑(k + 1)), this, ih]
+  have hred : ∀ z : Int, f z = f (z % m) := fun z => by
+    have hd : (m : Int) * (z / m) + z % m = z := Int.mul_ediv_add_emod z m
+    cases hq : z / m with
+    | ofNat k =>
+      have hz : z = z % m + (m : Int) * k := by
+        rw [hq] at hd; change (m : Int) * (k : Int) + z % m = z at hd; omega
+      have hfm := hnat (z % m) k; rw [← hz] at hfm; exact hfm
+    | negSucc k =>
+      have hz : z = z % m - (m : Int) * ↑(k + 1) := by
+        rw [hq] at hd
+        have : (m : Int) * Int.negSucc k = -((m : Int) * ↑(k + 1)) := by
+          rw [Int.negSucc_eq, Int.mul_neg, Int.natCast_add, Int.natCast_one]
+        omega
+      have hfm := hneg (z % m) (k + 1); rw [← hz] at hfm; exact hfm
+  rw [hred x, hred y, h]
 
 /-- Along a cycle of length `n` where every vertex except `z₀` equals its `+step (mod n)`
     successor, `f ((z₀ + step) % n) = f z₀`. -/
@@ -151,46 +178,61 @@ theorem pure_rotation_hits_break {n : Nat} {α : Type} (hn : 0 < n)
   let val (k : Nat) : Nat := (z₀ + k * step) % n
   have hval_lt : ∀ k, val k < n := fun k => Nat.mod_lt _ hn
   have hval_step : ∀ k, (val k + step) % n = val (k + 1) := by
-    intro k
-    dsimp [val]
-    rw [mod_add_mod_l]
-    congr 1
-    rw [Nat.succ_mul]
-    omega
+    intro k; dsimp [val]; rw [mod_add_mod_l]; congr 1; rw [Nat.succ_mul]; omega
   have hval_n : val n = z₀ := by
-    dsimp [val]
-    rw [Nat.add_mul_mod_self_left]
-    exact Nat.mod_eq_of_lt hz₀
+    dsimp [val]; rw [Nat.add_mul_mod_self_left]; exact Nat.mod_eq_of_lt hz₀
   have hex : ∃ k, 1 ≤ k ∧ val k = z₀ := ⟨n, hn, hval_n⟩
   rcases exists_min_nat hex with ⟨k₀, ⟨hk0_pos, hk0_eq⟩, hk0_min⟩
-  have hwalk : ∀ j, 1 ≤ j → j ≤ k₀ →
-      f ⟨val 1, hval_lt 1⟩ = f ⟨val j, hval_lt j⟩ := by
-    intro j hj1
-    induction j with
+  have hwalk : ∀ j, 1 ≤ j → j ≤ k₀ → f ⟨val 1, hval_lt 1⟩ = f ⟨val j, hval_lt j⟩ := by
+    intro j hj1; induction j with
     | zero => omega
     | succ j' ih =>
       intro hj_le
       by_cases hj0 : j' = 0
       · subst j'; rfl
-      · have hj'_pos : 1 ≤ j' := by omega
-        have hih := ih hj'_pos (by omega)
-        have hne : val j' ≠ z₀ := by
-          intro heq
-          have hle := hk0_min j' ⟨hj'_pos, heq⟩
-          omega
+      · have hne : val j' ≠ z₀ := fun heq => by have := hk0_min j' ⟨by omega, heq⟩; omega
         have hstep := hrot (val j') (hval_lt j') hne
-        have hidx : (⟨(val j' + step) % n, Nat.mod_lt _ hn⟩ : Fin n) =
-            ⟨val (j' + 1), hval_lt (j' + 1)⟩ :=
-          Fin.ext (by dsimp; exact hval_step j')
-        rw [hidx] at hstep
-        exact hih.trans hstep
+        have hidx : (⟨(val j' + step) % n, Nat.mod_lt _ hn⟩ : Fin n) = ⟨val (j' + 1), hval_lt (j' + 1)⟩ :=
+          Fin.ext (hval_step j')
+        rw [hidx] at hstep; exact (ih (by omega) (by omega)).trans hstep
   have hfin := hwalk k₀ hk0_pos (Nat.le_refl k₀)
   have h1 : (⟨val 1, hval_lt 1⟩ : Fin n) = ⟨(z₀ + step) % n, Nat.mod_lt _ hn⟩ :=
     Fin.ext (by dsimp [val]; rw [Nat.one_mul])
-  have hk : (⟨val k₀, hval_lt k₀⟩ : Fin n) = ⟨z₀, hz₀⟩ :=
-    Fin.ext (by dsimp; exact hk0_eq)
-  rw [h1, hk] at hfin
-  exact hfin
+  have hk : (⟨val k₀, hval_lt k₀⟩ : Fin n) = ⟨z₀, hz₀⟩ := Fin.ext hk0_eq
+  rw [h1, hk] at hfin; exact hfin
+
+private theorem per_rot_hits_break {n : Nat} {α : Type} (hn : 0 < n)
+    (f : Int → α) (hper : ∀ x : Int, f (x + n) = f x) (step z₀ : Int)
+    (hrot : ∀ z : Int, z % n ≠ z₀ % n → f z = f (z + step)) :
+    f (z₀ + step) = f z₀ := by
+  have hm_pos : (0 : Int) < n := by omega
+  let g : Fin n → α := fun k => f k.val
+  let s' := (step % n).toNat
+  let z' := (z₀ % n).toNat
+  have hz' : z' < n := by have := Int.emod_lt_of_pos z₀ hm_pos; have := Int.emod_nonneg z₀ (by omega : (n : Int) ≠ 0); dsimp [z']; omega
+  have hs'_eq : (s' : Int) = step % n := Int.toNat_of_nonneg (Int.emod_nonneg step (by omega))
+  have hz'_eq : (z' : Int) = z₀ % n := Int.toNat_of_nonneg (Int.emod_nonneg z₀ (by omega))
+  have hrot_g : ∀ z : Nat, (hz : z < n) → z ≠ z' →
+      g ⟨z, hz⟩ = g ⟨(z + s') % n, Nat.mod_lt _ hn⟩ := by
+    intro z hz hne
+    have hmod_ne : (z : Int) % n ≠ z₀ % n := fun heq => hne (by
+      have := Int.emod_eq_of_lt (by omega : (0 : Int) ≤ z) (by omega : (z : Int) < n)
+      omega)
+    have hstep := hrot z hmod_ne
+    have harg : (((z + s') % n : Nat) : Int) % n = ((z : Int) + step) % n := by
+      have h1 : (((z + s') % n : Nat) : Int) = ((z : Int) + s') % n := by
+        rw [Int.natCast_emod, Int.natCast_add]
+      rw [h1, Int.emod_emod, hs'_eq, Int.add_emod, Int.emod_emod, ← Int.add_emod]
+    exact hstep.trans (per_eq_of_mod hn hper harg.symm)
+  have hpr := pure_rotation_hits_break hn g s' z' hz' hrot_g
+  have hlhs : g ⟨(z' + s') % n, Nat.mod_lt _ hn⟩ = f (z₀ + step) := by
+    apply per_eq_of_mod hn hper
+    have h1 : (((z' + s') % n : Nat) : Int) = ((z' : Int) + s') % n := by
+      rw [Int.natCast_emod, Int.natCast_add]
+    rw [h1, Int.emod_emod, hz'_eq, hs'_eq, ← Int.add_emod]
+  have hrhs : g ⟨z', hz'⟩ = f z₀ := by
+    apply per_eq_of_mod hn hper; rw [hz'_eq, Int.emod_emod]
+  rw [hlhs, hrhs] at hpr; exact hpr
 
 theorem period_on_fin_eq_mod {n p : Nat} {α : Type} (hp : 0 < p) (hpn : p ≤ n)
     (W : Fin n → α)
@@ -202,7 +244,7 @@ theorem period_on_fin_eq_mod {n p : Nat} {α : Type} (hp : 0 < p) (hpn : p ≤ n
     intro hk
     by_cases hlt : k < p
     · have hidx : (⟨k % p, by have := Nat.mod_lt k hp; omega⟩ : Fin n) = ⟨k, hk⟩ :=
-        Fin.ext (by dsimp; exact Nat.mod_eq_of_lt hlt)
+        Fin.ext (Nat.mod_eq_of_lt hlt)
       rw [hidx]
     · have hstep := hfm (k - p) (by omega)
       have hidx1 : (⟨k - p + p, by omega⟩ : Fin n) = ⟨k, hk⟩ := Fin.ext (by dsimp; omega)
@@ -210,75 +252,287 @@ theorem period_on_fin_eq_mod {n p : Nat} {α : Type} (hp : 0 < p) (hpn : p ≤ n
       have hih := ih (k - p) (by omega) (by omega)
       have hmod : (k - p) % p = k % p := by
         have h := Nat.add_mod_right (k - p) p
-        have hadd : k - p + p = k := by omega
-        rw [hadd] at h
-        exact h.symm
+        rw [show k - p + p = k by omega] at h; exact h.symm
       have hidx2 : (⟨(k - p) % p, by have := Nat.mod_lt (k - p) hp; omega⟩ : Fin n) =
-          ⟨k % p, by have := Nat.mod_lt k hp; omega⟩ := Fin.ext (by dsimp; exact hmod)
-      rw [hidx2] at hih
-      exact hstep.symm.trans hih
+          ⟨k % p, by have := Nat.mod_lt k hp; omega⟩ := Fin.ext hmod
+      rw [hidx2] at hih; exact hstep.symm.trans hih
+
+private theorem per_interval_eq_mod {α : Type} {u r : Nat} (hu : 0 < u) (base : Int) (h : Int → α)
+    (hfm : ∀ k : Nat, k + u < r → h (base + k) = h (base + (k + u : Nat))) :
+    ∀ k : Nat, k < r → h (base + k) = h (base + ((k : Int) % u)) := by
+  intro k
+  induction k using Nat.strongRecOn with
+  | ind k ih =>
+    intro hk
+    by_cases hlt : k < u
+    · rw [Int.emod_eq_of_lt (by omega) (by omega)]
+    · have hstep := hfm (k - u) (by omega)
+      have hidx : (k - u + u : Nat) = k := by omega
+      rw [hidx] at hstep
+      have hih := ih (k - u) (by omega) (by omega)
+      have hmod : ((k - u : Nat) : Int) % u = (k : Int) % u := by
+        have : (k : Int) = ((k - u : Nat) : Int) + u := by omega
+        rw [this, Int.add_emod_right]
+      rw [hmod] at hih; exact hstep.symm.trans hih
 
 theorem period_on_pos_eq_mod {s a : Nat} {α : Type} (ha : a + 2 ≤ s)
     (h : Fin s → α)
     (h2 : ∀ k : Nat, (hk1 : 1 ≤ k) → (hka : k ≤ a) → h ⟨k, by omega⟩ = h ⟨k + (s - 1 - a), by omega⟩) :
     ∀ (x y : Nat), 1 ≤ x → (hx : x < s) → 1 ≤ y → (hy : y < s) →
       x % (s - 1 - a) = y % (s - 1 - a) → h ⟨x, hx⟩ = h ⟨y, hy⟩ := by
-  have hr : 1 ≤ s - 1 - a := by omega
+  let r := s - 1 - a
+  have hr : 1 ≤ r := by dsimp [r]; omega
   have hred : ∀ (x : Nat) (hx1 : 1 ≤ x) (hx : x < s),
-      h ⟨x, hx⟩ = h ⟨1 + (x - 1) % (s - 1 - a),
-        by have := Nat.mod_lt (x - 1) hr; omega⟩ := by
+      h ⟨x, hx⟩ = h ⟨1 + (x - 1) % r, by have := Nat.mod_lt (x - 1) hr; omega⟩ := by
     intro x
     induction x using Nat.strongRecOn with
     | ind x ih =>
       intro hx1 hx
-      by_cases hxr : x ≤ s - 1 - a
-      · have hmod : (x - 1) % (s - 1 - a) = x - 1 := Nat.mod_eq_of_lt (by omega)
-        have hidx : (⟨1 + (x - 1) % (s - 1 - a),
-            by have := Nat.mod_lt (x - 1) hr; omega⟩ : Fin s) = ⟨x, hx⟩ :=
-          Fin.ext (by dsimp; omega)
+      by_cases hxr : x ≤ r
+      · have hidx : (⟨1 + (x - 1) % r, by have := Nat.mod_lt (x - 1) hr; omega⟩ : Fin s) = ⟨x, hx⟩ :=
+          Fin.ext (by dsimp; rw [Nat.mod_eq_of_lt (by omega)]; omega)
         rw [hidx]
-      · have hstep := h2 (x - (s - 1 - a)) (by omega) (by omega)
-        have hidx1 : (⟨x - (s - 1 - a) + (s - 1 - a), by omega⟩ : Fin s) = ⟨x, hx⟩ :=
-          Fin.ext (by dsimp; omega)
+      · have hstep := h2 (x - r) (by omega) (by dsimp [r] at *; omega)
+        have hidx1 : (⟨x - r + (s - 1 - a), by omega⟩ : Fin s) = ⟨x, hx⟩ :=
+          Fin.ext (by dsimp [r] at *; omega)
         rw [hidx1] at hstep
-        have hih := ih (x - (s - 1 - a)) (by omega) (by omega) (by omega)
-        have hmod : (x - (s - 1 - a) - 1) % (s - 1 - a) = (x - 1) % (s - 1 - a) := by
-          have h1 := Nat.add_mod_right (x - (s - 1 - a) - 1) (s - 1 - a)
-          have hadd : x - (s - 1 - a) - 1 + (s - 1 - a) = x - 1 := by omega
-          rw [hadd] at h1
-          exact h1.symm
-        have hidx2 : (⟨1 + (x - (s - 1 - a) - 1) % (s - 1 - a),
-            by have := Nat.mod_lt (x - (s - 1 - a) - 1) hr; omega⟩ : Fin s) =
-            ⟨1 + (x - 1) % (s - 1 - a), by have := Nat.mod_lt (x - 1) hr; omega⟩ :=
+        have hih := ih (x - r) (by omega) (by omega) (by omega)
+        have hmod : (x - r - 1) % r = (x - 1) % r := by
+          have h1 := Nat.add_mod_right (x - r - 1) r
+          rw [show x - r - 1 + r = x - 1 by omega] at h1; exact h1.symm
+        have hidx2 : (⟨1 + (x - r - 1) % r, by have := Nat.mod_lt (x - r - 1) hr; omega⟩ : Fin s) =
+            ⟨1 + (x - 1) % r, by have := Nat.mod_lt (x - 1) hr; omega⟩ :=
           Fin.ext (by dsimp; exact congrArg (1 + ·) hmod)
-        rw [hidx2] at hih
-        exact hstep.symm.trans hih
+        rw [hidx2] at hih; exact hstep.symm.trans hih
   intro x y hx1 hx hy1 hy hmod
-  let r := s - 1 - a
-  have hr' : 1 ≤ r := hr
   have hxy_sub : (x - 1) % r = (y - 1) % r := by
-    have hr1 : r = 1 ∨ 2 ≤ r := by dsimp [r] at *; omega
-    rcases hr1 with hr1 | hr2
-    · have hm1 : (x - 1) % r = 0 := by rw [hr1]; exact Nat.mod_one _
-      have hm2 : (y - 1) % r = 0 := by rw [hr1]; exact Nat.mod_one _
-      exact hm1.trans hm2.symm
-    · have hxeq : (x - 1 + 1) % r = x % r := by congr 1; omega
-      have hyeq : (y - 1 + 1) % r = y % r := by congr 1; omega
-      have hx_add : (x - 1 + 1) % r = ((x - 1) % r + 1) % r := mod_add_mod_l.symm
-      have hy_add : (y - 1 + 1) % r = ((y - 1) % r + 1) % r := mod_add_mod_l.symm
-      have h1 : ((x - 1) % r + 1) % r = ((y - 1) % r + 1) % r := by
-        rw [← hx_add, hxeq, ← hy_add, hyeq]; exact hmod
-      have hl1 := Nat.mod_lt (x - 1) hr'
-      have hl2 := Nat.mod_lt (y - 1) hr'
-      by_cases hxa : (x - 1) % r + 1 < r <;> by_cases hya : (y - 1) % r + 1 < r
-      · rw [Nat.mod_eq_of_lt hxa, Nat.mod_eq_of_lt hya] at h1; omega
-      · have hya_eq : (y - 1) % r + 1 = r := by omega
-        rw [Nat.mod_eq_of_lt hxa, hya_eq, Nat.mod_self] at h1; omega
-      · have hxa_eq : (x - 1) % r + 1 = r := by omega
-        rw [hxa_eq, Nat.mod_self, Nat.mod_eq_of_lt hya] at h1; omega
-      · omega
+    have h1 : (x - 1) % r = (x + (r - 1)) % r := by
+      have := Nat.add_mod_right (x - 1) r
+      rw [show x - 1 + r = x + (r - 1) by omega] at this; exact this.symm
+    have h2' : (y - 1) % r = (y + (r - 1)) % r := by
+      have := Nat.add_mod_right (y - 1) r
+      rw [show y - 1 + r = y + (r - 1) by omega] at this; exact this.symm
+    rw [h1, h2', Nat.add_mod, hmod, ← Nat.add_mod]
   rw [hred x hx1 hx, hred y hy1 hy]
   congr 1; exact Fin.ext (by dsimp; exact congrArg (1 + ·) hxy_sub)
+
+private theorem H_cycle_int :
+    ∀ (s : Nat) {α : Type} (_hs : 2 ≤ s) (a u : Nat) (_ha : a + 2 ≤ s) (_hu : u < s)
+      (h : Int → α),
+      (∀ x : Int, h (x + s) = h x) →
+      (∀ k : Nat, a + 1 ≤ k → k < s → h k = h ((k : Int) + u)) →
+      (∀ k : Nat, 1 ≤ k → k ≤ a → h k = h ((k : Int) + ↑(s - 1 - a))) →
+      h 0 = h u ∨ h 0 = h ((u : Int) + a + 1) ∨ h u = h ((u : Int) + a + 1) := by
+  intro s
+  induction s using Nat.strongRecOn with
+  | ind s ih =>
+    intro α hs a u ha hu h hper h1 h2
+    have hmod_h : ∀ {x y : Int}, x % s = y % s → h x = h y :=
+      fun hxy => per_eq_of_mod (by omega) hper hxy
+    let r := s - 1 - a
+    have hr : 1 ≤ r := by dsimp [r]; omega
+    have hpos_mod : ∀ (x y : Nat), 1 ≤ x → x < s → 1 ≤ y → y < s →
+        x % r = y % r → h x = h y := by
+      intro x y hx1 hx hy1 hy hxy
+      let hF : Fin s → α := fun k => h k.val
+      exact period_on_pos_eq_mod ha hF (fun k hk1 hka => by
+        dsimp [hF]; simpa using h2 k hk1 hka) x y hx1 hx hy1 hy hxy
+    by_cases hu0 : u = 0
+    · subst u; exact Or.inl rfl
+    · by_cases hur : u = r
+      · right; left
+        exact hmod_h (by have : (u : Int) + a + 1 = s := by dsimp [r] at hur; omega
+                         rw [this, Int.emod_self, Int.zero_emod])
+      · by_cases hru : r < u
+        · right; right
+          have hstep := h2 (u - r) (by omega) (by dsimp [r] at *; omega)
+          have hlhs : h ((u : Int) + a + 1) = h (u - r : Nat) :=
+            hmod_h (by have : (u : Int) + a + 1 = ((u - r : Nat) : Int) + s := by dsimp [r] at *; omega
+                       rw [this, Int.add_emod_right])
+          have hrhs : h u = h (((u - r : Nat) : Int) + ↑(s - 1 - a)) :=
+            congrArg h (by dsimp [r] at *; omega)
+          rw [hlhs, hrhs]; exact hstep.symm
+        · -- Main case: `1 ≤ u < r`.
+          have hu_pos : 1 ≤ u := by omega
+          have hu_lt_r : u < r := by omega
+          let f : Int → α := fun z => h ((a + 1 : Nat) + z % u)
+          have hper_f : ∀ z : Int, f (z + u) = f z := fun z => by
+            dsimp [f]; rw [Int.add_emod_right]
+          have hmod_f : ∀ {x y : Int}, x % u = y % u → f x = f y :=
+            fun hxy => per_eq_of_mod hu_pos hper_f hxy
+          have hf_eq : ∀ k : Nat, k < r → h ((a + 1 : Nat) + k) = f k :=
+            per_interval_eq_mod hu_pos (a + 1 : Nat) h (fun k hk => by
+              have hstep := h1 (a + 1 + k) (by omega) (by dsimp [r] at *; omega)
+              have h1' : (((a + 1 + k : Nat) : Int)) = ((a + 1 : Nat) : Int) + k := by omega
+              have h2' : (((a + 1 + k : Nat) : Int) + u) = ((a + 1 : Nat) : Int) + ((k + u : Nat) : Int) := by omega
+              rw [← h1', ← h2']; exact hstep)
+          have hh0_eq : h 0 = f r := by
+            have h1s := h1 (s - u) (by dsimp [r] at *; omega) (by omega)
+            have hlhs : h 0 = h (s - u : Nat) :=
+              (h1s.trans (hmod_h (by have : ((s - u : Nat) : Int) + u = s := by omega
+                                     rw [this, Int.emod_self, Int.zero_emod]))).symm
+            have hmid : h (s - u : Nat) = f (r - u : Nat) := by
+              have hadd : ((s - u : Nat) : Int) = ((a + 1 : Nat) : Int) + ((r - u : Nat) : Int) := by dsimp [r] at *; omega
+              rw [hadd]; exact hf_eq (r - u) (by omega)
+            have hrf : f (r - u : Nat) = f r := hmod_f (by
+              have : (r : Int) = ((r - u : Nat) : Int) + u := by omega
+              rw [this, Int.add_emod_right])
+            exact hlhs.trans (hmid.trans hrf)
+          have hhcP_eq : h ((u : Int) + a + 1) = f 0 := by
+            have hadd : ((u : Int) + a + 1) = ((a + 1 : Nat) : Int) + u := by omega
+            rw [hadd, hf_eq u hu_lt_r]
+            exact hmod_f (by rw [Int.emod_self, Int.zero_emod])
+          have hhy_rot : ∀ y : Nat, 1 ≤ y → y < u → h y = f ((y : Int) + r) := by
+            intro y hy1 hyu
+            have h1y := h1 (s - u + y) (by dsimp [r] at *; omega) (by omega)
+            have hlhs : h y = h (s - u + y : Nat) :=
+              (h1y.trans (hmod_h (by have : ((s - u + y : Nat) : Int) + u = (y : Int) + s := by omega
+                                     rw [this, Int.add_emod_right]))).symm
+            have hmid : h (s - u + y : Nat) = f (r - u + y : Nat) := by
+              have hadd : ((s - u + y : Nat) : Int) = ((a + 1 : Nat) : Int) + (r - u + y : Nat) := by dsimp [r] at *; omega
+              rw [hadd]; exact hf_eq (r - u + y) (by omega)
+            have hrf : f ((r - u + y : Nat) : Int) = f ((y : Int) + r) := hmod_f (by
+              have : (y : Int) + r = ((r - u + y : Nat) : Int) + u := by omega
+              rw [this, Int.add_emod_right])
+            exact hlhs.trans (hmid.trans hrf)
+          let q := (a + 1) % r
+          have hq_lt : q < r := Nat.mod_lt _ hr
+          have hh_pos_f : ∀ x : Nat, 1 ≤ x → x < r → h x = f (((x : Int) + r - q) % r) := by
+            intro x hx1 hxr
+            let t0 := (((x : Int) + r - q) % r).toNat
+            have ht0_lt : t0 < r := by
+              have h1' := Int.emod_lt_of_pos ((x : Int) + r - q) (by omega : (0 : Int) < r)
+              have h2' := Int.emod_nonneg ((x : Int) + r - q) (by omega : (r : Int) ≠ 0)
+              dsimp [t0]; omega
+            have ht0_eq : (t0 : Int) = ((x : Int) + r - q) % r :=
+              Int.toNat_of_nonneg (Int.emod_nonneg _ (by omega))
+            have hxm : x % r = (a + 1 + t0) % r := by
+              have h1' : ((a + 1 + t0 : Nat) : Int) % r = (x : Int) % r := by
+                have h2' : ((a + 1 + t0 : Nat) : Int) = (a + 1 : Nat) + ((x : Int) + r - q) % r := by omega
+                rw [h2', Int.add_emod, Int.emod_emod, ← Int.add_emod]
+                have h3' : ((a + 1 : Nat) : Int) + ((x : Int) + r - q) =
+                    ((x : Int) + r) + (((a + 1 : Nat) : Int) - q) := by omega
+                have h4' : (((a + 1 : Nat) : Int) - q) % r = 0 := by
+                  have hdiv : ((a + 1 : Nat) : Int) = (r : Int) * ↑((a + 1) / r) + q := by
+                    have h := congrArg (fun n : Nat => (n : Int)) (Nat.div_add_mod (a + 1) r)
+                    rw [Int.natCast_add, Int.natCast_mul] at h; dsimp [q]; exact h.symm
+                  rw [show ((a + 1 : Nat) : Int) - q = (r : Int) * ↑((a + 1) / r) by omega, Int.mul_emod_right]
+                rw [h3', Int.add_emod, h4', Int.add_zero, Int.emod_emod, Int.add_emod_right]
+              omega
+            have hpos := hpos_mod x (a + 1 + t0) hx1 (by dsimp [r] at *; omega) (by omega) (by dsimp [r] at *; omega) hxm
+            have hadd : ((a + 1 + t0 : Nat) : Int) = ((a + 1 : Nat) : Int) + t0 := by omega
+            rw [hpos, hadd, hf_eq t0 ht0_lt, ht0_eq]
+          by_cases hq0 : q = 0
+          · right; right
+            rw [hh_pos_f u hu_pos hu_lt_r, hhcP_eq]
+            apply hmod_f
+            rw [hq0]; have : ((u : Int) + r - (0 : Nat)) % r = (u : Int) := by
+              rw [show (u : Int) + r - (0 : Nat) = (u : Int) + r by omega, Int.add_emod_right]
+              exact Int.emod_eq_of_lt (by omega) (by omega)
+            rw [this, Int.emod_self, Int.zero_emod]
+          · by_cases hqu : q = u
+            · right; right
+              rw [hh_pos_f u hu_pos hu_lt_r, hhcP_eq]
+              apply hmod_f
+              rw [hqu, show (u : Int) + r - u = r by omega, Int.emod_self]
+            · by_cases huq : u < q
+              · -- Pure rotation on `u`-periodic `f` with step `-q` hits break `r`.
+                have hrot_f : ∀ z : Int, z % u ≠ (r : Int) % u → f z = f (z - q) := by
+                  intro z hne
+                  let y := ((z - r) % u).toNat
+                  have hy_eq : (y : Int) = (z - r) % u := Int.toNat_of_nonneg (Int.emod_nonneg _ (by omega))
+                  have hy_lt : y < u := by
+                    have := Int.emod_lt_of_pos (z - r) (by omega : (0 : Int) < u); omega
+                  have hy1 : 1 ≤ y := Classical.byContradiction fun h0 => by
+                    have hy0 : (z - r) % u = 0 := by omega
+                    have : z % u = (r : Int) % u := by
+                      have hd := Int.mul_ediv_add_emod (z - r) u
+                      rw [hy0, Int.add_zero] at hd
+                      have hz : z = (r : Int) + (u : Int) * ((z - r) / u) := by omega
+                      rw [hz, Int.add_mul_emod_self_left]
+                    exact hne this
+                  have hf1 : f z = f ((y : Int) + r) :=
+                    hmod_f (by rw [hy_eq, Int.add_emod, Int.emod_emod, ← Int.add_emod,
+                                   show z - r + r = z by omega])
+                  have hf2 : f ((y : Int) + r) = f ((y : Int) + r - q) := by
+                    rw [← hhy_rot y hy1 hy_lt, hh_pos_f y hy1 (by omega)]
+                    rw [Int.emod_eq_of_lt (a := (y : Int) + r - q) (b := r) (by omega) (by omega)]
+                  have hf3 : f ((y : Int) + r - q) = f (z - q) :=
+                    hmod_f (by rw [hy_eq]
+                               have : ((z - r) % u + r - q) % u = (((z - r) % u) + ((r : Int) - q)) % u := by congr 1; omega
+                               rw [this, Int.add_emod, Int.emod_emod, ← Int.add_emod]
+                               congr 1; omega)
+                  exact hf1.trans (hf2.trans hf3)
+                have hpr := per_rot_hits_break hu_pos f hper_f (-(q : Int)) r (fun z hz => by
+                  simpa [Int.sub_eq_add_neg] using hrot_f z hz)
+                left
+                rw [hh0_eq, hh_pos_f u hu_pos hu_lt_r, Int.emod_eq_of_lt (by omega) (by omega)]
+                have hf_eq' : f ((u : Int) + r - q) = f ((r : Int) + -(q : Int)) :=
+                  hmod_f (by rw [show (u : Int) + r - q = ((r : Int) + -(q : Int)) + u by omega, Int.add_emod_right])
+                rw [hf_eq', hpr]
+              · -- Descent: `1 ≤ q < u < r`.
+                have hq_pos : 1 ≤ q := by omega
+                have hq_lt_u : q < u := by omega
+                let H : Int → α := fun k => f (k + r)
+                have hper_H : ∀ k : Int, H (k + u) = H k := fun k => by
+                  dsimp [H]; rw [show k + u + r = (k + r) + u by omega, hper_f]
+                have hmod_H : ∀ {x y : Int}, x % u = y % u → H x = H y :=
+                  fun hxy => per_eq_of_mod hu_pos hper_H hxy
+                let a' := q - 1
+                let u' := (2 * u - q - r % u) % u
+                have hsum_u' : ((u' : Int) + q + r) % u = 0 := by
+                  have : (u' : Int) = ((2 * u - q - r % u : Nat) : Int) % u := Int.natCast_emod _ _
+                  rw [show (u' : Int) + q + r = (u' : Int) + ((q : Int) + r) by omega,
+                      this, Int.add_emod, Int.emod_emod, ← Int.add_emod]
+                  have hrm : (r : Int) = ↑(r % u) + (u : Int) * ↑(r / u) := by
+                    have h := congrArg (fun n : Nat => (n : Int)) (Nat.div_add_mod r u)
+                    rw [Int.natCast_add, Int.natCast_mul] at h; omega
+                  have hadd : ((2 * u - q - r % u : Nat) : Int) + ((q : Int) + r) =
+                      (u : Int) * ↑(2 + r / u) := by
+                    rw [Int.natCast_add, Int.mul_add]; have := Nat.mod_lt r hu_pos; omega
+                  rw [hadd, Int.mul_emod_right]
+                have hu'_lt : u' < u := Nat.mod_lt _ hu_pos
+                have hH1 : ∀ k : Nat, a' + 1 ≤ k → k < u → H k = H ((k : Int) + u') := by
+                  intro k hk1 hku
+                  dsimp [H]
+                  rw [← hhy_rot k (by omega) hku, hh_pos_f k (by omega) (by omega)]
+                  apply hmod_f
+                  have hkq : ((k : Int) + r - q) % r = (k : Int) - q := by
+                    rw [show (k : Int) + r - q = ((k : Int) - q) + r by omega, Int.add_emod_right]
+                    exact Int.emod_eq_of_lt (by omega) (by omega)
+                  rw [hkq]
+                  have : (k : Int) + u' + r = ((k : Int) - q) + ((u' : Int) + q + r) := by omega
+                  rw [this, Int.add_emod, hsum_u', Int.add_zero, Int.emod_emod]
+                have hH2 : ∀ k : Nat, 1 ≤ k → k ≤ a' → H k = H ((k : Int) + ↑(u - 1 - a')) := by
+                  intro k hk1 hka
+                  dsimp [H]
+                  rw [← hhy_rot k hk1 (by omega), hh_pos_f k hk1 (by omega)]
+                  apply hmod_f
+                  rw [Int.emod_eq_of_lt (a := (k : Int) + r - q) (b := r) (by omega) (by omega)]
+                  have : (k : Int) + ↑(u - 1 - a') + r = ((k : Int) + r - q) + u := by omega
+                  rw [this, Int.add_emod_right]
+                have hrec := ih u (by omega) (by omega) a' u' (by omega) hu'_lt H hper_H hH1 hH2
+                have hH0 : H 0 = h 0 := by dsimp [H]; rw [Int.zero_add, hh0_eq]
+                have hHu : H u' = h u := by
+                  dsimp [H]
+                  rw [hh_pos_f u hu_pos hu_lt_r]
+                  apply hmod_f
+                  have h1' : ((u : Int) + r - q) % r = (u : Int) - q := by
+                    rw [show (u : Int) + r - q = ((u : Int) - q) + r by omega, Int.add_emod_right]
+                    exact Int.emod_eq_of_lt (by omega) (by omega)
+                  rw [h1']
+                  have h2' : ((u' : Int) + r) + q = (u' : Int) + q + r := by omega
+                  have h3' : (((u' : Int) + r) - ((u : Int) - q)) % u = 0 := by
+                    have : ((u' : Int) + r) - ((u : Int) - q) = ((u' : Int) + q + r) - u := by omega
+                    rw [this, Int.sub_emod, hsum_u', Int.emod_self, Int.sub_zero, Int.zero_emod]
+                  have hd := Int.mul_ediv_add_emod (((u' : Int) + r) - ((u : Int) - q)) u
+                  rw [h3', Int.add_zero] at hd
+                  have : (u' : Int) + r = ((u : Int) - q) + (u : Int) * ((((u' : Int) + r) - ((u : Int) - q)) / u) := by omega
+                  rw [this, Int.add_mul_emod_self_left]
+                have hHcP : H ((u' : Int) + a' + 1) = h ((u : Int) + a + 1) := by
+                  dsimp [H]; rw [hhcP_eq]; apply hmod_f
+                  rw [show (u' : Int) + a' + 1 + r = (u' : Int) + q + r by omega, hsum_u', Int.zero_emod]
+                rw [hH0, hHu, hHcP] at hrec; exact hrec
 
 /-- Inductive modular relation `H(s, a, u)`: if `h : Fin s → α` has `h(k) = h((k + u) % s)`
     for `k ∈ [a + 1, s - 1]` and `h(k) = h(k + s - 1 - a)` for `k ∈ [1, a]` (`a + 2 ≤ s`),
@@ -293,376 +547,25 @@ theorem H_cycle_three_colors :
       h ⟨0, by omega⟩ = h ⟨u, hu⟩ ∨
       h ⟨0, by omega⟩ = h ⟨(u + a + 1) % s, Nat.mod_lt _ (by omega)⟩ ∨
       h ⟨u, hu⟩ = h ⟨(u + a + 1) % s, Nat.mod_lt _ (by omega)⟩ := by
-  intro s
-  induction s using Nat.strongRecOn with
-  | ind s ih =>
-    intro α hs a u ha hu h h1 h2
-    let r := s - 1 - a
-    have hr : 1 ≤ r := by dsimp [r]; omega
-    have hr_def : r = s - 1 - a := rfl
-    by_cases ha0 : a = 0
-    · subst a
-      have hrot : ∀ z : Nat, (hz : z < s) → z ≠ 0 →
-          h ⟨z, hz⟩ = h ⟨(z + u) % s, Nat.mod_lt _ (by omega)⟩ :=
-        fun z hz _ => h1 z (by omega) hz
-      have hpr := pure_rotation_hits_break (by omega) h u 0 (by omega) hrot
-      have hidx : (⟨(0 + u) % s, Nat.mod_lt _ (by omega)⟩ : Fin s) = ⟨u, hu⟩ :=
-        Fin.ext (by dsimp; rw [Nat.zero_add]; exact Nat.mod_eq_of_lt hu)
-      rw [hidx] at hpr
-      exact Or.inl hpr.symm
-    · by_cases hu0 : u = 0
-      · subst u; exact Or.inl rfl
-      · by_cases hur : u = r
-        · have hmod : (u + a + 1) % s = 0 := by
-            have heq : u + a + 1 = s := by dsimp [r] at hur; omega
-            rw [heq, Nat.mod_self]
-          have hidx : (⟨(u + a + 1) % s, Nat.mod_lt _ (by omega)⟩ : Fin s) = ⟨0, by omega⟩ :=
-            Fin.ext (by dsimp; exact hmod)
-          rw [hidx]
-          exact Or.inr (Or.inl rfl)
-        · by_cases hru : r < u
-          · have hmod : (u + a + 1) % s = u - r := by
-              have hadd : u + a + 1 = s + (u - r) := by dsimp [r] at *; omega
-              rw [hadd, Nat.add_mod_left]
-              exact Nat.mod_eq_of_lt (by dsimp [r] at *; omega)
-            have hidx1 : (⟨(u + a + 1) % s, Nat.mod_lt _ (by omega)⟩ : Fin s) =
-                ⟨u - r, by dsimp [r] at *; omega⟩ := Fin.ext (by dsimp; exact hmod)
-            have hstep := h2 (u - r) (by dsimp [r] at *; omega) (by dsimp [r] at *; omega)
-            have hidx2 : (⟨u - r + (s - 1 - a), by dsimp [r] at *; omega⟩ : Fin s) = ⟨u, hu⟩ :=
-              Fin.ext (by dsimp [r] at *; omega)
-            rw [hidx2] at hstep
-            rw [hidx1]
-            exact Or.inr (Or.inr hstep.symm)
-          · -- Main case: `1 ≤ u < r`, `1 ≤ a`, `a + 2 ≤ s`.
-            have hu_pos : 1 ≤ u := by omega
-            have hu_lt_r : u < r := by dsimp [r] at *; omega
-            have hua_lt : u + a + 1 < s := by dsimp [r] at *; omega
-            let g : Fin r → α := fun x => h ⟨a + 1 + x.val, by dsimp [r] at *; omega⟩
-            have hg_fm : ∀ x : Nat, (hx : x + u < r) →
-                g ⟨x, by omega⟩ = g ⟨x + u, hx⟩ := by
-              intro x hx
-              dsimp [g]
-              have hk_lt : a + 1 + x < s := by dsimp [r] at *; omega
-              have h1x := h1 (a + 1 + x) (by omega) hk_lt
-              have hmod : (a + 1 + x + u) % s = a + 1 + (x + u) := by
-                rw [Nat.mod_eq_of_lt (by dsimp [r] at *; omega)]; omega
-              have hidx : (⟨(a + 1 + x + u) % s, Nat.mod_lt _ (by omega)⟩ : Fin s) =
-                  ⟨a + 1 + (x + u), by dsimp [r] at *; omega⟩ :=
-                Fin.ext (by dsimp; exact hmod)
-              rw [hidx] at h1x
-              exact h1x
-            let f : Fin u → α := fun z => g ⟨z.val, by omega⟩
-            have hg_eq_f : ∀ (k : Nat) (hk : k < r),
-                g ⟨k, hk⟩ = f ⟨k % u, Nat.mod_lt k hu_pos⟩ :=
-              fun k hk => period_on_fin_eq_mod hu_pos (by omega) g hg_fm k hk
-            have hh0_eq : h ⟨0, by omega⟩ = f ⟨r % u, Nat.mod_lt r hu_pos⟩ := by
-              have hk_lo : a + 1 ≤ s - u := by dsimp [r] at *; omega
-              have h1s := h1 (s - u) hk_lo (by omega)
-              have hmod : (s - u + u) % s = 0 := by
-                have hadd : s - u + u = s := by omega
-                rw [hadd, Nat.mod_self]
-              have hidx1 : (⟨(s - u + u) % s, Nat.mod_lt _ (by omega)⟩ : Fin s) =
-                  ⟨0, by omega⟩ := Fin.ext (by dsimp; exact hmod)
-              have hidx2 : (⟨s - u, by omega⟩ : Fin s) = ⟨a + 1 + (r - u), by dsimp [r] at *; omega⟩ :=
-                Fin.ext (by dsimp [r] at *; omega)
-              rw [hidx1] at h1s
-              rw [← h1s, hidx2]
-              change g ⟨r - u, by omega⟩ = f ⟨r % u, Nat.mod_lt r hu_pos⟩
-              rw [hg_eq_f (r - u) (by omega)]
-              have hmod_r : (r - u) % u = r % u := by
-                have h' := Nat.add_mod_right (r - u) u
-                have hadd : r - u + u = r := by omega
-                rw [hadd] at h'
-                exact h'.symm
-              congr 1; exact Fin.ext hmod_r
-            have hhcP_eq : h ⟨(u + a + 1) % s, Nat.mod_lt _ (by omega)⟩ = f ⟨0, hu_pos⟩ := by
-              have hidx1 : (⟨(u + a + 1) % s, Nat.mod_lt _ (by omega)⟩ : Fin s) =
-                  ⟨a + 1 + u, by dsimp [r] at *; omega⟩ :=
-                Fin.ext (by dsimp; rw [Nat.mod_eq_of_lt hua_lt]; omega)
-              rw [hidx1]
-              change g ⟨u, hu_lt_r⟩ = f ⟨0, hu_pos⟩
-              rw [hg_eq_f u hu_lt_r]
-              congr 1; exact Fin.ext (Nat.mod_self u)
-            have hhy_rot : ∀ (y : Nat) (hy1 : 1 ≤ y) (hyu : y < u),
-                h ⟨y, by omega⟩ = f ⟨(y + r) % u, Nat.mod_lt _ hu_pos⟩ := by
-              intro y hy1 hyu
-              have hk_lo : a + 1 ≤ s - u + y := by dsimp [r] at *; omega
-              have h1y := h1 (s - u + y) hk_lo (by omega)
-              have hmod : (s - u + y + u) % s = y := by
-                have hadd : s - u + y + u = s + y := by omega
-                rw [hadd, Nat.add_mod_left]
-                exact Nat.mod_eq_of_lt (by omega)
-              have hidx1 : (⟨(s - u + y + u) % s, Nat.mod_lt _ (by omega)⟩ : Fin s) =
-                  ⟨y, by omega⟩ := Fin.ext (by dsimp; exact hmod)
-              have hidx2 : (⟨s - u + y, by omega⟩ : Fin s) =
-                  ⟨a + 1 + (r - u + y), by dsimp [r] at *; omega⟩ :=
-                Fin.ext (by dsimp [r] at *; omega)
-              rw [hidx1] at h1y
-              rw [← h1y, hidx2]
-              change g ⟨r - u + y, by omega⟩ = f ⟨(y + r) % u, Nat.mod_lt _ hu_pos⟩
-              rw [hg_eq_f (r - u + y) (by omega)]
-              have hmod_r : (r - u + y) % u = (y + r) % u := by
-                have h' := Nat.add_mod_right (r - u + y) u
-                have hadd : r - u + y + u = y + r := by omega
-                rw [hadd] at h'
-                exact h'.symm
-              congr 1; exact Fin.ext hmod_r
-            let q := (a + 1) % r
-            have hq_lt : q < r := Nat.mod_lt _ hr
-            have hh_pos_f : ∀ (x : Nat) (hx1 : 1 ≤ x) (hx_r : x < r),
-                h ⟨x, by dsimp [r] at *; omega⟩ = f ⟨((x + r - q) % r) % u, Nat.mod_lt _ hu_pos⟩ := by
-              intro x hx1 hx_r
-              let t0 := (x + r - q) % r
-              have ht0_lt : t0 < r := Nat.mod_lt _ hr
-              have hmod_x : x % (s - 1 - a) = (a + 1 + t0) % (s - 1 - a) := by
-                rw [← hr_def]
-                symm
-                dsimp [t0]
-                rw [add_mod_mod_r]
-                have heq1 : a + 1 + (x + r - q) = (x + r - q) + (a + 1) := by omega
-                rw [heq1, ← add_mod_mod_r (b := a + 1)]
-                change (x + r - q + q) % r = x % r
-                have hle : q ≤ x + r := by dsimp [q]; have := Nat.mod_lt (a + 1) hr; omega
-                have hadd : x + r - q + q = x + r := by omega
-                rw [hadd, Nat.add_mod_right]
-              have hpos_eq := period_on_pos_eq_mod ha h h2 x (a + 1 + t0) hx1 (by dsimp [r] at *; omega)
-                (by omega) (by dsimp [r, t0] at *; omega) hmod_x
-              rw [hpos_eq]
-              change g ⟨t0, ht0_lt⟩ = f ⟨t0 % u, Nat.mod_lt _ hu_pos⟩
-              exact hg_eq_f t0 ht0_lt
-            by_cases hq0 : q = 0
-            · have hhu := hh_pos_f u hu_pos hu_lt_r
-              have hmod : ((u + r - q) % r) % u = 0 := by
-                rw [hq0, Nat.sub_zero, Nat.add_mod_right, Nat.mod_eq_of_lt hu_lt_r, Nat.mod_self]
-              have hidx : (⟨((u + r - q) % r) % u, Nat.mod_lt _ hu_pos⟩ : Fin u) = ⟨0, hu_pos⟩ :=
-                Fin.ext (by dsimp; exact hmod)
-              rw [hidx, ← hhcP_eq] at hhu
-              exact Or.inr (Or.inr hhu)
-            · by_cases hqu : q = u
-              · have hhu := hh_pos_f u hu_pos hu_lt_r
-                have hmod : ((u + r - q) % r) % u = 0 := by
-                  have hsub : u + r - q = r := by omega
-                  rw [hsub, Nat.mod_self, Nat.zero_mod]
-                have hidx : (⟨((u + r - q) % r) % u, Nat.mod_lt _ hu_pos⟩ : Fin u) = ⟨0, hu_pos⟩ :=
-                  Fin.ext (by dsimp; exact hmod)
-                rw [hidx, ← hhcP_eq] at hhu
-                exact Or.inr (Or.inr hhu)
-              · by_cases huq : u < q
-                · -- Case `u < q < r`: pure rotation on `Fin u` hits break `r % u`!
-                  let step := (u - q % u) % u
-                  have hstep_rel : ∀ (w : Nat), (w + step) % u = (w + u - q % u) % u := by
-                    intro w
-                    dsimp [step]
-                    rw [add_mod_mod_r]
-                    congr 1
-                    have := Nat.mod_lt q hu_pos
-                    omega
-                  have hrot_f : ∀ z : Nat, (hz : z < u) → z ≠ r % u →
-                      f ⟨z, hz⟩ = f ⟨(z + step) % u, Nat.mod_lt _ hu_pos⟩ := by
-                    intro z hz hne
-                    let y := (z + u - r % u) % u
-                    have hy1 : 1 ≤ y := by
-                      dsimp [y]
-                      have hrm := Nat.mod_lt r hu_pos
-                      by_cases hsum : r % u ≤ z
-                      · have hlt : z - r % u + u = z + u - r % u := by omega
-                        have heq : (z + u - r % u) % u = z - r % u := by
-                          rw [← hlt, Nat.add_mod_right]
-                          exact Nat.mod_eq_of_lt (by omega)
-                        omega
-                      · have hlt : z + u - r % u < u := by omega
-                        rw [Nat.mod_eq_of_lt hlt]
-                        omega
-                    have hyu : y < u := Nat.mod_lt _ hu_pos
-                    have hz_eq : (y + r) % u = z := by
-                      dsimp [y]
-                      rw [mod_add_mod_l]
-                      have hrm := Nat.mod_lt r hu_pos
-                      have h1' : z + u - r % u + r = z + u + (r - r % u) := by
-                        have hle : r % u ≤ r := Nat.mod_le r u
-                        omega
-                      rw [h1', Nat.add_mod, Nat.mod_eq_zero_of_dvd (Nat.dvd_sub_mod r),
-                        Nat.add_zero, Nat.mod_mod, Nat.add_mod_right]
-                      exact Nat.mod_eq_of_lt hz
-                    have hy_lhs := hhy_rot y hy1 hyu
-                    have hy_rhs := hh_pos_f y hy1 (by omega)
-                    have hmod_r : (y + r - q) % r = y + r - q := Nat.mod_eq_of_lt (by omega)
-                    have hz_step_eq : (y + r - q) % u = (z + step) % u := by
-                      rw [hstep_rel z]
-                      have hqm := Nat.mod_lt q hu_pos
-                      have hdvd : u ∣ (q - q % u) := Nat.dvd_sub_mod q
-                      rcases hdvd with ⟨k, hk⟩
-                      have h1' : (y + r - q) % u = ((y + r - q) + u) % u := (Nat.add_mod_right _ u).symm
-                      rw [h1']
-                      have hadd2 : (y + r - q + u) + k * u = y + r + (u - q % u) := by
-                        have hle1 : q % u ≤ q := Nat.mod_le q u
-                        have hle2 : q ≤ y + r := by omega
-                        have hmul : k * u = u * k := Nat.mul_comm k u
-                        omega
-                      have h2' : (y + r - q + u) % u = ((y + r - q + u) + k * u) % u :=
-                        (Nat.add_mul_mod_self_right _ _ _).symm
-                      rw [h2', hadd2, ← mod_add_mod_l, hz_eq]
-                      congr 1; omega
-                    have hres := hy_lhs.symm.trans hy_rhs
-                    have hidx1 : (⟨(y + r) % u, Nat.mod_lt _ hu_pos⟩ : Fin u) = ⟨z, hz⟩ :=
-                      Fin.ext (by dsimp; exact hz_eq)
-                    have hidx2 : (⟨((y + r - q) % r) % u, Nat.mod_lt _ hu_pos⟩ : Fin u) =
-                        ⟨(z + step) % u, Nat.mod_lt _ hu_pos⟩ :=
-                      Fin.ext (by dsimp; rw [hmod_r]; exact hz_step_eq)
-                    rw [hidx1, hidx2] at hres
-                    exact hres
-                  have hpr := pure_rotation_hits_break hu_pos f step (r % u) (Nat.mod_lt r hu_pos) hrot_f
-                  have hhu := hh_pos_f u hu_pos hu_lt_r
-                  have hmod_urq : (u + r - q) % r = u + r - q := Nat.mod_eq_of_lt (by omega)
-                  have hmod_step : ((r % u) + step) % u = (u + r - q) % u := by
-                    rw [hstep_rel (r % u)]
-                    have hqm := Nat.mod_lt q hu_pos
-                    have hrm := Nat.mod_lt r hu_pos
-                    have hdvd_r : u ∣ (r - r % u) := Nat.dvd_sub_mod r
-                    have hdvd_q : u ∣ (q - q % u) := Nat.dvd_sub_mod q
-                    rcases hdvd_r with ⟨kr, hkr⟩
-                    rcases hdvd_q with ⟨kq, hkq⟩
-                    have hmul_r : u * kr = kr * u := Nat.mul_comm u kr
-                    have hmul_q : u * kq = kq * u := Nat.mul_comm u kq
-                    have hkr_ge : kq ≤ kr := by
-                      by_cases hlt_k : kr < kq
-                      · have h1'' : (kr + 1) * u ≤ kq * u := Nat.mul_le_mul_right u hlt_k
-                        rw [Nat.succ_mul] at h1''
-                        have : r - r % u = kr * u := hkr.trans hmul_r
-                        have : q - q % u = kq * u := hkq.trans hmul_q
-                        omega
-                      · omega
-                    have hadd_eq : r % u + u - q % u + (kr - kq) * u = u + r - q := by
-                      rw [Nat.sub_mul]
-                      have := Nat.mul_le_mul_right u hkr_ge
-                      have := Nat.mod_le r u
-                      have := Nat.mod_le q u
-                      omega
-                    rw [← hadd_eq, Nat.add_mul_mod_self_right]
-                  have hidx1 : (⟨((r % u) + step) % u, Nat.mod_lt _ hu_pos⟩ : Fin u) =
-                      ⟨((u + r - q) % r) % u, Nat.mod_lt _ hu_pos⟩ :=
-                    Fin.ext (by dsimp; rw [hmod_urq]; exact hmod_step)
-                  rw [hidx1] at hpr
-                  rw [hh0_eq, hhu, ← hpr]
-                  exact Or.inl rfl
-                · -- Case `1 ≤ q < u < r`: descend by strong induction to `(u, q - 1, u')`!
-                  have hq_pos : 1 ≤ q := by omega
-                  have hq_lt_u : q < u := by omega
-                  have hs_u : 2 ≤ u := by omega
-                  let H : Fin u → α := fun k => f ⟨(k.val + r % u) % u, Nat.mod_lt _ hu_pos⟩
-                  let a' := q - 1
-                  let u' := (u - (q + r % u) % u) % u
-                  have ha' : a' + 2 ≤ u := by dsimp [a']; omega
-                  have hu' : u' < u := Nat.mod_lt _ hu_pos
-                  have hsum_u'_mod : (u' + q + r % u) % u = 0 := by
-                    dsimp [u']
-                    have hlt := Nat.mod_lt (q + r % u) hu_pos
-                    have heq : ((u - (q + r % u) % u) % u + q + r % u) % u =
-                        (((u - (q + r % u) % u) % u + (q + r % u) % u) + (q + r % u) / u * u) % u := by
-                      congr 1
-                      have hdiv := Nat.div_add_mod (q + r % u) u
-                      have hmul : (q + r % u) / u * u = u * ((q + r % u) / u) := Nat.mul_comm _ _
-                      omega
-                    rw [heq, Nat.add_mul_mod_self_right, mod_add_mod_l]
-                    have hadd2 : u - (q + r % u) % u + (q + r % u) % u = u := by omega
-                    rw [hadd2, Nat.mod_self]
-                  have hH1 : ∀ k : Nat, a' + 1 ≤ k → (hk : k < u) →
-                      H ⟨k, hk⟩ = H ⟨(k + u') % u, Nat.mod_lt _ hu_pos⟩ := by
-                    intro k hk1 hku
-                    have hkq : q ≤ k := by dsimp [a'] at hk1; omega
-                    have hk_rot := hhy_rot k (by omega) hku
-                    have hk_pos := hh_pos_f k (by omega) (by omega)
-                    have hmod_kr : (k + r) % u = (k + r % u) % u := add_mod_mod_r.symm
-                    have hmod_kq : (k + r - q) % r = k - q := by
-                      have hadd : k + r - q = (k - q) + r := by omega
-                      rw [hadd, Nat.add_mod_right]
-                      exact Nat.mod_eq_of_lt (by omega)
-                    have hmod_u' : ((k + u') % u + r % u) % u = (k - q) % u := by
-                      rw [mod_add_mod_l]
-                      have hadd : k + u' + r % u = (k - q) + (u' + q + r % u) := by omega
-                      rw [hadd, Nat.add_mod (k - q), hsum_u'_mod, Nat.add_zero, Nat.mod_mod]
-                    have heq := hk_rot.symm.trans hk_pos
-                    have hidx1 : (⟨(k + r) % u, Nat.mod_lt _ hu_pos⟩ : Fin u) =
-                        ⟨(k + r % u) % u, Nat.mod_lt _ hu_pos⟩ := Fin.ext (by dsimp; exact hmod_kr)
-                    have hidx2 : (⟨((k + r - q) % r) % u, Nat.mod_lt _ hu_pos⟩ : Fin u) =
-                        ⟨((k + u') % u + r % u) % u, Nat.mod_lt _ hu_pos⟩ :=
-                      Fin.ext (by dsimp; rw [hmod_kq]; exact hmod_u'.symm)
-                    rw [hidx1, hidx2] at heq
-                    exact heq
-                  have hH2 : ∀ k : Nat, (hk1 : 1 ≤ k) → (hka : k ≤ a') →
-                      H ⟨k, by dsimp [a'] at *; omega⟩ = H ⟨k + (u - 1 - a'), by dsimp [a'] at *; omega⟩ := by
-                    intro k hk1 hka
-                    have hk_lt_q : k < q := by dsimp [a'] at hka; omega
-                    have hk_rot := hhy_rot k hk1 (by omega)
-                    have hk_pos := hh_pos_f k hk1 (by omega)
-                    have hmod_kr : (k + r) % u = (k + r % u) % u := add_mod_mod_r.symm
-                    have hmod_kq : (k + r - q) % r = k + r - q := Nat.mod_eq_of_lt (by omega)
-                    have hmod_rhs : (k + (u - 1 - a') + r % u) % u = (k + r - q) % u := by
-                      have hadd1 : k + (u - 1 - a') = k + u - q := by dsimp [a']; omega
-                      rw [hadd1]
-                      have hdvd_r : u ∣ (r - r % u) := Nat.dvd_sub_mod r
-                      rcases hdvd_r with ⟨kr, hkr⟩
-                      have hmul_r : u * kr = kr * u := Nat.mul_comm u kr
-                      have hadd2 : k + r - q + u = (k + u - q + r % u) + kr * u := by
-                        have := Nat.mod_le r u; omega
-                      rw [← Nat.add_mod_right (k + r - q) u, hadd2, Nat.add_mul_mod_self_right]
-                    have heq := hk_rot.symm.trans hk_pos
-                    have hidx1 : (⟨(k + r) % u, Nat.mod_lt _ hu_pos⟩ : Fin u) =
-                        ⟨(k + r % u) % u, Nat.mod_lt _ hu_pos⟩ := Fin.ext (by dsimp; exact hmod_kr)
-                    have hidx2 : (⟨((k + r - q) % r) % u, Nat.mod_lt _ hu_pos⟩ : Fin u) =
-                        ⟨(k + (u - 1 - a') + r % u) % u, Nat.mod_lt _ hu_pos⟩ :=
-                      Fin.ext (by dsimp; rw [hmod_kq]; exact hmod_rhs.symm)
-                    rw [hidx1, hidx2] at heq
-                    exact heq
-                  have hrec := ih u (by omega) hs_u a' u' ha' hu' H hH1 hH2
-                  have hH0 : H ⟨0, by omega⟩ = h ⟨0, by omega⟩ := by
-                    dsimp [H]
-                    have hidx : (⟨(0 + r % u) % u, Nat.mod_lt _ hu_pos⟩ : Fin u) =
-                        ⟨r % u, Nat.mod_lt r hu_pos⟩ := by
-                      apply Fin.ext; dsimp
-                      rw [Nat.zero_add, Nat.mod_mod]
-                    rw [hidx, ← hh0_eq]
-                  have hHcP : H ⟨(u' + a' + 1) % u, Nat.mod_lt _ hu_pos⟩ =
-                      h ⟨(u + a + 1) % s, Nat.mod_lt _ (by omega)⟩ := by
-                    dsimp [H]
-                    have hmod : ((u' + a' + 1) % u + r % u) % u = 0 := by
-                      rw [mod_add_mod_l]
-                      have hadd : u' + a' + 1 + r % u = u' + q + r % u := by dsimp [a']; omega
-                      rw [hadd]; exact hsum_u'_mod
-                    have hidx : (⟨((u' + a' + 1) % u + r % u) % u, Nat.mod_lt _ hu_pos⟩ : Fin u) =
-                        ⟨0, hu_pos⟩ := Fin.ext (by dsimp; exact hmod)
-                    rw [hidx, ← hhcP_eq]
-                  have hHu : H ⟨u', hu'⟩ = h ⟨u, hu⟩ := by
-                    have hhu := hh_pos_f u hu_pos hu_lt_r
-                    have hmod_urq : (u + r - q) % r = u - q := by
-                      have hadd : u + r - q = r + (u - q) := by omega
-                      rw [hadd, Nat.add_mod_left]
-                      exact Nat.mod_eq_of_lt (by omega)
-                    have hmod_uq : (u' + r % u) % u = (u - q) % u := by
-                      have hadd : u' + r % u + q = u' + q + r % u := by omega
-                      have h1' : (u' + r % u + q) % u = (u' + q + r % u) % u := by rw [hadd]
-                      rw [hsum_u'_mod] at h1'
-                      have h2' : ((u' + r % u) % u + q) % u = 0 := by
-                        rw [mod_add_mod_l]; exact h1'
-                      have hlt_u1 := Nat.mod_lt (u' + r % u) hu_pos
-                      by_cases hsum_u : (u' + r % u) % u + q < u
-                      · rw [Nat.mod_eq_of_lt hsum_u] at h2'; omega
-                      · have hsub : (u' + r % u) % u + q = ((u' + r % u) % u + q - u) + u := by omega
-                        have hm2 : ((u' + r % u) % u + q) % u = (u' + r % u) % u + q - u := by
-                          have h1'' : (((u' + r % u) % u + q - u) + u) % u = (u' + r % u) % u + q - u := by
-                            rw [Nat.add_mod_right]; exact Nat.mod_eq_of_lt (by omega)
-                          rw [← hsub] at h1''
-                          exact h1''
-                        rw [hm2] at h2'
-                        have heq_uq : (u' + r % u) % u = u - q := by omega
-                        rw [heq_uq, Nat.mod_eq_of_lt (by omega)]
-                    dsimp [H]
-                    have hidx : (⟨(u' + r % u) % u, Nat.mod_lt _ hu_pos⟩ : Fin u) =
-                        ⟨((u + r - q) % r) % u, Nat.mod_lt _ hu_pos⟩ :=
-                      Fin.ext (by dsimp; rw [hmod_urq]; exact hmod_uq)
-                    rw [hidx, ← hhu]
-                  rw [hH0, hHu, hHcP] at hrec
-                  exact hrec
+  intro s α hs a u ha hu h h1 h2
+  let hZ : Int → α := fun x => h ⟨(x % s).toNat, by
+    have := Int.emod_lt_of_pos x (by omega : (0 : Int) < s)
+    have := Int.emod_nonneg x (by omega : (s : Int) ≠ 0); omega⟩
+  have hZ_nat : ∀ (x : Nat) (hx : x < s), hZ x = h ⟨x, hx⟩ := fun x hx => by
+    dsimp [hZ]; congr 1; apply Fin.ext; dsimp only
+    rw [Int.emod_eq_of_lt (by omega) (by omega)]; rfl
+  have hZ_mod : ∀ (x : Nat), hZ x = h ⟨x % s, Nat.mod_lt _ (by omega)⟩ := fun x => by
+    dsimp [hZ]; congr 1
+  have hres := H_cycle_int s hs a u ha hu hZ
+    (fun x => by dsimp [hZ]; congr 1; apply Fin.ext; dsimp; rw [Int.add_emod_right])
+    (fun k hk1 hks => by
+      rw [hZ_nat k hks, show (k : Int) + u = (k + u : Nat) by omega, hZ_mod]; exact h1 k hk1 hks)
+    (fun k hk1 hka => by
+      rw [hZ_nat k (by omega), show (k : Int) + ↑(s - 1 - a) = ↑(k + (s - 1 - a)) by omega, hZ_nat _ (by omega)]
+      exact h2 k hk1 hka)
+  rw [show (0 : Int) = ((0 : Nat) : Int) from rfl, hZ_nat 0 (by omega), hZ_nat u hu,
+      show (u : Int) + a + 1 = (u + a + 1 : Nat) by omega, hZ_mod] at hres
+  exact hres
 
 /-- Three-colour cycle lemma arising when comparing Bucket 0 (`v a`) with a close
     `UVZ`-pair `(t, v((a + pV - t) % pV), v(t - 1))` (`t < pV`). -/
@@ -678,309 +581,167 @@ theorem cycle_eq_three_colors {pV t : Nat} {α : Type}
     v ⟨a, ha⟩ = v ⟨t - 1, by omega⟩ ∨
     v ⟨(a + (pV - t)) % pV, Nat.mod_lt _ (by omega)⟩ = v ⟨t - 1, by omega⟩ := by
   have hpV_pos : 0 < pV := by omega
-  let W : Fin pV → α := fun k => v ⟨(a + k.val) % pV, Nat.mod_lt _ hpV_pos⟩
-  have hW_fm : ∀ k : Nat, (hk : k + t < pV) → W ⟨k, by omega⟩ = W ⟨k + t, hk⟩ := by
-    intro k hk
-    dsimp [W]
-    have hidx : (⟨(a + (k + t)) % pV, Nat.mod_lt _ hpV_pos⟩ : Fin pV) =
-        ⟨(a + k + t) % pV, Nat.mod_lt _ hpV_pos⟩ := by
-      apply Fin.ext; dsimp; congr 1; omega
-    rw [hidx]
-    exact hW k hk
-  let P : Fin t → α := fun k => W ⟨k.val, by omega⟩
-  have hW_mod : ∀ (k : Nat) (hk : k < pV),
-      v ⟨(a + k) % pV, Nat.mod_lt _ hpV_pos⟩ = P ⟨k % t, Nat.mod_lt k ht1⟩ :=
-    fun k hk => period_on_fin_eq_mod ht1 (by omega) W hW_fm k hk
-  let r := pV % t
-  have hr_lt : r < t := Nat.mod_lt pV ht1
-  have hr_def : r = pV % t := rfl
-  have hcP : v ⟨a, ha⟩ = P ⟨0, ht1⟩ := by
-    have h0 := hW_mod 0 hpV_pos
-    have hidx1 : v ⟨(a + 0) % pV, Nat.mod_lt _ hpV_pos⟩ = v ⟨a, ha⟩ := by
-      congr 1; exact Fin.ext (Nat.mod_eq_of_lt ha)
-    have hidx2 : P ⟨0 % t, Nat.mod_lt 0 ht1⟩ = P ⟨0, ht1⟩ := rfl
-    rw [← hidx1, ← hidx2]; exact h0
-  have hc1 : v ⟨(a + (pV - t)) % pV, Nat.mod_lt _ hpV_pos⟩ = P ⟨r, hr_lt⟩ := by
-    have hm := hW_mod (pV - t) (by omega)
-    have hmod_r : (pV - t) % t = r := by
-      have h' := Nat.add_mod_right (pV - t) t
-      have hadd : pV - t + t = pV := by omega
-      rw [hadd] at h'
-      exact h'.symm
-    have hidx : P ⟨(pV - t) % t, Nat.mod_lt _ ht1⟩ = P ⟨r, hr_lt⟩ := by
-      congr 1; exact Fin.ext hmod_r
-    rw [← hidx]; exact hm
-  have hv_j : ∀ (j : Nat) (hj : j + 1 < t),
-      v ⟨j, by omega⟩ = P ⟨(r + 1 + j) % t, Nat.mod_lt _ ht1⟩ := by
+  let vZ : Int → α := fun x => v ⟨(x % pV).toNat, by
+    have := Int.emod_lt_of_pos x (by omega : (0 : Int) < pV)
+    have := Int.emod_nonneg x (by omega : (pV : Int) ≠ 0); omega⟩
+  have hvZ_nat : ∀ (x : Nat) (hx : x < pV), vZ x = v ⟨x, hx⟩ := fun x hx => by
+    dsimp [vZ]; congr 1; apply Fin.ext; dsimp only
+    rw [Int.emod_eq_of_lt (by omega) (by omega)]; rfl
+  have hvZ_mod : ∀ (x : Nat), vZ x = v ⟨x % pV, Nat.mod_lt _ hpV_pos⟩ := fun x => by
+    dsimp [vZ]; congr 1
+  have hper_v : ∀ x : Int, vZ (x + pV) = vZ x := fun x => by
+    dsimp [vZ]; congr 1; apply Fin.ext; dsimp; rw [Int.add_emod_right]
+  have hmod_v : ∀ {x y : Int}, x % pV = y % pV → vZ x = vZ y :=
+    fun hxy => per_eq_of_mod hpV_pos hper_v hxy
+  let P : Int → α := fun x => vZ ((a : Int) + x % t)
+  have hper_P : ∀ x : Int, P (x + t) = P x := fun x => by
+    dsimp [P]; rw [Int.add_emod_right]
+  have hmod_P : ∀ {x y : Int}, x % t = y % t → P x = P y :=
+    fun hxy => per_eq_of_mod ht1 hper_P hxy
+  have hW_mod : ∀ k : Nat, k < pV → vZ ((a : Int) + k) = P k :=
+    per_interval_eq_mod ht1 (a : Int) vZ (fun k hk => by
+      have h := hW k hk
+      rw [← hvZ_mod (a + k), ← hvZ_mod (a + k + t)] at h
+      simpa [show ((a + k : Nat) : Int) = (a : Int) + k by omega,
+             show ((a + k + t : Nat) : Int) = (a : Int) + (k + t : Nat) by omega] using h)
+  have hcP : v ⟨a, ha⟩ = P 0 := by
+    rw [← hvZ_nat a ha, show (a : Int) = (a : Int) + ((0 : Nat) : Int) by omega, hW_mod 0 hpV_pos]; rfl
+  have hc1 : v ⟨(a + (pV - t)) % pV, Nat.mod_lt _ hpV_pos⟩ = P pV := by
+    rw [← hvZ_mod (a + (pV - t)), show ((a + (pV - t) : Nat) : Int) = (a : Int) + ((pV - t : Nat) : Int) by omega,
+        hW_mod (pV - t) (by omega)]
+    exact hmod_P (by rw [show (pV : Int) = ((pV - t : Nat) : Int) + t by omega, Int.add_emod_right])
+  have hv_j : ∀ (j : Nat) (hj : j + 1 < t), v ⟨j, by omega⟩ = P ((pV : Int) + 1 + j) := by
     intro j hj
     have h1 := (hUV j hj).symm
-    have hm := hW_mod (pV - t + 1 + j) (by omega)
-    have hmod : (pV - t + 1 + j) % t = (r + 1 + j) % t := by
-      have hadd : pV - t + 1 + j = (pV - t) + (1 + j) := by omega
-      rw [hadd, Nat.add_mod (pV - t)]
-      have hpt : (pV - t) % t = r := by
-        have h' := Nat.add_mod_right (pV - t) t
-        have hadd' : pV - t + t = pV := by omega
-        rw [hadd'] at h'; exact h'.symm
-      rw [hpt, add_mod_mod_r]
-      congr 1; omega
-    have hidx : P ⟨(pV - t + 1 + j) % t, Nat.mod_lt _ ht1⟩ =
-        P ⟨(r + 1 + j) % t, Nat.mod_lt _ ht1⟩ := by
-      congr 1; exact Fin.ext hmod
-    rw [← hidx]
-    exact h1.trans hm
+    rw [← hvZ_mod (a + (pV - t + 1 + j)),
+        show ((a + (pV - t + 1 + j) : Nat) : Int) = (a : Int) + ((pV - t + 1 + j : Nat) : Int) by omega,
+        hW_mod (pV - t + 1 + j) (by omega)] at h1
+    exact h1.trans (hmod_P (by
+      rw [show (pV : Int) + 1 + j = ((pV - t + 1 + j : Nat) : Int) + t by omega, Int.add_emod_right]))
   by_cases ha_ge_t : t ≤ a
-  · -- Subcase `a ≥ t`: pure rotation on `Fin t` hits `r`!
-    let step := (t - (a + 1) % t) % t
-    have hadd_cancel : ∀ x y : Nat, x < t → y < t →
-        (x + (a + 1)) % t = (y + (a + 1)) % t → x = y := by
-      intro x y hx hy hxy
-      have hlt_a := Nat.mod_lt (a + 1) ht1
-      have h1' := add_mod_eq_add_mod (c := t - (a + 1) % t) hxy
-      have hm_clean : ∀ w : Nat, w < t → (w + (a + 1) + (t - (a + 1) % t)) % t = w := by
-        intro w hw
-        have h2' : (w + (a + 1) % t + (t - (a + 1) % t)) % t = w := by
-          have : w + (a + 1) % t + (t - (a + 1) % t) = w + t := by omega
-          rw [this, Nat.add_mod_right]; exact Nat.mod_eq_of_lt hw
-        have h3' : (w + (a + 1) + (t - (a + 1) % t)) % t =
-            (w + (a + 1) % t + (t - (a + 1) % t)) % t :=
-          add_mod_eq_add_mod add_mod_mod_r.symm
-        exact h3'.trans h2'
-      rw [hm_clean x hx, hm_clean y hy] at h1'
-      exact h1'
-    have hsum_step : ∀ w : Nat, ((w + step) + (a + 1)) % t = w % t := by
-      intro w
-      dsimp [step]
-      have hlt_a := Nat.mod_lt (a + 1) ht1
-      have h1' : (w + (t - (a + 1) % t) % t + (a + 1)) % t =
-          (w + (t - (a + 1) % t) + (a + 1)) % t :=
-        add_mod_eq_add_mod add_mod_mod_r
-      have h3' : (w + (t - (a + 1) % t) + (a + 1)) % t =
-          (w + (t - (a + 1) % t) + (a + 1) % t) % t := add_mod_mod_r.symm
-      have h2' : (w + (t - (a + 1) % t) + (a + 1) % t) % t = w % t := by
-        have : w + (t - (a + 1) % t) + (a + 1) % t = w + t := by omega
-        rw [this, Nat.add_mod_right]
-      exact h1'.trans (h3'.trans h2')
-    have hv_all_j : ∀ (j : Nat) (hj : j < t),
-        v ⟨j, by omega⟩ = P ⟨(pV - a + j) % t, Nat.mod_lt _ ht1⟩ := by
+  · have hv_all_j : ∀ (j : Nat) (hj : j < t), v ⟨j, by omega⟩ = P ((pV : Int) - a + j) := by
       intro j hj
-      have hlt_pV : pV - a + j < pV := by omega
-      have hm := hW_mod (pV - a + j) hlt_pV
-      have hmod_j : (a + (pV - a + j)) % pV = j := by
-        have hadd : a + (pV - a + j) = pV + j := by omega
-        rw [hadd, Nat.add_mod_left]
-        exact Nat.mod_eq_of_lt (by omega)
-      have hidx : (⟨(a + (pV - a + j)) % pV, Nat.mod_lt _ hpV_pos⟩ : Fin pV) =
-          ⟨j, by omega⟩ := Fin.ext (by dsimp; exact hmod_j)
-      rw [hidx] at hm
-      exact hm
-    have hrot : ∀ z : Nat, (hz : z < t) → z ≠ r →
-        P ⟨z, hz⟩ = P ⟨(z + step) % t, Nat.mod_lt _ ht1⟩ := by
-      intro z hz hne
-      let j := (z + t - 1 - r) % t
-      have hj_lt : j < t := Nat.mod_lt _ ht1
-      have hj_ne : j ≠ t - 1 := by
-        intro heq
-        have h3' : ((z + t - 1 - r) % t + (r + 1)) % t = z := by
-          rw [mod_add_mod_l]
-          have : (z + t - 1 - r) + (r + 1) = z + t := by omega
-          rw [this, Nat.add_mod_right]; exact Nat.mod_eq_of_lt hz
-        have h4' : ((t - 1) + (r + 1)) % t = r := by
-          have : t - 1 + (r + 1) = t + r := by omega
-          rw [this, Nat.add_mod_left]; exact Nat.mod_eq_of_lt hr_lt
-        have heq_zr : ((t - 1) + (r + 1)) % t = z := by
-          rw [← heq]; exact h3'
-        rw [h4'] at heq_zr
-        exact hne heq_zr.symm
-      have hj1 : j + 1 < t := by omega
-      have h1_eq := hv_j j hj1
-      have h2_eq := hv_all_j j hj_lt
-      have hz_eq : (r + 1 + j) % t = z := by
-        dsimp [j]
-        rw [add_mod_mod_r]
-        have hadd : r + 1 + (z + t - 1 - r) = z + t := by omega
-        rw [hadd, Nat.add_mod_right]
-        exact Nat.mod_eq_of_lt hz
-      have hstep_eq : (pV - a + j) % t = (z + step) % t := by
-        have hsum1 : ((pV - a + j) + (a + 1)) % t = z := by
-          have heq_pa : pV - a + j + (a + 1) = pV + 1 + j := by omega
-          rw [heq_pa]
-          have hadd_m : (pV + 1 + j) % t = (r + 1 + j) % t := by
-            have heq1 : pV + 1 + j = pV + (1 + j) := by omega
-            have heq2 : r + 1 + j = r + (1 + j) := by omega
-            rw [heq1, heq2, ← mod_add_mod_l]
-          rw [hadd_m, hz_eq]
-        have hsum2 : ((z + step) + (a + 1)) % t = z := by
-          rw [hsum_step z, Nat.mod_eq_of_lt hz]
-        have hm1 : (((pV - a + j) % t) + (a + 1)) % t = (((z + step) % t) + (a + 1)) % t := by
-          rw [mod_add_mod_l, mod_add_mod_l, hsum1, hsum2]
-        exact hadd_cancel _ _ (Nat.mod_lt _ ht1) (Nat.mod_lt _ ht1) hm1
-      have heq := h1_eq.symm.trans h2_eq
-      have hidx1 : (⟨(r + 1 + j) % t, Nat.mod_lt _ ht1⟩ : Fin t) = ⟨z, hz⟩ :=
-        Fin.ext (by dsimp; exact hz_eq)
-      have hidx2 : (⟨(pV - a + j) % t, Nat.mod_lt _ ht1⟩ : Fin t) =
-          ⟨(z + step) % t, Nat.mod_lt _ ht1⟩ := Fin.ext (by dsimp; exact hstep_eq)
-      rw [hidx1, hidx2] at heq
-      exact heq
-    have hpr := pure_rotation_hits_break ht1 P step r hr_lt hrot
-    have hv_t1 := hv_all_j (t - 1) (by omega)
-    have hmod_rstep : (r + step) % t = (pV - a + (t - 1)) % t := by
-      have hsum1 : ((r + step) + (a + 1)) % t = r := by
-        rw [hsum_step r]; exact Nat.mod_eq_of_lt hr_lt
-      have hsum2 : ((pV - a + (t - 1)) + (a + 1)) % t = r := by
-        have hadd : pV - a + (t - 1) + (a + 1) = pV + t := by omega
-        rw [hadd, Nat.add_mod_right]
-      have hm1 : (((r + step) % t) + (a + 1)) % t = (((pV - a + (t - 1)) % t) + (a + 1)) % t := by
-        rw [mod_add_mod_l, mod_add_mod_l, hsum1, hsum2]
-      exact hadd_cancel _ _ (Nat.mod_lt _ ht1) (Nat.mod_lt _ ht1) hm1
-    have hidx : (⟨(r + step) % t, Nat.mod_lt _ ht1⟩ : Fin t) =
-        ⟨(pV - a + (t - 1)) % t, Nat.mod_lt _ ht1⟩ := Fin.ext (by dsimp; exact hmod_rstep)
-    rw [hidx, ← hv_t1, ← hc1] at hpr
-    exact Or.inr (Or.inr hpr.symm)
-  · -- Subcase `a < t`: handle `a = 0`, `a = t - 1`, and `1 ≤ a ≤ t - 2`.
-    by_cases ha0 : a = 0
+      have h1 : v ⟨j, by omega⟩ = vZ ((a : Int) + ((pV - a + j : Nat) : Int)) := by
+        rw [← hvZ_nat j (by omega)]
+        exact hmod_v (by rw [show (a : Int) + ((pV - a + j : Nat) : Int) = (j : Int) + pV by omega, Int.add_emod_right])
+      exact h1.trans ((hW_mod (pV - a + j) (by omega)).trans (hmod_P (by congr 1; omega)))
+    have hrot : ∀ z : Int, z % t ≠ (pV : Int) % t → P z = P (z + -((a : Int) + 1)) := by
+      intro z hne
+      let j := ((z - ((pV : Int) + 1)) % t).toNat
+      have hj_eq : (j : Int) = (z - ((pV : Int) + 1)) % t := Int.toNat_of_nonneg (Int.emod_nonneg _ (by omega))
+      have hj_lt : j < t := by have := Int.emod_lt_of_pos (z - ((pV : Int) + 1)) (by omega : (0 : Int) < t); omega
+      have hj1 : j + 1 < t := Classical.byContradiction fun hge => by
+        have hje : j = t - 1 := by omega
+        have h0 : (z - ((pV : Int) + 1)) % t = ((t - 1 : Nat) : Int) := by rw [← hj_eq, hje]
+        have hd := Int.mul_ediv_add_emod (z - ((pV : Int) + 1)) t
+        rw [h0] at hd
+        have hz : z = (pV : Int) + (t : Int) * (1 + (z - ((pV : Int) + 1)) / t) := by
+          rw [Int.mul_add, Int.mul_one]; omega
+        exact hne (by rw [hz, Int.add_mul_emod_self_left])
+      have hp1 : P z = P ((pV : Int) + 1 + j) :=
+        hmod_P (by rw [hj_eq, show (pV : Int) + 1 + (z - ((pV : Int) + 1)) % t =
+                                ((z - ((pV : Int) + 1)) % t) + ((pV : Int) + 1) by omega,
+                       Int.add_emod, Int.emod_emod, ← Int.add_emod]; congr 1; omega)
+      have hp2 : P ((pV : Int) - a + j) = P (z + -((a : Int) + 1)) :=
+        hmod_P (by rw [hj_eq, show (pV : Int) - a + (z - ((pV : Int) + 1)) % t =
+                                ((z - ((pV : Int) + 1)) % t) + ((pV : Int) - a) by omega,
+                       Int.add_emod, Int.emod_emod, ← Int.add_emod]; congr 1; omega)
+      exact hp1.trans ((hv_j j hj1).symm.trans ((hv_all_j j hj_lt).trans hp2))
+    have hpr := per_rot_hits_break ht1 P hper_P (-((a : Int) + 1)) pV hrot
+    have hlhs : P ((pV : Int) + -((a : Int) + 1)) = v ⟨t - 1, by omega⟩ := by
+      rw [hv_all_j (t - 1) (by omega)]
+      exact hmod_P (by rw [show (pV : Int) - a + (t - 1 : Nat) = ((pV : Int) + -((a : Int) + 1)) + t by omega,
+                           Int.add_emod_right])
+    rw [hlhs, ← hc1] at hpr; exact Or.inr (Or.inr hpr.symm)
+  · by_cases ha0 : a = 0
     · subst a
       by_cases ht_eq : t = 1
       · subst t; exact Or.inr (Or.inl rfl)
-      · have hrot : ∀ z : Nat, (hz : z < t) → z ≠ t - 1 →
-            P ⟨z, hz⟩ = P ⟨(z + (r + 1)) % t, Nat.mod_lt _ ht1⟩ := by
-          intro z hz hne
-          have h1_eq := hv_j z (by omega)
-          have hP_z : v ⟨z, by omega⟩ = P ⟨z, hz⟩ := by
-            dsimp [P, W]
-            have hidx : (⟨(0 + z) % pV, Nat.mod_lt _ hpV_pos⟩ : Fin pV) = ⟨z, by omega⟩ :=
-              Fin.ext (by dsimp; rw [Nat.zero_add]; exact Nat.mod_eq_of_lt (by omega))
-            rw [hidx]
-          have hmod : (r + 1 + z) % t = (z + (r + 1)) % t := by congr 1; omega
-          have hidx : (⟨(r + 1 + z) % t, Nat.mod_lt _ ht1⟩ : Fin t) =
-              ⟨(z + (r + 1)) % t, Nat.mod_lt _ ht1⟩ := Fin.ext (by dsimp; exact hmod)
-          rw [hidx] at h1_eq
-          exact hP_z.symm.trans h1_eq
-        have hpr := pure_rotation_hits_break ht1 P (r + 1) (t - 1) (by omega) hrot
-        have hmod : ((t - 1) + (r + 1)) % t = r := by
-          have hadd : t - 1 + (r + 1) = t + r := by omega
-          rw [hadd, Nat.add_mod_left]
-          exact Nat.mod_eq_of_lt hr_lt
-        have hidx : (⟨((t - 1) + (r + 1)) % t, Nat.mod_lt _ ht1⟩ : Fin t) = ⟨r, hr_lt⟩ :=
-          Fin.ext (by dsimp; exact hmod)
-        have hP_t1 : P ⟨t - 1, by omega⟩ = v ⟨t - 1, by omega⟩ := by
-          dsimp [P, W]
-          have hidx2 : (⟨(0 + (t - 1)) % pV, Nat.mod_lt _ hpV_pos⟩ : Fin pV) =
-              ⟨t - 1, by omega⟩ :=
-            Fin.ext (by dsimp; rw [Nat.zero_add]; exact Nat.mod_eq_of_lt (by omega))
-          rw [hidx2]
-        rw [hidx, hP_t1, ← hc1] at hpr
-        exact Or.inr (Or.inr hpr)
+      · have hrot : ∀ z : Int, z % t ≠ ((t - 1 : Nat) : Int) % t → P z = P (z + ((pV : Int) + 1)) := by
+          intro z hne
+          let j := (z % t).toNat
+          have hj_eq : (j : Int) = z % t := Int.toNat_of_nonneg (Int.emod_nonneg _ (by omega))
+          have hj_lt : j < t := by have := Int.emod_lt_of_pos z (by omega : (0 : Int) < t); omega
+          have hj1 : j + 1 < t := Classical.byContradiction fun hge => by
+            have hje : j = t - 1 := by omega
+            exact hne (by rw [← hj_eq, hje]; exact (Int.emod_eq_of_lt (by omega) (by omega)).symm)
+          have hP_j : P j = v ⟨j, by omega⟩ := by
+            dsimp [P]; rw [Int.zero_add, Int.emod_eq_of_lt (by omega) (by omega), hvZ_nat j (by omega)]
+          exact (hmod_P (by rw [hj_eq, Int.emod_emod])).trans
+            (hP_j.trans ((hv_j j hj1).trans (hmod_P (by
+              rw [show (pV : Int) + 1 + j = (j : Int) + ((pV : Int) + 1) by omega,
+                  hj_eq, Int.add_emod, Int.emod_emod, ← Int.add_emod]))))
+        have hpr := per_rot_hits_break ht1 P hper_P ((pV : Int) + 1) (t - 1 : Nat) hrot
+        have hP_t1 : P (t - 1 : Nat) = v ⟨t - 1, by omega⟩ := by
+          dsimp [P]; rw [Int.zero_add, Int.emod_eq_of_lt (by omega) (by omega), hvZ_nat (t - 1) (by omega)]
+        have hP_pV : P (((t - 1 : Nat) : Int) + ((pV : Int) + 1)) = P pV :=
+          hmod_P (by rw [show ((t - 1 : Nat) : Int) + ((pV : Int) + 1) = (pV : Int) + t by omega, Int.add_emod_right])
+        rw [hP_pV, hP_t1, ← hc1] at hpr; exact Or.inr (Or.inr hpr)
     · by_cases ha_t1 : a = t - 1
-      · subst a
-        exact Or.inr (Or.inl rfl)
-      · -- `1 ≤ a ≤ t - 2`, so `3 ≤ t`! Apply `H_cycle_three_colors` to `Q(w) = P((w + r) % t)`.
-        let Q : Fin t → α := fun w => P ⟨(w.val + r) % t, Nat.mod_lt _ ht1⟩
-        let u := (2 * t - 1 - a - r) % t
-        have ha_le : a + 2 ≤ t := by omega
+      · subst a; exact Or.inr (Or.inl rfl)
+      · let Q : Int → α := fun w => P (w + pV)
+        have hper_Q : ∀ w : Int, Q (w + t) = Q w := fun w => by
+          dsimp [Q]; rw [show w + t + pV = (w + pV) + t by omega, hper_P]
+        let u := (2 * t - 1 - a - pV % t) % t
         have hu_lt : u < t := Nat.mod_lt _ ht1
-        have hQ0 : Q ⟨0, ht1⟩ = v ⟨(a + (pV - t)) % pV, Nat.mod_lt _ hpV_pos⟩ := by
-          dsimp [Q]
-          have hidx : (⟨(0 + r) % t, Nat.mod_lt _ ht1⟩ : Fin t) = ⟨r, hr_lt⟩ :=
-            Fin.ext (by dsimp; rw [Nat.zero_add]; exact Nat.mod_eq_of_lt hr_lt)
-          rw [hidx, hc1]
-        have hQu : Q ⟨u, hu_lt⟩ = v ⟨t - 1, by omega⟩ := by
-          dsimp [Q, u]
-          have hmod_u : ((2 * t - 1 - a - r) % t + r) % t = t - 1 - a := by
-            rw [mod_add_mod_l]
-            have hadd : 2 * t - 1 - a - r + r = t + (t - 1 - a) := by omega
-            rw [hadd, Nat.add_mod_left]
-            exact Nat.mod_eq_of_lt (by omega)
-          have hidx : P ⟨((2 * t - 1 - a - r) % t + r) % t, Nat.mod_lt _ ht1⟩ =
-              P ⟨t - 1 - a, by omega⟩ := by
-            congr 1; exact Fin.ext hmod_u
-          rw [hidx]
-          have hm := hW_mod (t - 1 - a) (by omega)
-          have hidx2 : (⟨(a + (t - 1 - a)) % pV, Nat.mod_lt _ hpV_pos⟩ : Fin pV) =
-              ⟨t - 1, by omega⟩ := by
-            apply Fin.ext; dsimp
-            have hadd : a + (t - 1 - a) = t - 1 := by omega
-            rw [hadd]; exact Nat.mod_eq_of_lt (by omega)
-          have hidx3 : (⟨(t - 1 - a) % t, Nat.mod_lt _ ht1⟩ : Fin t) = ⟨t - 1 - a, by omega⟩ :=
-            Fin.ext (by dsimp; exact Nat.mod_eq_of_lt (by omega))
-          rw [hidx2, hidx3] at hm
-          exact hm.symm
-        have hQcP : Q ⟨(u + a + 1) % t, Nat.mod_lt _ ht1⟩ = v ⟨a, ha⟩ := by
-          dsimp [Q, u]
-          have hmod_q : (((2 * t - 1 - a - r) % t + a + 1) % t + r) % t = 0 := by
-            rw [mod_add_mod_l]
-            have h1' : (2 * t - 1 - a - r) % t + a + 1 + r =
-                (2 * t - 1 - a - r) % t + (a + 1 + r) := by omega
-            rw [h1', mod_add_mod_l]
-            have hadd : 2 * t - 1 - a - r + (a + 1 + r) = 2 * t := by omega
-            rw [hadd]; exact Nat.mul_mod_left 2 t
-          have hidx : P ⟨(((2 * t - 1 - a - r) % t + a + 1) % t + r) % t, Nat.mod_lt _ ht1⟩ =
-              P ⟨0, ht1⟩ := by
-            congr 1; exact Fin.ext hmod_q
-          rw [hidx, ← hcP]
-        have hQ1 : ∀ k : Nat, a + 1 ≤ k → (hk : k < t) →
-            Q ⟨k, hk⟩ = Q ⟨(k + u) % t, Nat.mod_lt _ ht1⟩ := by
+        have hsum_u : ((u : Int) + a + 1 + pV) % t = 0 := by
+          have : (u : Int) = ((2 * t - 1 - a - pV % t : Nat) : Int) % t := Int.natCast_emod _ _
+          rw [show (u : Int) + a + 1 + pV = (u : Int) + ((a : Int) + 1 + pV) by omega,
+              this, Int.add_emod, Int.emod_emod, ← Int.add_emod]
+          have hpm : (pV : Int) = ↑(pV % t) + (t : Int) * ↑(pV / t) := by
+            have h := congrArg (fun n : Nat => (n : Int)) (Nat.div_add_mod pV t)
+            rw [Int.natCast_add, Int.natCast_mul] at h; omega
+          have hadd : ((2 * t - 1 - a - pV % t : Nat) : Int) + ((a : Int) + 1 + pV) =
+              (t : Int) * ↑(2 + pV / t) := by
+            rw [Int.natCast_add, Int.mul_add]; have := Nat.mod_lt pV ht1; omega
+          rw [hadd, Int.mul_emod_right]
+        have hQ1 : ∀ k : Nat, a + 1 ≤ k → k < t → Q k = Q ((k : Int) + u) := by
           intro k hk1 hkt
           dsimp [Q]
           let x := k - a - 1
-          have hxj : a + x + 1 < t := by dsimp [x]; omega
-          have h1_eq := hv_j (a + x) hxj
-          have hP_x : P ⟨x, by dsimp [x]; omega⟩ = v ⟨a + x, by dsimp [x]; omega⟩ := by
-            dsimp [P, W]
-            have hidx : (⟨(a + x) % pV, Nat.mod_lt _ hpV_pos⟩ : Fin pV) =
-                ⟨a + x, by dsimp [x]; omega⟩ :=
-              Fin.ext (by dsimp; exact Nat.mod_eq_of_lt (by dsimp [x]; omega))
-            rw [hidx]
-          have hmod_lhs : (r + 1 + (a + x)) % t = (k + r) % t := by
-            congr 1; dsimp [x]; omega
-          have hmod_rhs : ((k + u) % t + r) % t = x := by
-            dsimp [u]
-            rw [mod_add_mod_l]
-            have h1' : k + (2 * t - 1 - a - r) % t + r = (k + r) + (2 * t - 1 - a - r) % t := by omega
-            rw [h1', add_mod_mod_r]
-            have hadd : k + r + (2 * t - 1 - a - r) = x + 2 * t := by dsimp [x]; omega
-            rw [hadd, Nat.add_mul_mod_self_right]
-            exact Nat.mod_eq_of_lt (by dsimp [x]; omega)
-          have heq := h1_eq.symm.trans hP_x.symm
-          have hidx1 : (⟨(r + 1 + (a + x)) % t, Nat.mod_lt _ ht1⟩ : Fin t) =
-              ⟨(k + r) % t, Nat.mod_lt _ ht1⟩ := Fin.ext (by dsimp; exact hmod_lhs)
-          have hidx2 : (⟨x, by dsimp [x]; omega⟩ : Fin t) =
-              ⟨((k + u) % t + r) % t, Nat.mod_lt _ ht1⟩ := Fin.ext (by dsimp; exact hmod_rhs.symm)
-          rw [hidx1, hidx2] at heq
-          exact heq
-        have hQ2 : ∀ k : Nat, (hk1 : 1 ≤ k) → (hka : k ≤ a) →
-            Q ⟨k, by omega⟩ = Q ⟨k + (t - 1 - a), by omega⟩ := by
+          have h1_eq := hv_j (a + x) (by omega)
+          have hP_x : P x = v ⟨a + x, by omega⟩ := by
+            dsimp [P]; rw [Int.emod_eq_of_lt (by omega) (by omega), ← hvZ_nat (a + x) (by omega), Int.natCast_add]
+          have hlhs : P ((k : Int) + pV) = P ((pV : Int) + 1 + (a + x : Nat)) :=
+            hmod_P (by congr 1; omega)
+          have hrhs : P x = P ((k : Int) + u + pV) := hmod_P (by
+            have : (k : Int) + u + pV = (x : Int) + ((u : Int) + a + 1 + pV) := by omega
+            rw [this, Int.add_emod, hsum_u, Int.add_zero, Int.emod_emod])
+          exact hlhs.trans (h1_eq.symm.trans (hP_x.symm.trans hrhs))
+        have hQ2 : ∀ k : Nat, 1 ≤ k → k ≤ a → Q k = Q ((k : Int) + ↑(t - 1 - a)) := by
           intro k hk1 hka
           dsimp [Q]
           let j := k - 1
-          have hj1 : j + 1 < t := by dsimp [j]; omega
-          have hj_lt_pV : pV - a + j < pV := by dsimp [j]; omega
-          have h1_eq := hv_j j hj1
-          have hW_eq := hW_mod (pV - a + j) hj_lt_pV
-          have hidx_v : (⟨(a + (pV - a + j)) % pV, Nat.mod_lt _ hpV_pos⟩ : Fin pV) =
-              ⟨j, by dsimp [j]; omega⟩ := by
-            apply Fin.ext; dsimp
-            have hadd : a + (pV - a + j) = pV + j := by dsimp [j] at *; omega
-            rw [hadd, Nat.add_mod_left]
-            exact Nat.mod_eq_of_lt (by dsimp [j]; omega)
-          rw [hidx_v] at hW_eq
-          have hmod_lhs : (r + 1 + j) % t = (k + r) % t := by congr 1; dsimp [j]; omega
-          have hmod_rhs : (pV - a + j) % t = (k + (t - 1 - a) + r) % t := by
-            have hdvd_pV : t ∣ (pV - r) := Nat.dvd_sub_mod pV
-            rcases hdvd_pV with ⟨kp, hkp⟩
-            have hmul_pV : t * kp = kp * t := Nat.mul_comm t kp
-            have hadd : pV - a + j + t = (k + (t - 1 - a) + r) + kp * t := by
-              have := Nat.mod_le pV t
-              dsimp [j]; omega
-            rw [← Nat.add_mod_right (pV - a + j) t, hadd, Nat.add_mul_mod_self_right]
-          have heq := h1_eq.symm.trans hW_eq
-          have hidx1 : (⟨(r + 1 + j) % t, Nat.mod_lt _ ht1⟩ : Fin t) =
-              ⟨(k + r) % t, Nat.mod_lt _ ht1⟩ := Fin.ext (by dsimp; exact hmod_lhs)
-          have hidx2 : (⟨(pV - a + j) % t, Nat.mod_lt _ ht1⟩ : Fin t) =
-              ⟨(k + (t - 1 - a) + r) % t, Nat.mod_lt _ ht1⟩ := Fin.ext (by dsimp; exact hmod_rhs)
-          rw [hidx1, hidx2] at heq
-          exact heq
-        have hrec := H_cycle_three_colors t (by omega) a u ha_le hu_lt Q hQ1 hQ2
+          have h1_eq := hv_j j (by omega)
+          have hW_eq : v ⟨j, by omega⟩ = P (pV - a + j : Nat) := by
+            rw [← hvZ_nat j (by omega)]
+            have hmod' := hmod_v (x := j) (y := (a : Int) + (pV - a + j : Nat))
+              (by rw [show (a : Int) + (pV - a + j : Nat) = (j : Int) + pV by omega, Int.add_emod_right])
+            exact hmod'.trans (hW_mod (pV - a + j) (by omega))
+          have hlhs : P ((k : Int) + pV) = P ((pV : Int) + 1 + j) := hmod_P (by congr 1; omega)
+          have hrhs : P (pV - a + j : Nat) = P ((k : Int) + (t - 1 - a : Nat) + pV) :=
+            hmod_P (by rw [show (k : Int) + (t - 1 - a : Nat) + pV = ((pV - a + j : Nat) : Int) + t by omega,
+                           Int.add_emod_right])
+          exact hlhs.trans (h1_eq.symm.trans (hW_eq.trans hrhs))
+        have hrec := H_cycle_int t (by omega) a u (by omega) hu_lt Q hper_Q hQ1 hQ2
+        have hQ0 : Q 0 = v ⟨(a + (pV - t)) % pV, Nat.mod_lt _ hpV_pos⟩ := by
+          dsimp [Q]; rw [Int.zero_add, hc1]
+        have hQu : Q u = v ⟨t - 1, by omega⟩ := by
+          dsimp [Q]
+          have hm1 : P ((u : Int) + pV) = P (t - 1 - a : Nat) := hmod_P (by
+            have : (u : Int) + pV - (t - 1 - a : Nat) = ((u : Int) + a + 1 + pV) - t := by omega
+            have h0 : (((u : Int) + pV) - (t - 1 - a : Nat)) % t = 0 := by
+              rw [this, Int.sub_emod, hsum_u, Int.emod_self, Int.sub_zero, Int.zero_emod]
+            have hd := Int.mul_ediv_add_emod (((u : Int) + pV) - (t - 1 - a : Nat)) t
+            rw [h0, Int.add_zero] at hd
+            have : (u : Int) + pV = (t - 1 - a : Nat) + (t : Int) * ((((u : Int) + pV) - (t - 1 - a : Nat)) / t) := by omega
+            rw [this, Int.add_mul_emod_self_left])
+          have hm2 : P (t - 1 - a : Nat) = v ⟨t - 1, by omega⟩ := by
+            rw [← hW_mod (t - 1 - a) (by omega), ← hvZ_nat (t - 1) (by omega)]
+            congr 1; omega
+          exact hm1.trans hm2
+        have hQcP : Q ((u : Int) + a + 1) = v ⟨a, ha⟩ := by
+          dsimp [Q]; rw [hcP]; apply hmod_P; rw [hsum_u, Int.zero_emod]
         rw [hQ0, hQu, hQcP] at hrec
         rcases hrec with h12 | h1p | h2p
         · exact Or.inr (Or.inr h12)

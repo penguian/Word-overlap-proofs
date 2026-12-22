@@ -121,11 +121,6 @@ theorem fullMatch1_fine_wilf {m q : Nat} {X : PWord m q} {p r : Nat}
   rw [fullMatch1_iff_hasPeriod] at hp hr ⊢
   exact fine_wilf hp hr hp0 hr0 hlen
 
-theorem fullMatch1_of_dvd {m q : Nat} {X : PWord m q} {d p : Nat}
-    (hd : FullMatch1 X d) (hdvd : d ∣ p) : FullMatch1 X p := by
-  rw [fullMatch1_iff_hasPeriod] at hd ⊢
-  exact hasPeriod_of_dvd hd hdvd
-
 theorem FullMatch1.reverse {m q p : Nat} {X : PWord m q} (hfm : FullMatch1 X p) :
     FullMatch1 X.reverse p := by
   intro j hj
@@ -403,6 +398,12 @@ theorem StarConn.rev {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
   induction hc with
   | refl h => exact StarConn.refl _ (by rw [pairAt_rev]; exact h)
   | step _ he hw ih => exact StarConn.step ih he.rev (by rw [pairAt_rev]; exact hw)
+
+theorem StarConn.dst_star {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
+    {u v : VSlot mX mY} (hc : StarConn X Y u v) : pairAt X Y v = .star := by
+  induction hc with
+  | refl h => exact h
+  | step _ _ h => exact h
 
 /-! ### Elementary Minimal-Witness Helper -/
 

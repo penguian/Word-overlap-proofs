@@ -2,7 +2,6 @@ import WordOverlapProofs.Basic
 import WordOverlapProofs.FineWilf
 import WordOverlapProofs.SingleWord
 import WordOverlapProofs.SingleWordG2
-import WordOverlapProofs.SemanticSingleWordG2
 import WordOverlapProofs.Pair.Defs
 import WordOverlapProofs.Pair.HypergraphDefs
 import WordOverlapProofs.Pair.MinDist
@@ -12,6 +11,8 @@ import WordOverlapProofs.Pair.Witnesses
 import WordOverlapProofs.Pair.VisibilityDefs
 import WordOverlapProofs.Pair.OneWord2HMin
 import WordOverlapProofs.Pair.VisibilityHorizon
+import WordOverlapProofs.Pair.BorderProj
+import WordOverlapProofs.Pair.BlocksTransfer
 import WordOverlapProofs.Pair.UniversalPush
 import WordOverlapProofs.Pair.VisibilityBridge
 import WordOverlapProofs.Pair.NoCrossF

@@ -95,12 +95,6 @@ theorem starConn1_has_edge_of_two {m q : Nat} {X : PWord m q}
     · subst hau; exact ⟨p, ⟨a.val - p, by omega⟩, hp0, hfm, hw, Or.inr (by dsimp; omega)⟩
     · exact ih hau
 
-private theorem fullMatch1_X_min_exists {m q : Nat} {X : PWord m q}
-    (h : ∃ p, 0 < p ∧ p < m ∧ FullMatch1 X p) :
-    ∃ p₀, 0 < p₀ ∧ p₀ < m ∧ FullMatch1 X p₀ ∧ ∀ p, 0 < p → p < m → FullMatch1 X p → p₀ ≤ p := by
-  rcases exists_min_nat h with ⟨p₀, ⟨hp0, hpm, hfm⟩, hmin⟩
-  exact ⟨p₀, hp0, hpm, hfm, fun p hp0' hpm' hfm' => hmin p ⟨hp0', hpm', hfm'⟩⟩
-
 private theorem fullMatch1_X_proj_sub {m q p₀ p : Nat} {X : PWord m q}
     (hfm0 : FullMatch1 X p₀) (hp_gt : p₀ < p) (hfm : FullMatch1 X p) :
     FullMatch1 (fun u : Fin (m - p₀) => X ⟨u.val, by omega⟩) (p - p₀) := by
@@ -120,6 +114,77 @@ private theorem fullMatch1_X_proj_sub {m q p₀ p : Nat} {X : PWord m q}
       Fin.ext (by dsimp; omega)
     rw [hidx2] at h2
     exact h1.symm.trans h2
+
+private theorem fullMatch1_contract_edge {m q p₀ p : Nat} {W : PWord m q}
+    (hp0_lt : p₀ < m) (hfm0 : FullMatch1 W p₀)
+    (hmin : ∀ r, 0 < r → r < m → FullMatch1 W r → p₀ ≤ r)
+    {a b : Nat} (ha : a < m) (hb : b < m) (hp0 : 0 < p) (hfp : FullMatch1 W p) (hab : a + p = b)
+    (_hna : a < m - p₀ ∨ p₀ ≤ a) (_hnb : b < m - p₀ ∨ p₀ ≤ b) :
+    let W' : PWord (m - p₀) q := fun u => W ⟨u.val, by omega⟩
+    let a' := if a < m - p₀ then a else a - p₀
+    let b' := if b < m - p₀ then b else b - p₀
+    a' < m - p₀ ∧ b' < m - p₀ ∧
+      (a' = b' ∨ ∃ p' : Nat, 0 < p' ∧ FullMatch1 W' p' ∧ a' + p' = b') := by
+  intro W' a' b'
+  have hp_ge := hmin p hp0 (by omega) hfp
+  by_cases hp_eq : p = p₀
+  · subst p
+    by_cases h1 : a < m - p₀ <;> by_cases h2 : b < m - p₀
+    · exact ⟨by dsimp [a']; simp [h1], by dsimp [b']; simp [h2],
+        Or.inr ⟨p₀, hp0, fun j hj => hfm0 j (by omega), by dsimp [a', b']; simp [h1, h2]; omega⟩⟩
+    · exact ⟨by dsimp [a']; simp [h1], by dsimp [b']; simp [h2]; omega,
+        Or.inl (by dsimp [a', b']; simp [h1, h2]; omega)⟩
+    · omega
+    · omega
+  · have hp_gt : p₀ < p := by omega
+    by_cases h1 : a < m - p₀ <;> by_cases h2 : b < m - p₀
+    · exact ⟨by dsimp [a']; simp [h1], by dsimp [b']; simp [h2],
+        Or.inr ⟨p, hp0, fun j hj => hfp j (by omega), by dsimp [a', b']; simp [h1, h2]; omega⟩⟩
+    · exact ⟨by dsimp [a']; simp [h1], by dsimp [b']; simp [h2]; omega,
+        Or.inr ⟨p - p₀, by omega, fullMatch1_X_proj_sub hfm0 hp_gt hfp,
+          by dsimp [a', b']; simp [h1, h2]; omega⟩⟩
+    · omega
+    · exact ⟨by dsimp [a']; simp [h1]; omega, by dsimp [b']; simp [h2]; omega,
+        Or.inr ⟨p, hp0, fun j hj => hfp j (by omega), by dsimp [a', b']; simp [h1, h2]; omega⟩⟩
+
+private theorem starConn1_min_period_data {m q dstar i_max : Nat} {X : PWord m q}
+    (hlt_im : dstar < i_max) (him_lt : i_max < m)
+    (hXd : X ⟨dstar, by omega⟩ = .star) (hlt : ∀ i : Fin m, i.val < dstar → X i ≠ .star)
+    (hXmax : X ⟨i_max, him_lt⟩ = .star) (hgt : ∀ i : Fin m, i_max < i.val → X i ≠ .star)
+    (hsconn : ∀ i j : Fin m, X i = .star → X j = .star → StarConn1 X i j) :
+    ∃ p₀ : Nat, 0 < p₀ ∧ p₀ < m ∧ FullMatch1 X p₀ ∧
+      (∀ p, 0 < p → p < m → FullMatch1 X p → p₀ ≤ p) ∧
+      dstar + 1 ≤ p₀ ∧ p₀ ≤ i_max - dstar ∧
+      (∀ (s : Nat) (hs : s < m), m - p₀ ≤ s → s < p₀ → X ⟨s, hs⟩ ≠ .star) := by
+  have hne : (⟨dstar, by omega⟩ : Fin m) ≠ ⟨i_max, him_lt⟩ := by
+    intro heq; have := congrArg Fin.val heq; dsimp at this; omega
+  rcases starConn1_has_edge_of_two hne (hsconn ⟨dstar, by omega⟩ ⟨i_max, him_lt⟩ hXd hXmax) with
+    ⟨p₁, k₁, hp1_pos, hfm₁, hk1_st, hdir₁⟩
+  have hp1_lt : p₁ < m := by rcases hdir₁ with h1 | h2 <;> dsimp at * <;> omega
+  rcases fullMatch1_V_min_exists ⟨p₁, hp1_pos, hp1_lt, hfm₁⟩ with ⟨p₀, hp0_pos, hp0_lt, hfm₀, hmin⟩
+  have hp₀_ge : dstar + 1 ≤ p₀ := Classical.byContradiction fun hlt0 => by
+    have heq := hfm₀ (dstar - p₀) (by omega)
+    have hidx : (⟨dstar - p₀ + p₀, by omega⟩ : Fin m) = ⟨dstar, by omega⟩ := Fin.ext (by dsimp; omega)
+    rw [hidx, hXd] at heq
+    exact hlt ⟨dstar - p₀, by omega⟩ (by dsimp; omega) heq
+  have hp₀_le_im : p₀ ≤ i_max - dstar := by
+    rcases hdir₁ with h1 | h2
+    · dsimp at h1
+      have hk_le : k₁.val ≤ i_max := Classical.byContradiction fun hgt0 => hgt k₁ (by omega) hk1_st
+      have := hmin p₁ hp1_pos hp1_lt hfm₁
+      omega
+    · dsimp at h2; exact absurd hk1_st (hlt k₁ (by omega))
+  have hno_gap : ∀ (s : Nat) (hs : s < m), m - p₀ ≤ s → s < p₀ → X ⟨s, hs⟩ ≠ .star := by
+    intro s hs hge hlt0 hst
+    have hsne : (⟨s, hs⟩ : Fin m) ≠ ⟨i_max, him_lt⟩ := by
+      intro heq; have := congrArg Fin.val heq; dsimp at this; omega
+    rcases starConn1_has_edge_of_two hsne (hsconn ⟨s, hs⟩ ⟨i_max, him_lt⟩ hst hXmax) with
+      ⟨ps, ks, hps_pos, hfms, _, hdirs⟩
+    have hps_lt : ps < m := by rcases hdirs with h1 | h2 <;> dsimp at * <;> omega
+    have := hmin ps hps_pos hps_lt hfms
+    rcases hdirs with h1 | h2 <;> dsimp at * <;> omega
+  exact ⟨p₀, hp0_pos, hp0_lt, hfm₀, hmin, hp₀_ge, hp₀_le_im, hno_gap⟩
+
 
 /-- Helper establishing `StarConn1` for the contracted prefix `X' = X[0 .. m - p₀ - 1]`. -/
 private theorem starConn1_contractX {m q p₀ : Nat} {X : PWord m q}
@@ -157,7 +222,6 @@ private theorem starConn1_contractX {m q p₀ : Nat} {X : PWord m q}
       have hidx2 : (⟨(π x).val, by dsimp [m'] at *; omega⟩ : Fin m) = ⟨x.val - p₀, by omega⟩ :=
         Fin.ext hval
       exact ⟨by dsimp [X']; rw [hidx2]; exact heq, Or.inr ⟨hxp, hxge, hval⟩⟩
-  have hfm'_0 : FullMatch1 X' p₀ := fun j hj => hfm0 j (by dsimp [m'] at *; omega)
   have hstep_dir : ∀ {a b : Fin m'} {p : Nat}, 0 < p → FullMatch1 X' p →
       (b.val = a.val + p ∨ a.val = b.val + p) → X' b = .star →
       ∀ {u₀ : Fin m'}, StarConn1 X' u₀ a → StarConn1 X' u₀ b := by
@@ -171,58 +235,30 @@ private theorem starConn1_contractX {m q p₀ : Nat} {X : PWord m q}
       have hidx : (⟨a.val - p, by omega⟩ : Fin m') = b := Fin.ext (by dsimp; omega)
       have hl := SymPath1.stepLeft p hp hfp ha_ge hua (by rw [hidx]; exact hb)
       rwa [hidx] at hl
+  have hnot_gap : ∀ {x : Fin m}, X x = .star → x.val < m' ∨ p₀ ≤ x.val := fun {x} hx =>
+    Classical.byContradiction fun h => hno_gap x.val x.isLt (by dsimp [m'] at *; omega) (by omega) hx
+  have hπ_val : ∀ x : Fin m, (π x).val = if x.val < m - p₀ then x.val else x.val - p₀ :=
+    fun x => by dsimp [π, m']; split <;> rfl
   have hlift : ∀ {a b : Fin m}, StarConn1 X a b → StarConn1 X' (π a) (π b) := by
     intro a b hs
     induction hs with
     | refl ha => exact SymPath1.refl (hπ_st a ha).1
     | @stepRight u p hp0 hfp hb hprev hw ih =>
-      have hp_ge := hmin p hp0 (by omega) hfp
       have hus : X u = .star := symPath1_dst_eq hprev
-      rcases hπ_st u hus with ⟨_, hu_pos⟩
-      rcases hπ_st ⟨u.val + p, hb⟩ hw with ⟨hw_st', hw_pos⟩
-      dsimp at hw_pos
-      by_cases hp_eq : p = p₀
-      · subst p
-        rcases hu_pos with ⟨hu1, hu2⟩ | ⟨hu1, hu2, hu3⟩ <;>
-          rcases hw_pos with ⟨hw1, hw2⟩ | ⟨hw1, hw2, hw3⟩
-        · exact hstep_dir hp0_pos hfm'_0 (Or.inl (by rw [hu2, hw2])) hw_st' ih
-        · have heq : π u = π ⟨u.val + p₀, hb⟩ := Fin.ext (by rw [hu2, hw3]; omega)
-          rw [← heq]; exact ih
-        · dsimp [m'] at *; omega
-        · exact hstep_dir hp0_pos hfm'_0 (Or.inl (by rw [hu3, hw3]; omega)) hw_st' ih
-      · have hp_gt : p₀ < p := by omega
-        have hfm'_sub : FullMatch1 X' (p - p₀) := fullMatch1_X_proj_sub hfm0 hp_gt hfp
-        have hfm'_same : FullMatch1 X' p := fun j hj => hfp j (by dsimp [m'] at *; omega)
-        rcases hu_pos with ⟨hu1, hu2⟩ | ⟨hu1, hu2, hu3⟩ <;>
-          rcases hw_pos with ⟨hw1, hw2⟩ | ⟨hw1, hw2, hw3⟩
-        · exact hstep_dir hp0 hfm'_same (Or.inl (by rw [hu2, hw2])) hw_st' ih
-        · exact hstep_dir (by omega) hfm'_sub (Or.inl (by rw [hu2, hw3]; omega)) hw_st' ih
-        · dsimp [m'] at *; omega
-        · exact hstep_dir hp0 hfm'_same (Or.inl (by rw [hu3, hw3]; omega)) hw_st' ih
+      have hw_st' := (hπ_st ⟨u.val + p, hb⟩ hw).1
+      rcases fullMatch1_contract_edge hp0_lt hfm0 hmin u.isLt hb hp0 hfp rfl (hnot_gap hus) (hnot_gap hw) with
+        ⟨_, _, heq | ⟨p', hp', hfm', hadd⟩⟩
+      · have hpi : π u = π ⟨u.val + p, hb⟩ := Fin.ext (by rw [hπ_val, hπ_val]; exact heq)
+        rw [← hpi]; exact ih
+      · exact hstep_dir hp' hfm' (Or.inl (by rw [hπ_val, hπ_val]; exact hadd.symm)) hw_st' ih
     | @stepLeft u p hp0 hfp hb hprev hw ih =>
-      have hp_ge := hmin p hp0 (by omega) hfp
       have hus : X u = .star := symPath1_dst_eq hprev
-      rcases hπ_st u hus with ⟨_, hu_pos⟩
-      rcases hπ_st ⟨u.val - p, by omega⟩ hw with ⟨hw_st', hw_pos⟩
-      dsimp at hw_pos
-      by_cases hp_eq : p = p₀
-      · subst p
-        rcases hu_pos with ⟨hu1, hu2⟩ | ⟨hu1, hu2, hu3⟩ <;>
-          rcases hw_pos with ⟨hw1, hw2⟩ | ⟨hw1, hw2, hw3⟩
-        · exact hstep_dir hp0_pos hfm'_0 (Or.inr (by rw [hu2, hw2]; omega)) hw_st' ih
-        · dsimp [m'] at *; omega
-        · have heq : π u = π ⟨u.val - p₀, by omega⟩ := Fin.ext (by rw [hu3, hw2])
-          rw [← heq]; exact ih
-        · exact hstep_dir hp0_pos hfm'_0 (Or.inr (by rw [hu3, hw3]; omega)) hw_st' ih
-      · have hp_gt : p₀ < p := by omega
-        have hfm'_sub : FullMatch1 X' (p - p₀) := fullMatch1_X_proj_sub hfm0 hp_gt hfp
-        have hfm'_same : FullMatch1 X' p := fun j hj => hfp j (by dsimp [m'] at *; omega)
-        rcases hu_pos with ⟨hu1, hu2⟩ | ⟨hu1, hu2, hu3⟩ <;>
-          rcases hw_pos with ⟨hw1, hw2⟩ | ⟨hw1, hw2, hw3⟩
-        · exact hstep_dir hp0 hfm'_same (Or.inr (by rw [hu2, hw2]; omega)) hw_st' ih
-        · dsimp [m'] at *; omega
-        · exact hstep_dir (by omega) hfm'_sub (Or.inr (by rw [hu3, hw2]; omega)) hw_st' ih
-        · exact hstep_dir hp0 hfm'_same (Or.inr (by rw [hu3, hw3]; omega)) hw_st' ih
+      have hw_st' := (hπ_st ⟨u.val - p, by omega⟩ hw).1
+      rcases fullMatch1_contract_edge hp0_lt hfm0 hmin (by omega) u.isLt hp0 hfp (by dsimp; omega) (hnot_gap hw) (hnot_gap hus) with
+        ⟨_, _, heq | ⟨p', hp', hfm', hadd⟩⟩
+      · have hpi : π u = π ⟨u.val - p, by omega⟩ := Fin.ext (by rw [hπ_val, hπ_val]; exact heq.symm)
+        rw [← hpi]; exact ih
+      · exact hstep_dir hp' hfm' (Or.inr (by rw [hπ_val, hπ_val]; exact hadd.symm)) hw_st' ih
   intro u v hu hv
   have hu_lt : u.val < m' := u.isLt
   have hv_lt : v.val < m' := v.isLt
@@ -247,42 +283,11 @@ theorem starConn1_no_xx_star_succ :
   induction m using Nat.strongRecOn with
   | ind m ih =>
     intro q dstar i_max X hd1 hm hlt_im him_hi hXd hlt hXmax hgt hsconn i hi hXi hfm
-    have hne : (⟨dstar, by omega⟩ : Fin m) ≠ ⟨i_max, by omega⟩ := by
-      intro heq; have hv := congrArg Fin.val heq; dsimp at hv; omega
-    rcases starConn1_has_edge_of_two hne (hsconn ⟨dstar, by omega⟩ ⟨i_max, by omega⟩ hXd hXmax) with
-      ⟨p₁, k₁, hp1_pos, hfm₁, hk1_st, hdir₁⟩
-    have hp1_lt : p₁ < m := by rcases hdir₁ with h1 | h2 <;> dsimp at * <;> omega
-    rcases fullMatch1_X_min_exists ⟨p₁, hp1_pos, hp1_lt, hfm₁⟩ with ⟨p₀, hp0_pos, hp0_lt, hfm₀, hmin⟩
-    have hp₀_ge : dstar + 1 ≤ p₀ := by
-      apply Classical.byContradiction; intro hlt0
-      have heq := hfm₀ (dstar - p₀) (by omega)
-      have hidx : (⟨dstar - p₀ + p₀, by omega⟩ : Fin m) = ⟨dstar, by omega⟩ := Fin.ext (by dsimp; omega)
-      rw [hidx, hXd] at heq
-      exact hlt ⟨dstar - p₀, by omega⟩ (by dsimp; omega) heq
-    have hp₀_le_im : p₀ ≤ i_max - dstar := by
-      rcases hdir₁ with h1 | h2
-      · dsimp at h1
-        have hk_le : k₁.val ≤ i_max := by
-          apply Classical.byContradiction; intro hgt0
-          exact hgt k₁ (by omega) hk1_st
-        have := hmin p₁ hp1_pos hp1_lt hfm₁
-        omega
-      · dsimp at h2
-        exact absurd hk1_st (hlt k₁ (by omega))
+    rcases starConn1_min_period_data hlt_im (by omega) hXd hlt hXmax hgt hsconn with
+      ⟨p₀, hp0_pos, hp0_lt, hfm₀, hmin, hp₀_ge, hp₀_le_im, hno_gap⟩
     let m' := m - p₀
     have hm'_ge : 2 * dstar + 3 ≤ m' := by dsimp [m']; omega
     have him'_hi : i_max - p₀ ≤ m' - dstar - 3 := by dsimp [m']; omega
-    have hno_gap : ∀ (s : Nat) (hs : s < m), m' ≤ s → s < p₀ → X ⟨s, hs⟩ ≠ .star := by
-      intro s hs hge hlt0 hst
-      have hsne : (⟨s, hs⟩ : Fin m) ≠ ⟨i_max, by omega⟩ := by
-        intro heq; have hv := congrArg Fin.val heq; dsimp at hv; omega
-      rcases starConn1_has_edge_of_two hsne (hsconn ⟨s, hs⟩ ⟨i_max, by omega⟩ hst hXmax) with
-        ⟨ps, ks, hps_pos, hfms, hks_st, hdirs⟩
-      have hps_lt : ps < m := by rcases hdirs with h1 | h2 <;> dsimp at * <;> omega
-      have hps_ge := hmin ps hps_pos hps_lt hfms
-      rcases hdirs with h1 | h2
-      · dsimp at h1; omega
-      · dsimp at h2; omega
     let X' : PWord m' q := fun u => X ⟨u.val, by dsimp [m']; omega⟩
     have hX'd : X' ⟨dstar, by omega⟩ = .star := hXd
     have hX'lt : ∀ u : Fin m', u.val < dstar → X' u ≠ .star := fun u hu => hlt ⟨u.val, by omega⟩ hu
@@ -607,10 +612,10 @@ structure RectSingleStarInv {mX mY q : Nat} (X : PWord mX q) (Y : PWord mY q) (d
     ∀ u : VSlot mX mY, pairAt X Y u = .col c → ¬ Reach2 X Y dstar u →
       ∀ v : VSlot mX mY, pairAt X Y v = .col c → ColorConn X Y c u v
 
-private theorem rect_single_star_cross_range {mX mY q dstar i_max : Nat}
+theorem rect_single_star_cross_range {mX mY q dstar i_max : Nat}
     {X : PWord mX q} {Y : PWord mY q} {delta : Int}
-    (hX_le_Y : mX ≤ mY)
     (hd_lt : dstar < mX) (him_lt : i_max < mX)
+    (hd_le_Y : dstar ≤ mY) (him_le_Y : i_max - dstar ≤ mY)
     (hnoY : ∀ j : Fin mY, Y j ≠ .star)
     (hXd : X ⟨dstar, hd_lt⟩ = .star) (hXmax : X ⟨i_max, him_lt⟩ = .star)
     (hfc : FullMatchCross X Y delta) :
@@ -685,7 +690,7 @@ private theorem rect_X_gap_isolated {mX mY q dstar i_max p₀ : Nat}
     · cases h1
     · rcases hpair with ⟨h1, _⟩ | ⟨h1, _⟩
       · have hix : ix.val = i := (congrArg Fin.val (Sum.inl.inj h1)).symm
-        rcases rect_single_star_cross_range hX_le_Y (by omega) him_lt hnoY hXd hXmax hfc with hlo | hhi
+        rcases rect_single_star_cross_range (by omega) him_lt (by omega) (by omega) hnoY hXd hXmax hfc with hlo | hhi
         · have := jy.isLt; omega
         · omega
       · cases h1
@@ -852,18 +857,6 @@ private theorem one_sided_X_contract_step {mX mY q dstar i_max p₀ : Nat}
       π (.inl i) = .inl ⟨i.val - p₀, by dsimp [mX']; omega⟩ := fun i hi => by
     have hnot : ¬ i.val < mX' := by omega
     dsimp [π]; simp [hnot]
-  have hgap_unreach : ∀ u, GapX u → ¬ Reach2 X Y dstar u := by
-    suffices h : ∀ u : VSlot mX mY, Reach2 X Y dstar u → ¬ GapX u from fun u hu hr => h u hr hu
-    intro u hr
-    induction hr with
-    | shell a _ hle =>
-      intro hga
-      exact (rect_X_gap_isolated hX_le_Y hd1 hmX' hlt_im (by omega) hnoY hXd hXmax hp₀_pos hp₀_le_im
-        hmin hno_gap a hga).1 hle
-    | step a b _ he _ _ =>
-      intro hgb
-      exact (rect_X_gap_isolated hX_le_Y hd1 hmX' hlt_im (by omega) hnoY hXd hXmax hp₀_pos hp₀_le_im
-        hmin hno_gap b hgb).2.1 a (FullMatchEdge.symm he)
   have hpair_π : ∀ u, ¬ GapX u → pairAt X' Y (π u) = pairAt X Y u := by
     intro u hng
     cases u with
@@ -887,47 +880,16 @@ private theorem one_sided_X_contract_step {mX mY q dstar i_max p₀ : Nat}
         i₁.val + p = i₂.val → ¬ GapX (.inl i₁) → ¬ GapX (.inl i₂) →
         π (.inl i₁) = π (.inl i₂) ∨ FullMatchEdge X' Y (π (.inl i₁)) (π (.inl i₂)) := by
       intro i₁ i₂ p hp0 hfp hi12 hn1 hn2
-      have hp_ge := hmin p hp0 (by omega) hfp
-      by_cases hp_eq : p = p₀
-      · subst p
-        by_cases h1 : i₁.val < mX'
-        · by_cases h2 : i₂.val < mX'
-          · right
-            rw [hπ_X_lt i₁ h1, hπ_X_lt i₂ h2]
-            have hfm' : FullMatch1 X' p₀ := fun j hj => hfm₀ j (by dsimp [mX'] at *; omega)
-            exact Or.inl ⟨⟨i₁.val, h1⟩, ⟨i₂.val, h2⟩, p₀, hp0, hfm', hi12.symm, Or.inl ⟨rfl, rfl⟩⟩
-          · left
-            have h2ge : mX' ≤ i₂.val := by omega
-            rw [hπ_X_lt i₁ h1, hπ_X_ge i₂ h2ge]
-            congr 1; exact Fin.ext (by dsimp; omega)
-        · have hi1_p : p₀ ≤ i₁.val := by
-            apply Classical.byContradiction; intro hlt0
-            exact hn1 ⟨i₁.val, i₁.isLt, rfl, by omega, by omega⟩
-          have := i₂.isLt
-          dsimp [mX'] at *; omega
-      · have hp_gt : p₀ < p := by omega
-        right
-        by_cases h1 : i₁.val < mX'
-        · by_cases h2 : i₂.val < mX'
-          · rw [hπ_X_lt i₁ h1, hπ_X_lt i₂ h2]
-            have hfm' : FullMatch1 X' p := fun j hj => hfp j (by dsimp [mX'] at *; omega)
-            exact Or.inl ⟨⟨i₁.val, h1⟩, ⟨i₂.val, h2⟩, p, hp0, hfm', hi12.symm, Or.inl ⟨rfl, rfl⟩⟩
-          · have hi2_p : p₀ ≤ i₂.val := by
-              apply Classical.byContradiction; intro hlt0
-              exact hn2 ⟨i₂.val, i₂.isLt, rfl, by omega, by omega⟩
-            rw [hπ_X_lt i₁ h1, hπ_X_ge i₂ (by omega)]
-            have hfm' : FullMatch1 X' (p - p₀) := fullMatch1_X_proj_sub hfm₀ hp_gt hfp
-            exact Or.inl ⟨⟨i₁.val, h1⟩, ⟨i₂.val - p₀, by dsimp [mX']; omega⟩, p - p₀, by omega,
-              hfm', by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩
-        · have hi1_p : p₀ ≤ i₁.val := by
-            apply Classical.byContradiction; intro hlt0
-            exact hn1 ⟨i₁.val, i₁.isLt, rfl, by omega, by omega⟩
-          have hi2_p : p₀ ≤ i₂.val := by omega
-          have h2ge : mX' ≤ i₂.val := by dsimp [mX'] at *; omega
-          rw [hπ_X_ge i₁ (by omega), hπ_X_ge i₂ h2ge]
-          have hfm' : FullMatch1 X' p := fun j hj => hfp j (by dsimp [mX'] at *; omega)
-          exact Or.inl ⟨⟨i₁.val - p₀, by dsimp [mX']; omega⟩, ⟨i₂.val - p₀, by dsimp [mX']; omega⟩,
-            p, hp0, hfm', by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩
+      have hna' : i₁.val < mX - p₀ ∨ p₀ ≤ i₁.val := Classical.byContradiction fun h =>
+        hn1 ⟨i₁.val, i₁.isLt, rfl, by omega, by omega⟩
+      have hnb' : i₂.val < mX - p₀ ∨ p₀ ≤ i₂.val := Classical.byContradiction fun h =>
+        hn2 ⟨i₂.val, i₂.isLt, rfl, by omega, by omega⟩
+      rcases fullMatch1_contract_edge hp₀_lt hfm₀ hmin i₁.isLt i₂.isLt hp0 hfp hi12 hna' hnb' with
+        ⟨h1', h2', heq | ⟨p', hp', hfm', hadd⟩⟩
+      · exact Or.inl (by dsimp [π, mX'] at heq ⊢; split <;> split <;> (congr 1; exact Fin.ext (by simp_all)))
+      · exact Or.inr (Or.inl ⟨⟨_, h1'⟩, ⟨_, h2'⟩, p', hp', hfm', hadd.symm,
+          Or.inl ⟨by dsimp [π, mX']; split <;> rfl,
+                  by dsimp [π, mX']; split <;> rfl⟩⟩)
     rcases he with ⟨i₁, i₂, p, hp0, hfm, hi, hpair⟩ |
         ⟨j₁, j₂, p, hp0, hfm, hj, hpair⟩ |
         ⟨ix, jy, delta, hfc, hrel, hpair⟩
@@ -941,7 +903,7 @@ private theorem one_sided_X_contract_step {mX mY q dstar i_max p₀ : Nat}
       · exact Or.inr (Or.inl ⟨j₁, j₂, p, hp0, hfm, hj, Or.inl ⟨rfl, rfl⟩⟩)
       · exact Or.inr (Or.inl ⟨j₁, j₂, p, hp0, hfm, hj, Or.inr ⟨rfl, rfl⟩⟩)
     · right
-      have hcr := rect_single_star_cross_range hX_le_Y (by omega) (by omega) hnoY hXd hXmax hfc
+      have hcr := rect_single_star_cross_range (by omega) (by omega) (by omega) (by omega) hnoY hXd hXmax hfc
       have hsub : (∃ (i' : Nat) (hi' : i' < mX'), π (.inl ix) = .inl ⟨i', hi'⟩ ∧
           ((ix.val < mX' ∧ i' = ix.val ∧ FullMatchCross X' Y delta) ∨
            (p₀ ≤ ix.val ∧ mX' ≤ ix.val ∧ i' = ix.val - p₀ ∧
@@ -989,139 +951,34 @@ private theorem one_sided_X_contract_step {mX mY q dstar i_max p₀ : Nat}
           rw [hπ_X_ge i (by omega)] at hnq_pi ⊢
           exact Reach2.shell _ hnq_pi (by dsimp [vslotDist2, slotDist, mX'] at hle ⊢; omega))
     hreach hunreach
+  have hmin_dist : HasMinStarDist2 X Y dstar := by
+    refine ⟨⟨.inl ⟨dstar, by omega⟩, hXd, by dsimp [vslotDist2, slotDist]; omega⟩, ?_⟩
+    intro v hv
+    cases v with
+    | inr j => exact absurd hv (hnoY j)
+    | inl i =>
+      have h1 : dstar ≤ i.val := Classical.byContradiction fun h => hlt i (by omega) hv
+      have h2 : i.val ≤ i_max := Classical.byContradiction fun h => hgt i (by omega) hv
+      dsimp [vslotDist2, slotDist]; omega
   have hblocks' : ∀ {c : Fin q}, (c = c₀ ∨ c = c₁ ∨ c = c₂ ∨ c = c₃) →
-      Blocks2 X Y c → Blocks2 X' Y c := by
-    intro c hc_mem hb
-    have hcol_reached : ∀ u : VSlot mX mY, pairAt X Y u = .col c → Reach2 X Y dstar u := by
-      intro u hu
-      rcases hc_mem with rfl | rfl | rfl | rfl
-      · exact hreach u (Or.inl hu)
-      · exact hreach u (Or.inr (Or.inl hu))
-      · exact hreach u (Or.inr (Or.inr (Or.inl hu)))
-      · exact hreach u (Or.inr (Or.inr (Or.inr hu)))
-    have hno_gap_col : ∀ (s : Nat) (hs : s < mX), mX' ≤ s → s < p₀ → X ⟨s, hs⟩ ≠ .col c := by
-      intro s hs hge hlt0 hsc
-      exact hgap_unreach (.inl ⟨s, hs⟩) ⟨s, hs, rfl, hge, hlt0⟩ (hcol_reached (.inl ⟨s, hs⟩) hsc)
-    rcases hb with ⟨s, hbX⟩ | ⟨s, hbY⟩ | ⟨delta, hbC⟩
-    · rcases hbX.2.2.2 with ⟨j, hj, hj_pair⟩
-      have hj_not_gap : j < mX' ∨ p₀ ≤ j := by
-        apply Classical.byContradiction; intro hnot
-        have hj_lt : j < mX := by omega
-        rcases hj_pair with ⟨hst, _⟩ | ⟨hcol_j, _⟩
-        · exact hno_gap j hj_lt (by omega) (by omega) hst
-        · exact hno_gap_col j hj_lt (by omega) (by omega) hcol_j
-      have hjs_not_gap : j + s < mX' ∨ p₀ ≤ j + s := by
-        apply Classical.byContradiction; intro hnot
-        rcases hj_pair with ⟨_, hcol_js⟩ | ⟨_, hst⟩
-        · exact hno_gap_col (j + s) hj (by omega) (by omega) hcol_js
-        · exact hno_gap (j + s) hj (by omega) (by omega) hst
-      by_cases hjs_lt : j + s < mX'
-      · refine Or.inl ⟨s, hbX.1, by omega, fun k hk => hbX.2.2.1 k (by dsimp [mX'] at *; omega),
-          ⟨j, hjs_lt, hj_pair⟩⟩
-      · rcases hj_not_gap with hj_lo | hj_hi
-        · have hjs_ge_p : p₀ ≤ j + s := by omega
-          by_cases hs_eq : s = p₀
-          · exfalso
-            have heq := hfm₀ j (by omega)
-            have hidx : (⟨j + p₀, by omega⟩ : Fin mX) = ⟨j + s, hj⟩ := Fin.ext (by dsimp; omega)
-            rw [hidx] at heq
-            rcases hj_pair with ⟨h1, h2⟩ | ⟨h1, h2⟩
-            · rw [h1, h2] at heq; exact Sym.star_ne_col heq
-            · rw [h1, h2] at heq; exact Sym.col_ne_star heq
-          · by_cases hs_lt : s < p₀
-            · let s' := p₀ - s
-              refine Or.inl ⟨s', by omega, by dsimp [mX']; omega, ?_, ?_⟩
-              · intro k hk
-                have hk_m : k + s' + s < mX := by dsimp [s', mX'] at *; omega
-                have hrel := hbX.2.2.1 (k + s') hk_m
-                have heq0 := hfm₀ k (by dsimp [s', mX'] at *; omega)
-                have hidx1 : (⟨k + p₀, by omega⟩ : Fin mX) = ⟨k + s' + s, hk_m⟩ :=
-                  Fin.ext (by dsimp [s']; omega)
-                rw [hidx1] at heq0
-                dsimp [X']
-                have hrel1 := hrel.1
-                have hrel2 := hrel.2.1
-                have hrel3 := hrel.2.2
-                rw [← heq0] at hrel2 hrel3
-                refine ⟨hrel2, hrel1, ?_⟩
-                rcases hrel3 with h1 | ⟨h1, h2⟩ | ⟨h1, h2⟩
-                · exact Or.inl h1.symm
-                · exact Or.inr (Or.inr ⟨h2, h1⟩)
-                · exact Or.inr (Or.inl ⟨h2, h1⟩)
-              · refine ⟨j + s - p₀, by omega, ?_⟩
-                have heq0 := hfm₀ (j + s - p₀) (by omega)
-                have hidx : (⟨j + s - p₀ + p₀, by omega⟩ : Fin mX) = ⟨j + s, hj⟩ :=
-                  Fin.ext (by dsimp; omega)
-                rw [hidx] at heq0
-                have hidx2 : (⟨j + s - p₀ + s', by omega⟩ : Fin mX) = ⟨j, by omega⟩ :=
-                  Fin.ext (by dsimp [s']; omega)
-                dsimp [X']; rw [heq0, hidx2]
-                rcases hj_pair with ⟨h1, h2⟩ | ⟨h1, h2⟩
-                · exact Or.inr ⟨h2, h1⟩
-                · exact Or.inl ⟨h2, h1⟩
-            · let s' := s - p₀
-              refine Or.inl ⟨s', by omega, by dsimp [mX']; omega, ?_, ?_⟩
-              · intro k hk
-                have hk_m : k + s < mX := by dsimp [s', mX'] at *; omega
-                have hrel := hbX.2.2.1 k hk_m
-                have heq0 := hfm₀ (k + s') (by dsimp [s', mX'] at *; omega)
-                have hidx1 : (⟨k + s' + p₀, by omega⟩ : Fin mX) = ⟨k + s, hk_m⟩ :=
-                  Fin.ext (by dsimp [s']; omega)
-                rw [hidx1] at heq0
-                dsimp [X']
-                have hrel1 := hrel.1
-                have hrel2 := hrel.2.1
-                have hrel3 := hrel.2.2
-                rw [← heq0] at hrel2 hrel3
-                exact ⟨hrel1, hrel2, hrel3⟩
-              · refine ⟨j, by dsimp [s']; omega, ?_⟩
-                have heq0 := hfm₀ (j + s') (by dsimp [s']; omega)
-                have hidx : (⟨j + s' + p₀, by omega⟩ : Fin mX) = ⟨j + s, hj⟩ :=
-                  Fin.ext (by dsimp [s']; omega)
-                rw [hidx] at heq0
-                dsimp [X']; rw [heq0]
-                exact hj_pair
-        · have hj_m' : j - p₀ + s < mX' := by dsimp [mX']; omega
-          refine Or.inl ⟨s, hbX.1, by omega, ?_, ⟨j - p₀, hj_m', ?_⟩⟩
-          · intro k hk
-            have hk_p : k + p₀ + s < mX := by dsimp [mX'] at *; omega
-            have hrel := hbX.2.2.1 (k + p₀) hk_p
-            have heq1 := hfm₀ k (by dsimp [mX'] at *; omega)
-            have heq2 := hfm₀ (k + s) (by dsimp [mX'] at *; omega)
-            have hidx2 : (⟨k + s + p₀, by omega⟩ : Fin mX) = ⟨k + p₀ + s, hk_p⟩ :=
-              Fin.ext (by dsimp; omega)
-            rw [hidx2] at heq2
-            dsimp [X']; rw [heq1, heq2]; exact hrel
-          · have heq1 := hfm₀ (j - p₀) (by omega)
-            have hidx1 : (⟨j - p₀ + p₀, by omega⟩ : Fin mX) = ⟨j, by omega⟩ := Fin.ext (by dsimp; omega)
-            rw [hidx1] at heq1
-            have heq2 := hfm₀ (j - p₀ + s) (by omega)
-            have hidx2 : (⟨j - p₀ + s + p₀, by omega⟩ : Fin mX) = ⟨j + s, hj⟩ := Fin.ext (by dsimp; omega)
-            rw [hidx2] at heq2
-            dsimp [X']; rw [heq1, heq2]
-            exact hj_pair
-    · rcases blocks1_exists_star hbY with ⟨j, hj⟩
-      exact absurd hj (hnoY j)
-    · rcases hbC.2 with ⟨x, hx, y, hy, hrel, ⟨hxst, hycol⟩ | ⟨_, hyst⟩⟩
-      · have hx_not_gap : x < mX' ∨ p₀ ≤ x := by
-          apply Classical.byContradiction; intro hnot
-          exact hno_gap x hx (by omega) (by omega) hxst
-        rcases hx_not_gap with hx_lo | hx_hi
-        · refine Or.inr (Or.inr ⟨delta, ?_, x, hx_lo, y, hy, hrel, Or.inl ⟨hxst, hycol⟩⟩)
-          intro k hk l hl hkl
-          exact hbC.1 k (by dsimp [mX'] at *; omega) l hl hkl
-        · refine Or.inr (Or.inr ⟨delta - (p₀ : Int), ?_, x - p₀, by dsimp [mX']; omega, y, hy,
-              by omega, Or.inl ⟨?_, hycol⟩⟩)
-          · intro k hk l hl hkl
-            have hrel' := hbC.1 (k + p₀) (by dsimp [mX'] at *; omega) l hl (by omega)
-            have heq0 := hfm₀ k (by dsimp [mX'] at *; omega)
-            dsimp [X']; rw [heq0]
-            exact hrel'
-          · have heq0 := hfm₀ (x - p₀) (by omega)
-            have hidx : (⟨x - p₀ + p₀, by omega⟩ : Fin mX) = ⟨x, hx⟩ := Fin.ext (by dsimp; omega)
-            rw [hidx, hxst] at heq0
-            exact heq0
-      · exact absurd hyst (hnoY ⟨y, hy⟩)
+      Blocks2 X Y c → Blocks2 X' Y c := fun hc_mem hb =>
+    universal_blocks2_transfer hmin_dist hnq' hsconn (Nat.le_refl mX') (by dsimp [mX']; omega)
+      (fun _ _ => rfl)
+      (fun k hk => by
+        dsimp [X', mX']
+        have heq := hfm₀ (mX - p₀ - 1 - k) (by omega)
+        have hidx : (⟨mX - p₀ - 1 - k + p₀, by omega⟩ : Fin mX) = ⟨mX - 1 - k, by omega⟩ :=
+          Fin.ext (by dsimp; omega)
+        rwa [hidx] at heq)
+      hX'_le_Y hX'_le_Y (fun _ _ => rfl) (fun _ _ => rfl)
+      ⟨.inl ⟨dstar, by omega⟩, .inl ⟨i_max, by omega⟩, hXd, hXmax,
+        by dsimp [leftLen, rightLen, mX']; omega⟩
+      (fun u hu => by
+        rcases hc_mem with rfl | rfl | rfl | rfl
+        · exact hreach u (Or.inl hu)
+        · exact hreach u (Or.inr (Or.inl hu))
+        · exact hreach u (Or.inr (Or.inr (Or.inl hu)))
+        · exact hreach u (Or.inr (Or.inr (Or.inr hu)))) hb
   exact ⟨hmX', hX'_le_Y, hd_le_im', him'_hi, hX'd, hX'lt, hX'max, hX'gt, hnq', huvz',
     hsconn', hreach', hunreach',
     hblocks' (Or.inl rfl) hb0, hblocks' (Or.inr (Or.inl rfl)) hb1,
@@ -1174,39 +1031,8 @@ theorem one_sided_X_contract_to_single_star :
     · have hlt_im : dstar < i_max := by omega
       have hsconn1 : ∀ a b : Fin mX, X a = .star → X b = .star → StarConn1 X a b :=
         fun a b ha hb => starConn1_of_noY hnoY (hsconn (.inl a) (.inl b) ha hb)
-      have hne : (⟨dstar, by omega⟩ : Fin mX) ≠ ⟨i_max, by omega⟩ := by
-        intro heq; have hv := congrArg Fin.val heq; dsimp at hv; omega
-      rcases starConn1_has_edge_of_two hne (hsconn1 ⟨dstar, by omega⟩ ⟨i_max, by omega⟩ hXd hXmax) with
-        ⟨p₁, k₁, hp1_pos, hfm₁, hk1_st, hdir₁⟩
-      have hp1_lt : p₁ < mX := by rcases hdir₁ with h1 | h2 <;> dsimp at * <;> omega
-      rcases fullMatch1_X_min_exists ⟨p₁, hp1_pos, hp1_lt, hfm₁⟩ with ⟨p₀, hp0_pos, hp0_lt, hfm₀, hmin⟩
-      have hp₀_ge : dstar + 1 ≤ p₀ := by
-        apply Classical.byContradiction; intro hlt0
-        have heq := hfm₀ (dstar - p₀) (by omega)
-        have hidx : (⟨dstar - p₀ + p₀, by omega⟩ : Fin mX) = ⟨dstar, by omega⟩ := Fin.ext (by dsimp; omega)
-        rw [hidx, hXd] at heq
-        exact hlt ⟨dstar - p₀, by omega⟩ (by dsimp; omega) heq
-      have hp₀_le_im : p₀ ≤ i_max - dstar := by
-        rcases hdir₁ with h1 | h2
-        · dsimp at h1
-          have hk_le : k₁.val ≤ i_max := by
-            apply Classical.byContradiction; intro hgt0
-            exact hgt k₁ (by omega) hk1_st
-          have := hmin p₁ hp1_pos hp1_lt hfm₁
-          omega
-        · dsimp at h2
-          exact absurd hk1_st (hlt k₁ (by omega))
-      have hno_gap : ∀ (s : Nat) (hs : s < mX), mX - p₀ ≤ s → s < p₀ → X ⟨s, hs⟩ ≠ .star := by
-        intro s hs hge hlt0 hst
-        have hsne : (⟨s, hs⟩ : Fin mX) ≠ ⟨i_max, by omega⟩ := by
-          intro heq; have hv := congrArg Fin.val heq; dsimp at hv; omega
-        rcases starConn1_has_edge_of_two hsne (hsconn1 ⟨s, hs⟩ ⟨i_max, by omega⟩ hst hXmax) with
-          ⟨ps, ks, hps_pos, hfms, hks_st, hdirs⟩
-        have hps_lt : ps < mX := by rcases hdirs with h1 | h2 <;> dsimp at * <;> omega
-        have hps_ge := hmin ps hps_pos hps_lt hfms
-        rcases hdirs with h1 | h2
-        · dsimp at h1; omega
-        · dsimp at h2; omega
+      rcases starConn1_min_period_data hlt_im (by omega) hXd hlt hXmax hgt hsconn1 with
+        ⟨p₀, hp0_pos, hp0_lt, hfm₀, hmin, hp₀_ge, hp₀_le_im, hno_gap⟩
       rcases one_sided_X_contract_step hX_le_Y hd1 hmX hlt_im him_hi hnoY hXd hlt hXmax hgt
           hnq huvz hsconn hp0_pos hp0_lt hfm₀ hmin hp₀_ge hp₀_le_im hno_gap
           hreach hunreach hb0 hb1 hb2 hb3 with
@@ -1218,16 +1044,6 @@ theorem one_sided_X_contract_to_single_star :
 
 /-! ### Part 3: `Y`-Only Border Contraction (`rect_Y_contract_to_min`) -/
 
-private theorem fullMatch1_Y_min_exists {mY L q : Nat} {Y : PWord mY q}
-    (h : ∃ p, 0 < p ∧ p ≤ mY - L ∧ FullMatch1 Y p) :
-    ∃ p₀, 0 < p₀ ∧ p₀ ≤ mY - L ∧ FullMatch1 Y p₀ ∧
-      ∀ p, 0 < p → p < mY → FullMatch1 Y p → p₀ ≤ p := by
-  rcases exists_min_nat h with ⟨p₀, ⟨hp0, hp_le, hfm⟩, hmin⟩
-  refine ⟨p₀, hp0, hp_le, hfm, ?_⟩
-  intro p hp0' _ hfm'
-  apply Classical.byContradiction
-  intro hlt
-  exact absurd (hmin p ⟨hp0', by omega, hfm'⟩) hlt
 
 private theorem fullMatchCross_Y_proj_sub {mX mY q pY : Nat}
     {X : PWord mX q} {Y : PWord mY q} {delta : Int}
@@ -1251,20 +1067,6 @@ private theorem fullMatchCross_Y_restrict {mX mY q pY : Nat}
   · intro x hx y hy hrel
     exact hfc.2 x hx y (by omega) hrel
 
-private theorem rect_uvz_cross_range {mX mY q dstar : Nat}
-    {X : PWord mX q} {Y : PWord mY q} {delta : Int}
-    (hd_X : dstar < mX) (hd_Y : dstar < mY)
-    (hnoY : ∀ j : Fin mY, Y j ≠ .star)
-    (hXd : X ⟨dstar, hd_X⟩ = .star)
-    (hfc : FullMatchCross X Y delta) :
-    delta ≤ -((mY - dstar : Nat) : Int) ∨ (dstar : Int) + 1 ≤ delta := by
-  apply Classical.byContradiction
-  intro hno
-  let y : Nat := ((dstar : Int) - delta).toNat
-  have hy : y < mY := by dsimp [y]; omega
-  have heq := hfc.2 dstar hd_X y hy (by dsimp [y]; omega)
-  rw [hXd] at heq
-  exact hnoY ⟨y, hy⟩ heq.symm
 
 private theorem rect_Y_gap_isolated {mX mY q dstar pY : Nat}
     {X : PWord mX q} {Y : PWord mY q}
@@ -1301,7 +1103,7 @@ private theorem rect_Y_gap_isolated {mX mY q dstar pY : Nat}
           (hinv.hstar (.inl ⟨dstar, by omega⟩)).mpr rfl
         have hnoY : ∀ w : Fin mY, Y w ≠ .star := fun w hw => by
           have := (hinv.hstar (.inr w)).mp hw; cases this
-        have hcr := rect_uvz_cross_range (by omega) (by omega) hnoY hXd hfc
+        have hcr := rect_single_star_cross_range (by omega) (by omega) (by omega) (by omega) hnoY hXd hXd hfc
         rcases hcr with hlo | hhi
         · have := ix.isLt; omega
         · have := ix.isLt; omega
@@ -1397,45 +1199,16 @@ private theorem rect_Y_contract_step {mX mY q dstar pY : Nat}
         j₁.val + p = j₂.val → ¬ GapY (.inr j₁) → ¬ GapY (.inr j₂) →
         π (.inr j₁) = π (.inr j₂) ∨ FullMatchEdge X Y' (π (.inr j₁)) (π (.inr j₂)) := by
       intro j₁ j₂ p hp0 hfp hj12 hn1 hn2
-      have hp_ge := hmin p hp0 (by omega) hfp
-      by_cases hp_eq : p = pY
-      · subst p
-        by_cases h1 : j₁.val < mY'
-        · by_cases h2 : j₂.val < mY'
-          · right
-            rw [hπ_Y_lt j₁ h1, hπ_Y_lt j₂ h2]
-            have hfm' : FullMatch1 Y' pY := fun j hj => hfmY j (by dsimp [mY'] at *; omega)
-            exact Or.inr (Or.inl ⟨⟨j₁.val, h1⟩, ⟨j₂.val, h2⟩, pY, hp0, hfm', hj12.symm, Or.inl ⟨rfl, rfl⟩⟩)
-          · left
-            rw [hπ_Y_lt j₁ h1, hπ_Y_hi j₂ (by omega)]
-            congr 1; exact Fin.ext (by dsimp; omega)
-        · have hj1_p : pY ≤ j₁.val := by
-            apply Classical.byContradiction; intro hlt0
-            exact hn1 ⟨j₁.val, j₁.isLt, rfl, by omega, by omega⟩
-          have := j₂.isLt
-          dsimp [mY'] at *; omega
-      · have hp_gt : pY < p := by omega
-        right
-        by_cases h1 : j₁.val < mY'
-        · by_cases h2 : j₂.val < mY'
-          · rw [hπ_Y_lt j₁ h1, hπ_Y_lt j₂ h2]
-            have hfm' : FullMatch1 Y' p := fun j hj => hfp j (by dsimp [mY'] at *; omega)
-            exact Or.inr (Or.inl ⟨⟨j₁.val, h1⟩, ⟨j₂.val, h2⟩, p, hp0, hfm', hj12.symm, Or.inl ⟨rfl, rfl⟩⟩)
-          · have hj2_p : pY ≤ j₂.val := by
-              apply Classical.byContradiction; intro hlt0
-              exact hn2 ⟨j₂.val, j₂.isLt, rfl, by omega, by omega⟩
-            rw [hπ_Y_lt j₁ h1, hπ_Y_hi j₂ (by omega)]
-            have hfm' : FullMatch1 Y' (p - pY) := fullMatch1_X_proj_sub hfmY hp_gt hfp
-            exact Or.inr (Or.inl ⟨⟨j₁.val, h1⟩, ⟨j₂.val - pY, by dsimp [mY']; omega⟩, p - pY, by omega,
-              hfm', by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩)
-        · have hj1_p : pY ≤ j₁.val := by
-            apply Classical.byContradiction; intro hlt0
-            exact hn1 ⟨j₁.val, j₁.isLt, rfl, by omega, by omega⟩
-          have := j₂.isLt
-          rw [hπ_Y_hi j₁ (by omega), hπ_Y_hi j₂ (by dsimp [mY'] at *; omega)]
-          have hfm' : FullMatch1 Y' p := fun j hj => hfp j (by dsimp [mY'] at *; omega)
-          exact Or.inr (Or.inl ⟨⟨j₁.val - pY, by dsimp [mY']; omega⟩, ⟨j₂.val - pY, by dsimp [mY']; omega⟩,
-            p, hp0, hfm', by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩)
+      have hna' : j₁.val < mY - pY ∨ pY ≤ j₁.val := Classical.byContradiction fun h =>
+        hn1 ⟨j₁.val, j₁.isLt, rfl, by omega, by omega⟩
+      have hnb' : j₂.val < mY - pY ∨ pY ≤ j₂.val := Classical.byContradiction fun h =>
+        hn2 ⟨j₂.val, j₂.isLt, rfl, by omega, by omega⟩
+      rcases fullMatch1_contract_edge hpY_lt hfmY hmin j₁.isLt j₂.isLt hp0 hfp hj12 hna' hnb' with
+        ⟨h1', h2', heq | ⟨p', hp', hfm', hadd⟩⟩
+      · exact Or.inl (by dsimp [π, mY'] at heq ⊢; split <;> split <;> (congr 1; exact Fin.ext (by simp_all)))
+      · exact Or.inr (Or.inr (Or.inl ⟨⟨_, h1'⟩, ⟨_, h2'⟩, p', hp', hfm', hadd.symm,
+          Or.inl ⟨by dsimp [π, mY']; split <;> rfl,
+                  by dsimp [π, mY']; split <;> rfl⟩⟩))
     rcases he with ⟨i₁, i₂, p, hp0, hfm, hi, hpair⟩ |
         ⟨j₁, j₂, p, hp0, hfm, hj, hpair⟩ |
         ⟨ix, jy, delta, hfc, hrel, hpair⟩
@@ -1449,7 +1222,7 @@ private theorem rect_Y_contract_step {mX mY q dstar pY : Nat}
         · exact Or.inl heq.symm
         · exact Or.inr (FullMatchEdge.symm he')
     · right
-      have hcr := rect_uvz_cross_range (by omega) (by omega) hnoY hXd hfc
+      have hcr := rect_single_star_cross_range (by omega) (by omega) (by omega) (by omega) hnoY hXd hXd hfc
       have hsub : (∃ (j' : Nat) (hj' : j' < mY'), π (.inr jy) = .inr ⟨j', hj'⟩ ∧
           ((jy.val < mY' ∧ j' = jy.val ∧ FullMatchCross X Y' delta) ∨
            (pY ≤ jy.val ∧ mY' ≤ jy.val ∧ j' = jy.val - pY ∧
@@ -1551,7 +1324,11 @@ theorem rect_Y_contract_to_min :
   | ind mY ih =>
     intro mX q dstar X Y c₀ c₁ c₂ c₃ hinv hb0 hb1 hb2 hb3
     by_cases hper : ∃ p, 0 < p ∧ p ≤ mY - (mX - dstar - 1) ∧ FullMatch1 Y p
-    · rcases fullMatch1_Y_min_exists hper with ⟨pY, hpY_pos, hpY_le, hfmY, hmin⟩
+    · have hmX := hinv.hmX; have hmY := hinv.hmY
+      rcases fullMatch1_V_min_exists (by rcases hper with ⟨p, h1, hle, hf⟩; exact ⟨p, h1, by omega, hf⟩) with
+        ⟨pY, hpY_pos, hpY_lt, hfmY, hmin⟩
+      have hpY_le : pY ≤ mY - (mX - dstar - 1) := by
+        rcases hper with ⟨p, h1, hle, hf⟩; exact Nat.le_trans (hmin p h1 (by omega) hf) hle
       rcases rect_Y_contract_step hinv hpY_pos hpY_le hfmY hmin hb0 hb1 hb2 hb3 with
         ⟨hinv', hb0', hb1', hb2', hb3'⟩
       exact ih (mY - pY) (by omega) X _ hinv' hb0' hb1' hb2' hb3'
@@ -1602,7 +1379,7 @@ private theorem rect_state1_gap_isolated {mX mY q dstar : Nat}
           (hinv.hstar (.inl ⟨dstar, by omega⟩)).mpr rfl
         have hnoY : ∀ w : Fin mY, Y w ≠ .star := fun w hw => by
           have := (hinv.hstar (.inr w)).mp hw; cases this
-        have hcr := rect_single_star_cross_range (by omega) (by omega) (by omega) hnoY hXd hXd hfc
+        have hcr := rect_single_star_cross_range (by omega) (by omega) (by omega) (by omega) hnoY hXd hXd hfc
         rcases hcr with hlo | hhi
         · have := ix.isLt; omega
         · have := ix.isLt; omega
@@ -1785,7 +1562,7 @@ theorem rect_state1_reduce_to_square {mX mY q dstar : Nat} {X : PWord mX q} {Y :
           p', hp'_pos, hfm', by dsimp [p']; omega, Or.inr ⟨rfl, rfl⟩⟩)
     · have hXd : X ⟨dstar, by omega⟩ = .star :=
         (hinv.hstar (.inl ⟨dstar, by omega⟩)).mpr rfl
-      have hcr := rect_single_star_cross_range (by omega) (by omega) (by omega) hnoY hXd hXd hfc
+      have hcr := rect_single_star_cross_range (by omega) (by omega) (by omega) (by omega) hnoY hXd hXd hfc
       rcases hcr with hlo | hhi
       · have hjy_hi : mY - dstar - 1 ≤ jy.val := by have := ix.isLt; omega
         have hπy : π (.inr jy) = .inr ⟨jy.val - (mY - mX), by omega⟩ :=

@@ -16,110 +16,12 @@
 -/
 import WordOverlapProofs.Pair.VisibilityBridge
 import WordOverlapProofs.Pair.UniversalPush
+import WordOverlapProofs.Pair.BorderProj
+import WordOverlapProofs.Pair.BlocksTransfer
 
 namespace WordOverlapProofs.Pair
 
-/-! ### Part 1: Single-Word Connectivity, Reversal, and Degree-0 Isolation -/
-
-/-- Same-symbol path in `G_{F(W)}` keeping `W _ = sym` at every step. -/
-inductive SymPath1 {m q : Nat} (W : PWord m q) (sym : Sym q) (u₀ : Fin m) : Fin m → Prop where
-  | refl : W u₀ = sym → SymPath1 W sym u₀ u₀
-  | stepRight {u : Fin m} (p : Nat) (hp0 : 0 < p) (hfm : FullMatch1 W p) (hb : u.val + p < m) :
-      SymPath1 W sym u₀ u → W ⟨u.val + p, hb⟩ = sym → SymPath1 W sym u₀ ⟨u.val + p, hb⟩
-  | stepLeft {u : Fin m} (p : Nat) (hp0 : 0 < p) (hfm : FullMatch1 W p) (hb : p ≤ u.val) :
-      SymPath1 W sym u₀ u → W ⟨u.val - p, by omega⟩ = sym → SymPath1 W sym u₀ ⟨u.val - p, by omega⟩
-
-theorem symPath1_trans {m q : Nat} {W : PWord m q} {sym : Sym q} {u v w : Fin m}
-    (h1 : SymPath1 W sym u v) (h2 : SymPath1 W sym v w) : SymPath1 W sym u w := by
-  induction h2 with
-  | refl _ => exact h1
-  | stepRight p hp0 hfm hb _ hw ih => exact SymPath1.stepRight p hp0 hfm hb ih hw
-  | stepLeft p hp0 hfm hb _ hw ih => exact SymPath1.stepLeft p hp0 hfm hb ih hw
-
-theorem symPath1_symm {m q : Nat} {W : PWord m q} {sym : Sym q} {u v : Fin m}
-    (h : SymPath1 W sym u v) : SymPath1 W sym v u := by
-  induction h with
-  | refl hu => exact SymPath1.refl hu
-  | @stepRight a p hp0 hfm hb _ hw ih =>
-    have ha : W a = sym := (hfm a.val hb).trans hw
-    have heq : (⟨(a.val + p) - p, by omega⟩ : Fin m) = a := Fin.ext (by dsimp; omega)
-    have hstep := SymPath1.stepLeft p hp0 hfm (u := ⟨a.val + p, hb⟩) (by dsimp; omega)
-      (SymPath1.refl hw) (by rw [heq]; exact ha)
-    rw [heq] at hstep
-    exact symPath1_trans hstep ih
-  | @stepLeft a p hp0 hfm hb _ hw ih =>
-    have hidx : (⟨a.val - p + p, by omega⟩ : Fin m) = a := Fin.ext (by dsimp; omega)
-    have ha : W a = sym := by
-      have := hfm (a.val - p) (by omega); rw [hidx] at this; exact this.symm.trans hw
-    have hstep := SymPath1.stepRight p hp0 hfm (u := ⟨a.val - p, by omega⟩) (by dsimp; omega)
-      (SymPath1.refl hw) (by rw [hidx]; exact ha)
-    rw [hidx] at hstep
-    exact symPath1_trans hstep ih
-
-theorem symPath1_dst_eq {m q : Nat} {W : PWord m q} {sym : Sym q} {u v : Fin m}
-    (h : SymPath1 W sym u v) : W v = sym := by
-  induction h with
-  | refl hu => exact hu
-  | stepRight _ _ _ _ _ hw _ => exact hw
-  | stepLeft _ _ _ _ _ hw _ => exact hw
-
-/-- Single-word `*`-connectivity in `G_{F(X)}`. -/
-abbrev StarConn1 {m q : Nat} (X : PWord m q) : Fin m → Fin m → Prop :=
-  SymPath1 X .star
-
-/-- Single-word colour-`c` connectivity in `G_{F(X)}`. -/
-abbrev ColorConn1 {m q : Nat} (X : PWord m q) (c : Fin q) : Fin m → Fin m → Prop :=
-  SymPath1 X (.col c)
-
-theorem reach1_of_symPath1 {m q dstar : Nat} {W : PWord m q} {sym : Sym q} {u v : Fin m}
-    (hru : Reach1 W dstar u) (hnq : sym ≠ .qmark) (hp : SymPath1 W sym u v) :
-    Reach1 W dstar v := by
-  induction hp with
-  | refl _ => exact hru
-  | stepRight p hp0 hfm hb _ hw ih =>
-    exact Reach1.stepRight _ p hp0 hfm hb ih (by rw [hw]; exact hnq)
-  | stepLeft p hp0 hfm hb _ hw ih =>
-    exact Reach1.stepLeft _ p hp0 hfm hb ih (by rw [hw]; exact hnq)
-
-theorem starConn1_to_starConn {mX mY q : Nat} {X : PWord mX q} (Y : PWord mY q)
-    {i₁ i₂ : Fin mX} (hc : StarConn1 X i₁ i₂) :
-    StarConn X Y (.inl i₁) (.inl i₂) := by
-  induction hc with
-  | refl hu => exact StarConn.refl (.inl i₁) hu
-  | @stepRight a p hp0 hfm hb _ hw ih =>
-    exact StarConn.step ih (Or.inl ⟨a, ⟨a.val + p, hb⟩, p, hp0, hfm, rfl, Or.inl ⟨rfl, rfl⟩⟩) hw
-  | @stepLeft a p hp0 hfm hb _ hw ih =>
-    exact StarConn.step ih
-      (Or.inl ⟨⟨a.val - p, by omega⟩, a, p, hp0, hfm, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩) hw
-
-theorem symPath1_ne_of_deg0 {m q : Nat} {W : PWord m q} {sym : Sym q} {u v : Fin m}
-    (hdeg : ∀ p, 0 < p → FullMatch1 W p → ¬ (u.val + p < m) ∧ ¬ (p ≤ u.val))
-    (hp : SymPath1 W sym u v) : v = u := by
-  suffices ∀ {w : Fin m}, SymPath1 W sym v w → w = u → v = u from this (symPath1_symm hp) rfl
-  intro w hw hwu
-  induction hw with
-  | refl _ => exact hwu
-  | @stepRight a p hp0 hfm hb _ _ _ =>
-    have hv := congrArg Fin.val hwu; dsimp at hv
-    exact False.elim ((hdeg p hp0 hfm).2 (by omega))
-  | @stepLeft a p hp0 hfm hb _ _ _ =>
-    have hv := congrArg Fin.val hwu; dsimp at hv
-    exact False.elim ((hdeg p hp0 hfm).1 (by omega))
-
-theorem reach1_gt_dstar_not_deg0 {m q dstar : Nat} {W : PWord m q} {u : Fin m}
-    (hgt : dstar < slotDist m u)
-    (hdeg : ∀ p, 0 < p → FullMatch1 W p → ¬ (u.val + p < m) ∧ ¬ (p ≤ u.val)) :
-    ¬ Reach1 W dstar u := by
-  intro hr
-  cases hr with
-  | shell _ _ hle => omega
-  | @stepRight a p hp0 hfm hb _ _ => exact (hdeg p hp0 hfm).2 (by dsimp; omega)
-  | @stepLeft a p hp0 hfm hb _ _ => exact (hdeg p hp0 hfm).1 (by dsimp; omega)
-
-/-- Full-match period invariance under reversal. -/
-theorem fullMatch1_reverse {m q p : Nat} {X : PWord m q} (hfm : FullMatch1 X p) :
-    FullMatch1 X.reverse p :=
-  hfm.reverse
+/-! ### Part 1: Split-Word Visibility Invariant and Degree-0 Isolation -/
 
 /-- Split-word visibility invariant (when `*` lies purely inside `X`, with both `X` and `Y`
     `?`-free and internally visible). -/
@@ -205,261 +107,7 @@ theorem isolated_slot_unique_Y {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord
     (hinv.reachY j) (hinv.noQmark (.inr j))
     (fun c h0 h1 h2 h3 hj hnr => hinv.unreachY c h0 h1 h2 h3 j hj hnr)
 
-/-! ### Part 2: Border-Projection Lemmas (Fine–Wilf Lifting) -/
-
-theorem no_step_outside_dom {m p₀ m' q : Nat} {X : PWord m q}
-    (hm' : m' = m - p₀)
-    (hmin_p : ∀ p, 0 < p → p < m → FullMatch1 X p → p₀ ≤ p)
-    {u : Fin m} (hge : m' ≤ u.val) (hlt : u.val < p₀) :
-    ∀ p, 0 < p → FullMatch1 X p → ¬ (u.val + p < m) ∧ ¬ (p ≤ u.val) := by
-  intro p hp0 hfm
-  constructor <;> intro h <;> have := hmin_p p hp0 (by omega) hfm <;> omega
-
-private theorem symPath1_step_walk_right {m q p₀ : Nat} {B : PWord m q} {sym : Sym q}
-    (hp₀_pos : 0 < p₀) (hBfm : FullMatch1 B p₀) :
-    ∀ (k x : Nat) (hx : x + k * p₀ < m) {x₀ : Fin m},
-      SymPath1 B sym x₀ ⟨x, by omega⟩ →
-      SymPath1 B sym x₀ ⟨x + k * p₀, hx⟩ := by
-  intro k
-  induction k with
-  | zero => intro x hx x₀ hx₀; simpa using hx₀
-  | succ k ih =>
-    intro x hx x₀ hx₀
-    have hk_add : (k + 1) * p₀ = k * p₀ + p₀ := Nat.succ_mul k p₀
-    have hx_add : x + k * p₀ + p₀ < m := by rw [Nat.add_assoc, ← hk_add]; exact hx
-    have hprev := ih x (by omega) hx₀
-    have hsym_next : B ⟨x + k * p₀ + p₀, hx_add⟩ = sym :=
-      (hBfm (x + k * p₀) hx_add).symm.trans (symPath1_dst_eq hprev)
-    have hstep := SymPath1.stepRight (u := ⟨x + k * p₀, by omega⟩) p₀ hp₀_pos hBfm hx_add hprev hsym_next
-    rwa [show (⟨x + (k + 1) * p₀, hx⟩ : Fin m) = ⟨x + k * p₀ + p₀, hx_add⟩ from
-      Fin.ext (by dsimp; rw [hk_add]; omega)]
-
-private theorem border_proj_stepRight {m p₀ m' q : Nat} {X : PWord m q}
-    (hp₀_pos : 0 < p₀) (hp₀_lt : p₀ < m) (hp₀ : FullMatch1 X p₀)
-    (hmin_p : ∀ p, 0 < p → p < m → FullMatch1 X p → p₀ ≤ p)
-    (hm' : m' = m - p₀) :
-    let B : PWord m' q := fun i => X ⟨i.val, by omega⟩
-    let pi : (w : Fin m) → (w.val < m' ∨ p₀ ≤ w.val) → Fin m' :=
-      fun w _ => ⟨if w.val < m' then w.val else w.val - p₀, by split <;> omega⟩
-    ∀ {sym : Sym q} {b : Fin m} {p : Nat} (_hp0 : 0 < p) (_hfm : FullMatch1 X p) (hb : b.val + p < m)
-      (hb_ok : b.val < m' ∨ p₀ ≤ b.val) (hsum_ok : b.val + p < m' ∨ p₀ ≤ b.val + p),
-      X b = sym → SymPath1 B sym (pi b hb_ok) (pi ⟨b.val + p, hb⟩ hsum_ok) := by
-  intro B pi sym b p hp0 hfm hb hb_ok hsum_ok hbs
-  have hBfm : FullMatch1 B p₀ := fun j hj => hp₀ j (by omega)
-  have hpi_eq : ∀ (w : Fin m) (hw : w.val < m' ∨ p₀ ≤ w.val), B (pi w hw) = X w := by
-    intro w hw; dsimp [B, pi]; split
-    · rfl
-    · have heq := hp₀ (w.val - p₀) (by omega)
-      rw [show (⟨(w.val - p₀) + p₀, by omega⟩ : Fin m) = w from Fin.ext (by dsimp; omega)] at heq
-      exact heq
-  have hrefl : SymPath1 B sym (pi b hb_ok) (pi b hb_ok) := SymPath1.refl (by rw [hpi_eq b hb_ok]; exact hbs)
-  have hp_ge : p₀ ≤ p := hmin_p p hp0 (by omega) hfm
-  have hb_lt : b.val < m' := by rcases hb_ok with h | h <;> omega
-  have hpi_b : pi b hb_ok = ⟨b.val, hb_lt⟩ := Fin.ext (by dsimp [pi]; simp [hb_lt])
-  by_cases hp_eq : p = p₀
-  · by_cases hsum_lt : b.val + p < m'
-    · have hbp₀ : b.val + p₀ < m' := by omega
-      have hpi_s : pi ⟨b.val + p, hb⟩ hsum_ok = ⟨b.val + p₀, hbp₀⟩ :=
-        Fin.ext (by dsimp [pi]; simp [hsum_lt]; omega)
-      rw [hpi_s, hpi_b]; rw [hpi_b] at hrefl
-      exact SymPath1.stepRight p₀ hp₀_pos hBfm hbp₀ hrefl
-        (by rw [show B ⟨b.val + p₀, hbp₀⟩ = X b from (hBfm b.val hbp₀).symm.trans (by
-          change X ⟨b.val, _⟩ = X b; rfl)]; exact hbs)
-    · have hpi_s : pi ⟨b.val + p, hb⟩ hsum_ok = pi b hb_ok :=
-        Fin.ext (by dsimp [pi]; simp [hsum_lt, hb_lt]; omega)
-      rw [hpi_s]; exact hrefl
-  · have hp_gt : p₀ < p := by omega
-    by_cases hp_le_m' : p ≤ m'
-    · have hfw := fullMatch1_fine_wilf hp₀ hfm hp₀_pos hp0
-        (by have := Nat.le_of_dvd hp₀_pos (Nat.gcd_dvd_left p₀ p); omega)
-      have hgcd_eq : Nat.gcd p₀ p = p₀ := by
-        have h1 := Nat.gcd_pos_of_pos_left p hp₀_pos
-        have h4 := Nat.le_of_dvd hp₀_pos (Nat.gcd_dvd_left p₀ p)
-        have h3 := hmin_p (Nat.gcd p₀ p) h1 (by omega) hfw
-        omega
-      rcases (hgcd_eq ▸ Nat.gcd_dvd_right p₀ p) with ⟨k, hpk⟩
-      have hpk' : k * p₀ = p := by rw [Nat.mul_comm]; exact hpk.symm
-      rw [hpi_b] at hrefl
-      by_cases hsum_lt : b.val + p < m'
-      · have hw := symPath1_step_walk_right hp₀_pos hBfm k b.val (by omega) hrefl
-        rw [show pi ⟨b.val + p, hb⟩ hsum_ok = ⟨b.val + k * p₀, by omega⟩ from
-          Fin.ext (by dsimp [pi]; simp [hsum_lt, hpk'])]
-        rw [hpi_b]; exact hw
-      · have hk1 : (k - 1) * p₀ + p₀ = p := by
-          rw [← hpk']; cases k with | zero => omega | succ k' => simp [Nat.succ_mul]
-        have hw := symPath1_step_walk_right hp₀_pos hBfm (k - 1) b.val (by omega) hrefl
-        rw [show pi ⟨b.val + p, hb⟩ hsum_ok = ⟨b.val + (k - 1) * p₀, by omega⟩ from
-          Fin.ext (by dsimp [pi]; simp [hsum_lt]; omega)]
-        rw [hpi_b]; exact hw
-    · have hBfm_sub : FullMatch1 B (p - p₀) := by
-        intro j hj
-        have heq1 := hfm j (by omega)
-        have heq2 := hp₀ (j + (p - p₀)) (by omega)
-        rw [show (⟨j + (p - p₀) + p₀, by omega⟩ : Fin m) = ⟨j + p, by omega⟩ from
-          Fin.ext (by dsimp; omega)] at heq2
-        exact heq1.trans heq2.symm
-      rw [hpi_b] at hrefl
-      have hsum_s : b.val + (p - p₀) < m' := by omega
-      rw [show pi ⟨b.val + p, hb⟩ hsum_ok = ⟨b.val + (p - p₀), hsum_s⟩ from
-        Fin.ext (by dsimp [pi]; simp [show ¬(b.val + p < m') by omega]; omega)]
-      rw [hpi_b]
-      exact SymPath1.stepRight (p - p₀) (by omega) hBfm_sub hsum_s hrefl
-        ((hBfm_sub b.val hsum_s).symm.trans (by
-          change X ⟨b.val, _⟩ = sym; exact hbs))
-
-theorem border_proj_symPath1 {m p₀ m' q : Nat} {X : PWord m q}
-    (hp₀_pos : 0 < p₀) (hp₀_lt : p₀ < m) (hp₀ : FullMatch1 X p₀)
-    (hmin_p : ∀ p, 0 < p → p < m → FullMatch1 X p → p₀ ≤ p)
-    (hm' : m' = m - p₀) :
-    let B : PWord m' q := fun i => X ⟨i.val, by omega⟩
-    ∀ {sym : Sym q} {u v : Fin m}, SymPath1 X sym u v →
-      ∀ (hu_ok : u.val < m' ∨ p₀ ≤ u.val) (hv_ok : v.val < m' ∨ p₀ ≤ v.val),
-        SymPath1 B sym
-          ⟨if u.val < m' then u.val else u.val - p₀, by split <;> omega⟩
-          ⟨if v.val < m' then v.val else v.val - p₀, by split <;> omega⟩ := by
-  intro B sym u v hp
-  have hpi_eq : ∀ (w : Fin m), (w.val < m' ∨ p₀ ≤ w.val) →
-      B ⟨if w.val < m' then w.val else w.val - p₀, by split <;> omega⟩ = X w := by
-    intro w hw; dsimp [B]; split
-    · rfl
-    · have heq := hp₀ (w.val - p₀) (by omega)
-      rw [show (⟨(w.val - p₀) + p₀, by omega⟩ : Fin m) = w from Fin.ext (by dsimp; omega)] at heq
-      exact heq
-  induction hp with
-  | refl ha =>
-    intro ha_ok _; exact SymPath1.refl (by rw [hpi_eq u ha_ok]; exact ha)
-  | @stepRight b p hp0 hfm hb _ hws ih =>
-    intro ha_ok hsum_ok
-    have hb_ok : b.val < m' ∨ p₀ ≤ b.val := by
-      by_cases h1 : b.val < m'
-      · exact Or.inl h1
-      · by_cases h2 : b.val < p₀
-        · exact absurd hb (no_step_outside_dom hm' hmin_p (by omega) h2 p hp0 hfm).1
-        · exact Or.inr (by omega)
-    have hpath_b := ih ha_ok hb_ok
-    have hbs : X b = sym := (hfm b.val hb).trans hws
-    exact symPath1_trans hpath_b
-      (border_proj_stepRight hp₀_pos hp₀_lt hp₀ hmin_p hm' hp0 hfm hb hb_ok hsum_ok hbs)
-  | @stepLeft b p hp0 hfm hb _ hws ih =>
-    intro ha_ok hdiff_ok
-    have hb_ok : b.val < m' ∨ p₀ ≤ b.val := by
-      by_cases h1 : b.val < m'
-      · exact Or.inl h1
-      · by_cases h2 : b.val < p₀
-        · exact absurd hb (no_step_outside_dom hm' hmin_p (by omega) h2 p hp0 hfm).2
-        · exact Or.inr (by omega)
-    have hpath_b := ih ha_ok hb_ok
-    have hstep := border_proj_stepRight (b := ⟨b.val - p, by omega⟩)
-      hp₀_pos hp₀_lt hp₀ hmin_p hm' hp0 hfm (by dsimp; omega) hdiff_ok
-      (by dsimp; rwa [Nat.sub_add_cancel hb]) hws
-    have hidx : (⟨if (⟨b.val - p, by omega⟩ : Fin m).val + p < m' then (⟨b.val - p, by omega⟩ : Fin m).val + p
-          else (⟨b.val - p, by omega⟩ : Fin m).val + p - p₀,
-        by split <;> (dsimp at *; omega)⟩ : Fin m') =
-        ⟨if b.val < m' then b.val else b.val - p₀, by split <;> omega⟩ :=
-      Fin.ext (by dsimp; by_cases hlt : b.val < m' <;> simp [Nat.sub_add_cancel hb, hlt])
-    dsimp at hstep
-    rw [hidx] at hstep
-    exact symPath1_trans hpath_b (symPath1_symm hstep)
-
-private theorem border_proj_symPath1_prefix {m p₀ m' q : Nat} {X : PWord m q}
-    (hp₀_pos : 0 < p₀) (hp₀_lt : p₀ < m) (hp₀ : FullMatch1 X p₀)
-    (hmin_p : ∀ p, 0 < p → p < m → FullMatch1 X p → p₀ ≤ p)
-    (hm' : m' = m - p₀) {sym : Sym q} {i₁ i₂ : Fin m'}
-    (hc : SymPath1 X sym ⟨i₁.val, by omega⟩ ⟨i₂.val, by omega⟩) :
-    SymPath1 (fun i : Fin m' => X ⟨i.val, by omega⟩) sym i₁ i₂ := by
-  have hbp := border_proj_symPath1 hp₀_pos hp₀_lt hp₀ hmin_p hm' hc (Or.inl i₁.isLt) (Or.inl i₂.isLt)
-  rwa [show (⟨if i₁.val < m' then i₁.val else i₁.val - p₀, by split <;> omega⟩ : Fin m') = i₁ from
-        Fin.ext (by simp [i₁.isLt]),
-       show (⟨if i₂.val < m' then i₂.val else i₂.val - p₀, by split <;> omega⟩ : Fin m') = i₂ from
-        Fin.ext (by simp [i₂.isLt])] at hbp
-
-private theorem reach1_to_symPath1 {m q dstar : Nat} {X : PWord m q} {u : Fin m}
-    (hr : Reach1 X dstar u) :
-    ∃ w : Fin m, X w ≠ .qmark ∧ slotDist m w ≤ dstar ∧ SymPath1 X (X u) w u := by
-  induction hr with
-  | shell a hnq hle => exact ⟨a, hnq, hle, SymPath1.refl rfl⟩
-  | @stepRight a p hp0 hfm hb _ _ ih =>
-    rcases ih with ⟨w, hwnq, hwle, hpath⟩
-    rw [hfm a.val hb] at hpath
-    exact ⟨w, hwnq, hwle, SymPath1.stepRight p hp0 hfm hb hpath rfl⟩
-  | @stepLeft a p hp0 hfm hb _ _ ih =>
-    rcases ih with ⟨w, hwnq, hwle, hpath⟩
-    have ha_eq : X a = X ⟨a.val - p, by omega⟩ := by
-      have heq := hfm (a.val - p) (by omega)
-      rw [show (⟨a.val - p + p, by omega⟩ : Fin m) = a from Fin.ext (by dsimp; omega)] at heq
-      exact heq.symm
-    rw [ha_eq] at hpath
-    exact ⟨w, hwnq, hwle, SymPath1.stepLeft p hp0 hfm hb hpath rfl⟩
-
-private theorem border_proj_reach1_prefix {m p₀ m' q dstar : Nat} {X : PWord m q}
-    (hp₀_pos : 0 < p₀) (hp₀_lt : p₀ < m) (hp₀ : FullMatch1 X p₀)
-    (hmin_p : ∀ p, 0 < p → p < m → FullMatch1 X p → p₀ ≤ p)
-    (hm' : m' = m - p₀) (hmd : dstar + 2 ≤ m')
-    {i : Fin m'} (hr : Reach1 X dstar ⟨i.val, by omega⟩) :
-    Reach1 (fun j : Fin m' => X ⟨j.val, by omega⟩) dstar i := by
-  let B : PWord m' q := fun j => X ⟨j.val, by omega⟩
-  rcases reach1_to_symPath1 hr with ⟨w, hwnq, hwle, hpath⟩
-  have hw_ok : w.val < m' ∨ p₀ ≤ w.val := by dsimp [slotDist] at hwle; omega
-  have hpB := border_proj_symPath1 hp₀_pos hp₀_lt hp₀ hmin_p hm' hpath hw_ok (Or.inl i.isLt)
-  rw [show (⟨if i.val < m' then i.val else i.val - p₀, by split <;> omega⟩ : Fin m') = i from
-    Fin.ext (by simp [i.isLt])] at hpB
-  have hwB : B ⟨if w.val < m' then w.val else w.val - p₀, by split <;> omega⟩ = X w := by
-    dsimp [B]; split
-    · rfl
-    · have heq := hp₀ (w.val - p₀) (by omega)
-      rw [show (⟨(w.val - p₀) + p₀, by omega⟩ : Fin m) = w from Fin.ext (by dsimp; omega)] at heq
-      exact heq
-  have hB_shell : Reach1 B dstar ⟨if w.val < m' then w.val else w.val - p₀, by split <;> omega⟩ :=
-    Reach1.shell _ (by rw [hwB]; exact hwnq) (by split <;> (dsimp [slotDist] at hwle ⊢; omega))
-  have hsym_nq : X ⟨i.val, by omega⟩ ≠ .qmark := fun hq =>
-    hwnq (by have := symPath1_dst_eq (symPath1_symm hpath); rwa [hq] at this)
-  exact reach1_of_symPath1 hB_shell hsym_nq hpB
-
-private theorem border_preserves_hasMinStarDist1 {m p₀ m' q dstar : Nat} {X : PWord m q}
-    (hp₀ : FullMatch1 X p₀) (hm' : m' = m - p₀)
-    (hmd : 2 * dstar + 1 ≤ m') (hpd : p₀ ≤ m - dstar - 2)
-    (hmin : HasMinStarDist1 X dstar) :
-    HasMinStarDist1 (fun i : Fin m' => X ⟨i.val, by omega⟩) dstar := by
-  let B : PWord m' q := fun i => X ⟨i.val, by omega⟩
-  constructor
-  · rcases hmin.1 with ⟨u, hust, hud⟩
-    have hcases : u.val = dstar ∨ u.val = m - 1 - dstar := by dsimp [slotDist] at hud; omega
-    rcases hcases with huL | huR
-    · exact ⟨⟨dstar, by omega⟩,
-        by change X ⟨dstar, _⟩ = .star; rw [show (⟨dstar, by omega⟩ : Fin m) = u from Fin.ext huL.symm]; exact hust,
-        by dsimp [slotDist]; omega⟩
-    · refine ⟨⟨u.val - p₀, by omega⟩, ?_, by dsimp [slotDist]; omega⟩
-      have heq := hp₀ (u.val - p₀) (by omega)
-      rw [show (⟨(u.val - p₀) + p₀, by omega⟩ : Fin m) = u from Fin.ext (by dsimp; omega)] at heq
-      change X ⟨u.val - p₀, _⟩ = .star; rw [heq]; exact hust
-  · intro v hv
-    have hd1 := hmin.2 ⟨v.val, by omega⟩ hv
-    have heq := hp₀ v.val (by omega); dsimp [B] at hv; rw [hv] at heq
-    have hd2 := hmin.2 ⟨v.val + p₀, by omega⟩ heq.symm
-    dsimp [slotDist] at hd1 hd2 ⊢; omega
-
-/-! ### Part 3: Contraction of `SplitVisInv` and `Blocks2` Under `X → B_X` and `Y → B_Y` -/
-
-private theorem min_period_len_ge {m q dstar p : Nat} {X : PWord m q}
-    (hmin : HasMinStarDist1 X dstar) (hp_lt : p < m - dstar - 1) (hfm : FullMatch1 X p) :
-    2 * dstar + 1 ≤ m - p :=
-  Classical.byContradiction fun hlt => by
-    rcases hmin.1 with ⟨u, hust, hud⟩
-    have hcases : u.val = dstar ∨ u.val = m - 1 - dstar := by dsimp [slotDist] at hud; omega
-    rcases hcases with huL | huR
-    · have hright := hfm u.val (by omega); rw [hust] at hright
-      have hd := hmin.2 ⟨u.val + p, by omega⟩ hright.symm; dsimp [slotDist] at hd; omega
-    · have hleft := hfm (u.val - p) (by omega)
-      rw [show (⟨(u.val - p) + p, by omega⟩ : Fin m) = u from Fin.ext (by dsimp; omega), hust] at hleft
-      have hd := hmin.2 ⟨u.val - p, by omega⟩ hleft; dsimp [slotDist] at hd; omega
-
-private theorem fullMatch1_min_exists {m q : Nat} {X : PWord m q}
-    (hex : ∃ p, 0 < p ∧ p < m ∧ FullMatch1 X p) :
-    ∃ p₀, 0 < p₀ ∧ p₀ < m ∧ FullMatch1 X p₀ ∧
-      ∀ p, 0 < p → p < m → FullMatch1 X p → p₀ ≤ p := by
-  rcases exists_min_nat (P := fun p => 0 < p ∧ p < m ∧ FullMatch1 X p) hex with
-    ⟨p₀, ⟨hp0, hpm, hfm⟩, hmin⟩
-  exact ⟨p₀, hp0, hpm, hfm, fun p h1 h2 h3 => hmin p ⟨h1, h2, h3⟩⟩
+/-! ### Part 2: Contraction of `SplitVisInv` and `Blocks2` Under `X → B_X` and `Y → B_Y` -/
 
 private theorem contractX_splitVisInv {mX mY q dstar p₀ : Nat}
     {X : PWord mX q} {Y : PWord mY q} {c₀ c₁ c₂ c₃ : Fin q}
@@ -493,76 +141,20 @@ private theorem contractX_blocks1 {mX mY q dstar p₀ s : Nat}
     (hmin_p : ∀ p, 0 < p → p < mX → FullMatch1 X p → p₀ ≤ p)
     (hmd : dstar + 2 ≤ mX - p₀) (hpd : p₀ ≤ mX - dstar - 2)
     (hb : Blocks1 X c s) :
-    ∃ s', Blocks1 (fun i : Fin (mX - p₀) => X ⟨i.val, by omega⟩) c s' := by
-  let m' := mX - p₀
-  let B : PWord m' q := fun i => X ⟨i.val, by omega⟩
-  have hsm : s < mX := hb.2.1
-  have hne_p₀ : s ≠ p₀ := by
-    rintro rfl
-    rcases hb.2.2.2 with ⟨j, hj, ⟨hst, hcol⟩ | ⟨hcol, hst⟩⟩
-    · exact Sym.star_ne_col (hst.symm.trans ((hp₀ j hj).trans hcol))
-    · exact Sym.col_ne_star (hcol.symm.trans ((hp₀ j hj).trans hst))
-  by_cases hs_gt : p₀ < s
-  · have hshift : ∀ (j : Nat) (hj : j + (s - p₀) < m'), B ⟨j + (s - p₀), hj⟩ = X ⟨j + s, by omega⟩ := by
-      intro j hj
-      have h1 := hp₀ (j + (s - p₀)) (by omega)
-      rwa [show (⟨j + (s - p₀) + p₀, by omega⟩ : Fin mX) = ⟨j + s, by omega⟩ from
-        Fin.ext (by dsimp; omega)] at h1
-    refine ⟨s - p₀, by omega, by omega,
-      fun j hj => by simpa [B, hshift j hj] using hb.2.2.1 j (by omega),
-      let ⟨j, hj, hw⟩ := hb.2.2.2; ⟨j, by omega, by simpa [B, hshift j (by omega)] using hw⟩⟩
-  · have hs_lt : s < p₀ := by omega
-    have hm'_ge_p₀ : p₀ ≤ m' := Classical.byContradiction fun hlt => by
-      let v : Fin mX := ⟨m', by omega⟩
-      have huniq := isolated_slot_unique_X hinv (i := v) (by dsimp [slotDist, v]; omega)
-        (no_step_outside_dom (rfl : m' = mX - p₀) hmin_p (by dsimp [v]; omega) (by dsimp [v]; omega))
-      have hrel := blocks1_pair_rel hb (j := m') (by omega)
-      rcases hrel with heq | ⟨hst, _⟩ | ⟨hcol, _⟩
-      · have hv2 := congrArg Fin.val (huniq.2.2.2.2.2.2 ⟨m' + s, by omega⟩ heq.symm)
-        have := hb.1; dsimp [v] at hv2; omega
-      · exact absurd hst huniq.1
-      · rcases hc_mem with rfl | rfl | rfl | rfl
-        · exact huniq.2.1 hcol
-        · exact huniq.2.2.1 hcol
-        · exact huniq.2.2.2.1 hcol
-        · exact huniq.2.2.2.2.1 hcol
-    rcases hb.2.2.2 with ⟨u, hu, huw⟩
-    let r := u % p₀
-    have hr_lt : r < p₀ := Nat.mod_lt u hp₀_pos
-    have hr_m' : r < m' := by omega
-    have hX_u_r : X ⟨u, by omega⟩ = X ⟨r, by omega⟩ :=
-      Sym.toFin_injective (hasPeriod_eq_of_mod_eq ((fullMatch1_iff_hasPeriod X p₀).mp hp₀)
-        ⟨u, by omega⟩ ⟨r, by omega⟩ (by simp [r, Nat.mod_eq_of_lt hr_lt]))
-    have hX_us_rs : X ⟨u + s, hu⟩ = X ⟨r + s, by omega⟩ :=
-      Sym.toFin_injective (hasPeriod_eq_of_mod_eq ((fullMatch1_iff_hasPeriod X p₀).mp hp₀)
-        ⟨u + s, hu⟩ ⟨r + s, by omega⟩ (Nat.mod_add_mod u p₀ s).symm)
-    by_cases hrs_lt : r + s < m'
-    · exact ⟨s, hb.1, by omega, fun j hj => hb.2.2.1 j (by omega),
-        ⟨r, hrs_lt, by dsimp [B]; rw [← hX_u_r, ← hX_us_rs]; exact huw⟩⟩
-    · refine ⟨p₀ - s, by omega, by omega, ?_, ?_⟩
-      · intro j hj
-        have hrel := hb.2.2.1 (j + (p₀ - s)) (by omega)
-        rw [show (⟨j + (p₀ - s) + s, by omega⟩ : Fin mX) = ⟨j + p₀, by omega⟩ from
-          Fin.ext (by dsimp; omega)] at hrel
-        dsimp [B]; rw [hp₀ j (by omega)]
-        rcases hrel with ⟨hnq1, hnq2, hcase⟩
-        refine ⟨hnq2, hnq1, ?_⟩
-        rcases hcase with heq | ⟨hst, hcol⟩ | ⟨hcol, hst⟩
-        · exact Or.inl heq.symm
-        · exact Or.inr (Or.inr ⟨hcol, hst⟩)
-        · exact Or.inr (Or.inl ⟨hst, hcol⟩)
-      · refine ⟨r + s - p₀, by omega, ?_⟩
-        have hidx1 : (⟨(r + s - p₀) + (p₀ - s), by omega⟩ : Fin m') = ⟨r, hr_m'⟩ :=
-          Fin.ext (by dsimp; omega)
-        have hBr' : B ⟨r + s - p₀, by omega⟩ = X ⟨r + s, by omega⟩ := by
-          dsimp [B]; have heq := hp₀ (r + s - p₀) (by omega)
-          rwa [show (⟨(r + s - p₀) + p₀, by omega⟩ : Fin mX) = ⟨r + s, by omega⟩ from
-            Fin.ext (by dsimp; omega)] at heq
-        rw [hidx1]
-        change B ⟨r + s - p₀, by omega⟩ = .star ∧ B ⟨r, hr_m'⟩ = .col c ∨
-          B ⟨r + s - p₀, by omega⟩ = .col c ∧ B ⟨r, hr_m'⟩ = .star
-        rw [hBr', show B ⟨r, hr_m'⟩ = X ⟨r, by omega⟩ from rfl, ← hX_us_rs, ← hX_u_r]
-        exact huw.symm.imp And.symm And.symm
+    ∃ s', Blocks1 (fun i : Fin (mX - p₀) => X ⟨i.val, by omega⟩) c s' :=
+  have huniq : ∀ v : Fin mX, mX - p₀ ≤ v.val → v.val < p₀ →
+      X v ≠ .star ∧ X v ≠ .col c := fun v hge hlt => by
+    have hu := isolated_slot_unique_X hinv (i := v) (by dsimp [slotDist]; omega)
+      (no_step_outside_dom rfl hmin_p hge hlt)
+    refine ⟨hu.1, ?_⟩
+    rcases hc_mem with rfl | rfl | rfl | rfl
+    · exact hu.2.1
+    · exact hu.2.2.1
+    · exact hu.2.2.2.1
+    · exact hu.2.2.2.2.1
+  blocks1_prefix_transfer hp₀_pos hp₀_lt hp₀ rfl
+    (fun v hge hlt => (huniq v hge hlt).1)
+    (fun v hge hlt => (huniq v hge hlt).2) hb
 
 private theorem contractX_blocksCross_gen {mX mY q dstar p₀ : Nat}
     {X : PWord mX q} {Y : PWord mY q} {c : Fin q} {delta : Int}
@@ -768,14 +360,7 @@ private theorem split_vis_isolated_X {mX mY q dstar : Nat}
       (fun i hi => (hstar_uniq i hi).trans (Fin.ext hiL)) huniq h01 h02 h12 hb0 hb1 hb2
   · have huniq_raw := isolated_slot_unique_X hinv (i := ⟨mX - 1 - (dstar + 1), by omega⟩)
       (by dsimp [slotDist]; omega) (fun p hp0 hfm => by have := hdeg_all p hp0 hfm; dsimp; omega)
-    have hmin_rev : HasMinStarDist1 X.reverse dstar :=
-      ⟨⟨⟨mX - 1 - i_st.val, by omega⟩,
-        by change X ⟨mX - 1 - (mX - 1 - i_st.val), _⟩ = .star
-           rwa [show (⟨mX - 1 - (mX - 1 - i_st.val), by omega⟩ : Fin mX) = i_st from
-             Fin.ext (by dsimp; omega)],
-        by rw [slotDist_reverse]; exact hi_d⟩,
-       fun i hi => by have := hinv.minX.2 _ hi; rwa [slotDist_reverse] at this⟩
-    exact split_vis_isolated_X_fwd hd1 hmX hmin_rev (fun j hj => hinv.noStarY _ hj)
+    exact split_vis_isolated_X_fwd hd1 hmX hinv.minX.rev (fun j hj => hinv.noStarY _ hj)
       (fun i hi => by
         have hv := congrArg Fin.val (hstar_uniq ⟨mX - 1 - i.val, by omega⟩ hi)
         exact Fin.ext (by dsimp at hv ⊢; omega))

@@ -61,20 +61,6 @@ theorem hasPeriod_eq_of_mod_eq {m q : Nat} {w : Word m q} {p : Nat}
   · exact (h_le i j hle hmod).symm
   · exact h_le j i (by omega) hmod.symm
 
-private theorem gcd_sub_self_right {p q : Nat} (hle : p ≤ q) :
-    Nat.gcd p (q - p) = Nat.gcd p q := by
-  apply Nat.dvd_antisymm
-  · apply Nat.dvd_gcd
-    · exact Nat.gcd_dvd_left p (q - p)
-    · have h1 := Nat.gcd_dvd_left p (q - p)
-      have h2 := Nat.gcd_dvd_right p (q - p)
-      have h3 := Nat.dvd_add h1 h2
-      have hq : p + (q - p) = q := by omega
-      rwa [hq] at h3
-  · apply Nat.dvd_gcd
-    · exact Nat.gcd_dvd_left p q
-    · exact Nat.dvd_sub (Nat.gcd_dvd_right p q) (Nat.gcd_dvd_left p q)
-
 private theorem fine_wilf_step {m α : Nat} {w : Word m α} {p q : Nat}
     (hp : HasPeriod w p) (hq : HasPeriod w q)
     (hp0 : 0 < p) (hlt : p < q) (hlen : p + q - Nat.gcd p q ≤ m)
@@ -109,7 +95,7 @@ private theorem fine_wilf_step {m α : Nat} {w : Word m α} {p q : Nat}
     have hc : (⟨p + j, by omega⟩ : Fin m) = ⟨j + p, by omega⟩ :=
       Fin.ext (by dsimp; omega)
     rw [ha, hb, ← h2, hc]
-  have hgcd_sub : Nat.gcd p (q - p) = d := gcd_sub_self_right (by omega)
+  have hgcd_sub : Nat.gcd p (q - p) = d := Nat.gcd_sub_self_right (by omega)
   have hlen_sub : p + (q - p) - Nat.gcd p (q - p) ≤ m - p := by
     change p + (q - p) - Nat.gcd p (q - p) ≤ m - p
     rw [hgcd_sub]
