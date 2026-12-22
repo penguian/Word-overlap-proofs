@@ -74,7 +74,7 @@ private theorem blocks_color_occurs {mX mY q : Nat} {X : MaskedWord mX q} {Y : M
     · exact ⟨.inr ⟨y, hy⟩, hc⟩
     · exact ⟨.inl ⟨x, hx⟩, hc⟩
 
-/-- Boundary pigeonhole for `d* = 0`, requiring `ShellReach2` only on slots carrying the
+/-- Boundary pigeonhole for `d* = 0`, requiring `ShellReach2` only on positions carrying the
     four blocked colours in `D`. -/
 theorem two_word_dstar_zero_of_blk_reach {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     (hmin : HasMinTargetDist X Y 0)
@@ -810,7 +810,7 @@ private theorem one_word_star_in_X_1h {mX mY q dstar : Nat} {X : MaskedWord mX q
     exact singleShell_at_most_three hc hb.rev
 
 /-- **Two-Word `1H` Theorem**:
-    If `W = (X, Y)` has a unique `*` at minimum boundary distance `d*` and every slot with
+    If `W = (X, Y)` has a unique `*` at minimum boundary distance `d*` and every position with
     `pairPosDist > d*` is `?`, then at most `3` distinct colours admit blocking shifts. -/
 theorem two_word_singleTarget_at_most_three {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     (hmin : HasMinTargetDist X Y dstar) (u0 : PairPos mX mY)
@@ -959,7 +959,7 @@ private theorem shortShell_delta_zero {mX mY q dstar : Nat} {X : MaskedWord mX q
     (fun _ _ ha hb => selfBlocks_unique_of_le_2d2 hmY_le hminY ha hb)
     D.h01 D.h02 D.h12 (hmem hb.hb0) (hmem hb.hb1) (hmem hb.hb2)
 
-/-- Reduce a `SelfBlocks` on a length-`2*d*+2` word to either `SelfBlocks` on its `2*d*+1` suffix or its `0`-slot. -/
+/-- Reduce a `SelfBlocks` on a length-`2*d*+2` word to either `SelfBlocks` on its `2*d*+1` suffix or its position `0`. -/
 private theorem shortShell_delta_one_self_mem {q dstar : Nat}
     {A : MaskedWord (2 * dstar + 2) q} {W : MaskedWord (2 * dstar + 1) q}
     (hAW : ∀ (k : Nat) (hk : k < 2 * dstar + 1), W ⟨k, hk⟩ = A ⟨k + 1, by omega⟩)
@@ -1169,8 +1169,8 @@ private theorem shortShell_delta_one {mY q dstar : Nat} {X : MaskedWord (2 * dst
       (hmem hb.hb0) (hmem hb.hb1) (hmem hb.hb2) (hmem hb.hb3)
 
 /-- **Two-Word `C_center` Theorem**:
-    If `mX, mY ≤ 2*d* + 2`, every non-`?` slot reaches `Shell(W)` through `G_F`, and all `*`
-    slots lie in one connected component of `G_F`, then at most `3` distinct colours admit
+    If `mX, mY ≤ 2*d* + 2`, every non-`?` position reaches `Shell(W)` through `G_F`, and all `*`
+    positions lie in one connected component of `G_F`, then at most `3` distinct colours admit
     blocking shifts. -/
 theorem two_word_shortShell_at_most_three {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     (hmin : HasMinTargetDist X Y dstar)

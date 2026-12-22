@@ -1,16 +1,16 @@
 # Unified Terminology Standard
 
-This document defines a single standard vocabulary for `paper/word_overlap_pair_saturation.tex`, repository documentation under `docs/`, and the Lean 4 library under `WordOverlapProofs/`. It reviews established usage in combinatorics on words and in vertex colourings of hypergraphs, separates false friends, and maps mathematical terms directly to current and target Lean 4 identifiers.
+This document defines a single standard vocabulary for `paper/word_overlap_pair_saturation.tex`, repository documentation under `docs/`, and the Lean 4 library under `WordOverlapProofs/`. It reviews established usage in combinatorics on words and in vertex colourings of hypergraphs, separates false friends, and maps mathematical terms directly to active Lean 4 identifiers and their earlier names.
 
 ## 1. Purpose and Design Principles
 
-The paper and the Lean 4 library drifted apart during simplification. The Lean 4 library now spans 31 files and 21,452 lines, including the root import file `WordOverlapProofs.lean` (30 lines) and 30 modules under `WordOverlapProofs/` (21,422 lines). Non-trusted Lean modules and declarations now follow the unified vocabulary below, while paper prose synchronization follows separately.
+The paper and the Lean 4 library drifted apart during simplification. The Lean 4 library now spans 31 files and 21,452 lines, including the root import file `WordOverlapProofs.lean` (30 lines) and 30 modules under `WordOverlapProofs/` (21,422 lines). All Lean 4 modules, including the 4-file specification base, now follow the unified vocabulary below, while paper prose synchronization follows separately.
 
 Four principles govern every terminological choice in this standard:
 
 1. Literature alignment: adopt established terms from combinatorics on words and hypergraph vertex-colouring theory whenever they match the exact mathematical semantics.
 2. False-friend separation: never reuse an established term with altered semantics. This standard explicitly separates *masked word* from *partial word*, *disjunctive pair-clause* from *weak hyperedge*, and *forced conflict graph* from *2-section*.
-3. Trusted-base immutability: keep all identifiers frozen inside the 541-line trusted specification base (`Basic.lean`, `Pair/Defs.lean`, `Pair/HypergraphDefs.lean`, and `Pair/Hypergraph.lean`). Prose and docstrings explain those identifiers in standard terms while non-trusted proof layers and documentation align directly with the unified standard.
+3. Specification-base stability: keep the 4-file specification base (`Basic.lean`, `Pair/Defs.lean`, `Pair/HypergraphDefs.lean`, and `Pair/Hypergraph.lean`) compact and stable. Position names (`Pos`, `alignedPos`, `evalPos`) align with the standard vocabulary, while `Hypergraph` (`Pair/HypergraphDefs.lean`, `Pair/Hypergraph.lean`, `ValidHypergraphColoring`) remains the concise Lean convention for the mismatch constraint system $\mathcal{H}(M)$.
 4. Retirement of historical jargon: phase out legacy development labels such as `Regime2`, `Visibility`, `Square`/`Rect`, `NoCrossF`, `SingleStarClose`, `dropSeg`, `a1b`/`a2b`, and out-of-order `R1`–`R5` tags, along with deleted mechanisms such as `TwoSidedMultiR1Splice`, `TriggerR4_CY_Ov`, and `single_star_normalize`.
 
 ## 2. Combinatorics on Words Terminology
@@ -39,12 +39,12 @@ When $X$ and $Y$ have possibly unequal lengths $(m_X, m_Y)$, a signed integer sh
 
 In combinatorics on words, Berstel and Boasson [Berstel & Boasson 1999] introduced *partial words*, later developed systematically by Blanchet-Sadri [Blanchet-Sadri 2007]. A partial word over an alphabet $A$ is a sequence over $A \cup \{\diamond\}$, where $\diamond$ is a *hole* (or "do not know" symbol). Two partial words $u$ and $v$ of equal length are *compatible*, written $u \uparrow v$, when $u[i] = v[i]$ at every position where neither carries a hole.
 
-The Lean 4 type `PWord` (`Fin m → Sym q`) is *not* a Berstel–Boasson partial word. Its symbol alphabet $\mathcal{A}_q = \{*, ?, c_0, \dots, c_{q-1}\}$ contains two distinct special symbols with different matching rules:
+The Lean 4 type `MaskedWord` (`Fin m → MaskedSym q`, formerly `PWord`) is *not* a Berstel–Boasson partial word. Its symbol alphabet $\mathcal{A}_q = \{*, ?, c_0, \dots, c_{q-1}\}$ contains two distinct special symbols with different matching rules:
 
-1. A *hole* `?` (`Sym.qmark`) marks an uncoloured non-target position that can be filled arbitrarily when projecting a partial colouring.
-2. A *target symbol* `*` (`Sym.star`) marks a position belonging to the uncoloured component currently being extended. Under exact self-overlaps and cross-overlaps, `*` matches only `*`. Under a *blocking shift* for colour $c$, `*` also pairs with $c$ and at least one aligned pair must equal $\{*, c\}$.
+1. A *hole* `?` (`MaskedSym.hole`, formerly `Sym.qmark`) marks an uncoloured non-target position that can be filled arbitrarily when projecting a partial colouring.
+2. A *target symbol* `*` (`MaskedSym.target`, formerly `Sym.star`) marks a position belonging to the uncoloured component currently being extended. Under exact self-overlaps and cross-overlaps, `*` matches only `*`. Under a *blocking shift* for colour $c$, `*` also pairs with $c$ and at least one aligned pair must equal $\{*, c\}$.
 
-Calling `PWord` a partial word therefore risks misleading readers familiar with [Berstel & Boasson 1999] and [Blanchet-Sadri 2007]. This standard reserves *partial word* exclusively for the classical hole-compatibility sense. It adopts *masked word* for `PWord`, *hole* for `?`, and *target symbol* for `*` across all prose, and recommends `MaskedWord`, `.hole`, and `.target` in future Lean refactoring.
+Calling `MaskedWord` a partial word would mislead readers familiar with [Berstel & Boasson 1999] and [Blanchet-Sadri 2007]. This standard reserves *partial word* exclusively for the classical hole-compatibility sense. It uses *masked word* for `MaskedWord`, *hole* for `.hole` (`?`), and *target symbol* for `.target` (`*`) across both prose and the Lean 4 library.
 
 ### 2.4 Word Contractions and Factor Excision
 
@@ -71,6 +71,8 @@ The correlation constraint system $\mathcal{H}(M)$ does not fit a plain weak hyp
 
 Retaining only singleton clauses $|D(E, s)| = 1$ yields a simple undirected graph, the *forced conflict graph* $G_2(M)$, whose links are *edges* (never "2-edges"). Every valid colouring of $\mathcal{H}(M)$ properly colours $G_2(M)$, so $\chi(G_2(M)) \le \chi(\mathcal{H}(M))$. Notice that $G_2(M)$ is generally a strict subgraph of the $2$-section $[\mathcal{H}(M)]_2$, because multi-pair clauses need not force pairwise non-equality between their vertices.
 
+In the Lean 4 library, the modules `Pair/HypergraphDefs.lean` and `Pair/Hypergraph.lean` and the predicate `ValidHypergraphColoring` keep the concise `Hypergraph` naming convention, reflecting that every connected clause $D(E, s)$ is a weak hyperedge on its support. Prose and docstrings describe $\mathcal{H}(M)$ precisely as a *mismatch constraint system* with *disjunctive pair-clauses* and call $G_2(M)$ (`G2Edge`) its *forced conflict graph*, avoiding "2-edge" and Berge's $2$-section.
+
 ### 3.3 Degeneracy, Greedy Colouring, and Extremal Graphs
 
 A graph $G$ is *$k$-degenerate* if every non-empty induced subgraph contains a vertex of degree at most $k$ [Lick & White 1970]. Equivalently, $G$ admits a *degeneracy ordering* (or *greedy elimination ordering*) in which each vertex has at most $k$ earlier neighbours, implying $\chi(G) \le k + 1$ [Szekeres & Wilf 1968] and *$k$-choosability* (list $(k + 1)$-colourability, surveyed in [Alon 1993]). The *$k$-core* of $G$ is its maximal induced subgraph of minimum degree at least $k$ [Seidman 1983], so $G$ is $k$-degenerate precisely when its $(k + 1)$-core is empty.
@@ -81,33 +83,33 @@ In this proof, ordering equality components by non-decreasing *component boundar
 
 ## 4. Unified Standard for Paper and Lean 4 Code
 
-The five tables below map standard prose terms and mathematical symbols to the unified Lean 4 identifiers and their pre-rename names. Entries in Table 4.1 belong to the 541-line trusted specification base and keep frozen identifiers so kernel audits remain unchanged. Tables 4.2–4.5 record the active renamed Lean 4 identifiers in the non-trusted proof layers.
+The five tables below map standard prose terms and mathematical symbols to the active Lean 4 identifiers and their earlier names. Table 4.1 documents the 4-file specification base (541 lines), where position names (`Pos`, `alignedPos`, `evalPos`) match the standard vocabulary and the concise `Hypergraph` convention is retained for $\mathcal{H}(M)$. Tables 4.2–4.5 record the active Lean 4 identifiers across all other proof modules.
 
-### Table 4.1: Trusted Specification Base (Frozen)
+### Table 4.1: Specification Base
 
-| Standard prose term | Symbol | Current Lean identifier (frozen) | Module |
-| :--- | :--- | :--- | :--- |
-| word | $w \in [q]^m$ | `Word` | `Basic.lean` |
-| boolean correlation vector | $v \in \{0, 1\}^m$ | `BoolVec` | `Basic.lean` |
-| overlap indicator | $\operatorname{overlapMatch}(u, v, s)$ | `overlapMatch` | `Basic.lean` |
-| matrix entry selector | $E \in \{XX, XY, YX, YY\}$ | `Entry` | `Pair/Defs.lean` |
-| correlation matrix | $M(X, Y)$ | `CorrMatrix`, `corrMatrixOf` | `Pair/Defs.lean` |
-| $q$-realizable matrix | $M$ realizable over $[q]$ | `Realizable` | `Pair/Defs.lean` |
-| correlation class | $[M] = \{M, M^T, M^V, M^{TV}\}$ | `SameCorrClass` | `Pair/Defs.lean` |
-| position (in $\Sigma_m$) | $p \in \{x_i\} \sqcup \{y_i\}$ | `Slot` | `Pair/HypergraphDefs.lean` |
-| aligned position pair | $\operatorname{aligned}(E, s, j)$ | `alignedSlots` | `Pair/HypergraphDefs.lean` |
-| $1$-bit equality step | $p \leftrightarrow_1 q$ | `OneBitStep` | `Pair/HypergraphDefs.lean` |
-| equality-component relation | $p \sim_M q$ | `SameComp` | `Pair/HypergraphDefs.lean` |
-| equality component | $C \in V(M) = \Sigma_m / {\sim_M}$ | `Component`, `compOf` | `Pair/HypergraphDefs.lean` |
-| position evaluation | $X[i]$ or $Y[i]$ | `evalSlot` | `Pair/HypergraphDefs.lean` |
-| valid $k$-colouring of $\mathcal{H}(M)$ | $c : V(M) \to [k]$ valid | `ValidHypergraphColoring` | `Pair/HypergraphDefs.lean` |
-| edge of forced conflict graph | $\{C_1, C_2\} \in E(G_2(M))$ | `G2Edge` | `Pair/HypergraphDefs.lean` |
-| $3$-degeneracy theorem | $G_2(M)$ is $3$-degenerate | `g2_three_degenerate` | `Pair/Hypergraph.lean` |
-| $q = 4$ saturation theorem | $b(m, q) = b(m, 4)$ | `pair_saturation_q4` | `Pair/Hypergraph.lean` |
+| Standard prose term | Symbol | Previous Lean identifier | Active Lean identifier | Module |
+| :--- | :--- | :--- | :--- | :--- |
+| word | $w \in [q]^m$ | `Word` | `Word` | `Basic.lean` |
+| boolean correlation vector | $v \in \{0, 1\}^m$ | `BoolVec` | `BoolVec` | `Basic.lean` |
+| overlap indicator | $\operatorname{overlapMatch}(u, v, s)$ | `overlapMatch` | `overlapMatch` | `Basic.lean` |
+| matrix entry selector | $E \in \{XX, XY, YX, YY\}$ | `Entry` | `Entry` | `Pair/Defs.lean` |
+| correlation matrix | $M(X, Y)$ | `CorrMatrix`, `corrMatrixOf` | `CorrMatrix`, `corrMatrixOf` | `Pair/Defs.lean` |
+| $q$-realizable matrix | $M$ realizable over $[q]$ | `Realizable` | `Realizable` | `Pair/Defs.lean` |
+| correlation class | $[M] = \{M, M^T, M^V, M^{TV}\}$ | `SameCorrClass` | `SameCorrClass` | `Pair/Defs.lean` |
+| position (in $\Sigma_m$) | $p \in \{x_i\} \sqcup \{y_i\}$ | `Slot` | `Pos` | `Pair/HypergraphDefs.lean` |
+| aligned position pair | $\operatorname{aligned}(E, s, j)$ | `alignedSlots` | `alignedPos` | `Pair/HypergraphDefs.lean` |
+| $1$-bit equality step | $p \leftrightarrow_1 q$ | `OneBitStep` | `OneBitStep` | `Pair/HypergraphDefs.lean` |
+| equality-component relation | $p \sim_M q$ | `SameComp` | `SameComp` | `Pair/HypergraphDefs.lean` |
+| equality component | $C \in V(M) = \Sigma_m / {\sim_M}$ | `Component`, `compOf` | `Component`, `compOf` | `Pair/HypergraphDefs.lean` |
+| position evaluation | $X[i]$ or $Y[i]$ | `evalSlot` | `evalPos` | `Pair/HypergraphDefs.lean` |
+| valid $k$-colouring of $\mathcal{H}(M)$ | $c : V(M) \to [k]$ valid | `ValidHypergraphColoring` | `ValidHypergraphColoring` | `Pair/HypergraphDefs.lean` |
+| edge of forced conflict graph | $\{C_1, C_2\} \in E(G_2(M))$ | `G2Edge` | `G2Edge` | `Pair/HypergraphDefs.lean` |
+| $3$-degeneracy theorem | $G_2(M)$ is $3$-degenerate | `g2_three_degenerate` | `g2_three_degenerate` | `Pair/Hypergraph.lean` |
+| $q = 4$ saturation theorem | $b(m, q) = b(m, 4)$ | `pair_saturation_q4` | `pair_saturation_q4` | `Pair/Hypergraph.lean` |
 
 ### Table 4.2: Single-Word, Periodicity, and Boundary-Distance Layer
 
-| Standard prose term | Symbol | Current Lean identifier | Target Lean identifier |
+| Standard prose term | Symbol | Previous Lean identifier | Active Lean identifier |
 | :--- | :--- | :--- | :--- |
 | period | $p \ge 1$ | `HasPeriod` | `HasPeriod` |
 | autocorrelation vector | $\operatorname{autocorr}(w)$ | `autocorrOf` | `autocorrOf` |
@@ -115,13 +117,13 @@ The five tables below map standard prose terms and mathematical symbols to the u
 | single-word equality component | $C \in [m]_0 / {\sim_v}$ | `Comp1`, `compOf1` | `Comp1`, `compOf1` |
 | canonical quotient word | $\bar{w}$ | `quotWord` | `quotWord` |
 | edge of single-word $G_2(v)$ | $\{C_1, C_2\} \in E(G_2(v))$ | `G2Edge1` | `G2Edge1` |
-| position boundary distance | $\operatorname{posDist}(m, i)$ | `slotDist`, `slotDist2`, `vslotDist2` | `posDist`, `slotPosDist`, `pairPosDist` |
+| position boundary distance | $\operatorname{posDist}(m, i)$ | `slotDist`, `slotDist2`, `slotPosDist`, `vslotDist2` | `posDist`, `posDist2`, `pairPosDist` |
 | component boundary distance | $\minDist(C)$ | `minDistLeComp`, `compMinDist` | `minDistLeComp`, `compMinDist` |
 | valid partial $4$-colouring | partial $c$ on $V(M)$ | `ValidPartialColoring` | `ValidPartialColoring` |
 
 ### Table 4.3: Masked Words, Overlaps, Boundary Shells, and Blocking Shifts
 
-| Standard prose term | Symbol | Current Lean identifier | Target Lean identifier |
+| Standard prose term | Symbol | Previous Lean identifier | Active Lean identifier |
 | :--- | :--- | :--- | :--- |
 | masked symbol | $a \in \{*, ?, c_0, \dots, c_{q-1}\}$ | `Sym` (`.star`, `.qmark`, `.col`) | `MaskedSym` (`.target`, `.hole`, `.col`) |
 | masked word | $w : [m]_0 \to \mathcal{A}_q$ | `PWord` | `MaskedWord` |
@@ -144,7 +146,7 @@ The five tables below map standard prose terms and mathematical symbols to the u
 
 ### Table 4.4: Proof Branches, Contractions, and $1{+}1$ Base Case
 
-| Standard prose term | Current Lean identifier | Target Lean identifier |
+| Standard prose term | Previous Lean identifier | Active Lean identifier |
 | :--- | :--- | :--- |
 | equal-length blocked-colour bound | `SquareRegime2BoundAt`, `SquareRegime2Bound` | `EqLenBlockedBoundAt`, `EqLenBlockedBound` |
 | arbitrary-length two-sided invariant | `RectTwoSidedInv`, `SoftRectInv` | `TwoSidedInv`, `SoftTwoSidedInv` |
@@ -163,14 +165,14 @@ The five tables below map standard prose terms and mathematical symbols to the u
 | $1{+}1$ normalization (private) | `Rect11Norm` | `Pair11Norm` |
 | $1{+}1$ displacement blocking (private) | `RectBlocksDisp11` | `BlocksDisp11` |
 | $1{+}1$ core window (private) | `VcoreWin` | `CoreWindow` |
-| $1{+}1$ three-slot displacement (private) | `Slot211` | `ThreeSlotDisp` |
+| $1{+}1$ three-position displacement (private) | `Slot211`, `ThreeSlotDisp` | `ThreePosDisp` |
 | arbitrary-length $1{+}1$ impossibility | `rect_two_sided_11_false` | `two_sided_11_false` |
 
 ### Table 4.5: Module Naming Map
 
 | Layer | Previous module path | Active module path | Status |
 | :--- | :--- | :--- | :--- |
-| Trusted base | `Basic.lean`, `Pair/Defs.lean`, `Pair/HypergraphDefs.lean`, `Pair/Hypergraph.lean` | (unchanged) | Frozen |
+| Specification base | `Basic.lean`, `Pair/Defs.lean`, `Pair/HypergraphDefs.lean`, `Pair/Hypergraph.lean` | (unchanged) | Stable |
 | Single-word | `FineWilf.lean`, `SingleWord.lean`, `SingleWordG2.lean` | (unchanged) | Stable |
 | Masked words and self-push | `Pair/VisibilityDefs.lean`, `Pair/OneWord2HMin.lean` | `Pair/MaskedWordDefs.lean`, `Pair/SelfPush.lean` | Renamed |
 | Shell closures and bridge | `Pair/VisibilityHorizon.lean`, `Pair/VisibilityBridge.lean` | `Pair/ShellClosure.lean`, `Pair/ShellBridge.lean` | Renamed |
@@ -188,18 +190,20 @@ The table below records legacy, misleading, or deleted terms that prose and new 
 
 | Deprecated or avoided term | Reason | Standard replacement |
 | :--- | :--- | :--- |
-| partial word (for `PWord`) | Clashes with Berstel–Boasson hole compatibility [Berstel & Boasson 1999] | masked word (`MaskedWord`) |
+| partial word (for `MaskedWord`, formerly `PWord`) | Clashes with Berstel–Boasson hole compatibility [Berstel & Boasson 1999] | masked word (`MaskedWord`) |
 | 2-edge (for edge of $G_2(M)$) | Calls a simple graph edge by a hypergraph term | edge of the forced conflict graph $G_2(M)$ |
 | 2-section (for $G_2(M)$) | Confuses singleton clauses with Berge's primal graph $[H]_2$ | forced conflict graph $G_2(M)$ |
+| weak hypergraph / hyperedge (for $\mathcal{H}(M)$ or $D(E, s)$ in prose) | Disconnected pair-clauses are strictly stronger than weak hyperedges | mismatch constraint system $\mathcal{H}(M)$ / disjunctive pair-clause $D(E, s)$ (`Pair/Hypergraph*.lean` and `ValidHypergraphColoring` retained as Lean shorthand) |
+| slot (`Slot`, `alignedSlots`, `evalSlot`, `slotPosDist`, `ThreeSlotDisp`) | Informal placeholder label drifting from combinatorics on words | position (`Pos`, `alignedPos`, `evalPos`, `posDist2`, `ThreePosDisp`) |
 | rectangular / square (for word lengths) | Informal matrix analogy; words have lengths, not sides | arbitrary-length / equal-length word pair |
 | visibility horizon | Legacy development metaphor obscuring the geometry | boundary shell $B(d^*)$ / shell closure |
 | Regime 2 | Internal branch number from early search notes | blocked-colour bound / $d^* \ge 1, m \ge 2d^* + 3$ |
 | star / qmark (in prose) | Code shorthand obscuring semantic role | target symbol (`*`) / hole (`?`) |
 | segment drop (`dropSeg`) | Ad hoc phrasing | factor excision (`deleteFactor`) |
-| simultaneous splice (`TwoSidedMultiR1Splice`) | Deleted module and proof step; replaced by universal blocking transfer | universal blocking transfer (`universal_blocks2_transfer`) |
-| `TriggerR4_CY_Ov` | Deleted trigger; replaced by `TriggerR1_CX Y X dstar` | swapped self-period prefix contraction |
+| simultaneous splice (`TwoSidedMultiR1Splice`) | Deleted module and proof step; replaced by universal blocking transfer | universal blocking transfer (`universal_blocks_transfer`) |
+| `TriggerR4_CY_Ov` | Deleted trigger; replaced by `SelfPeriodPrefixTrigger Y X dstar` | swapped self-period prefix contraction |
 | `single_star_normalize` | Deleted with `SingleStar.lean`; subsumed by `ShortYInv` | short-$Y$ normalization (`ShortYInv`) |
-| `SemanticSingleWordG2.lean`, `slotDist1` | Deleted abandoned stub module | `SingleWordG2.lean`, `slotDist` (`posDist`) |
+| `SemanticSingleWordG2.lean`, `slotDist1` | Deleted abandoned stub module | `SingleWordG2.lean`, `posDist` |
 
 ## 6. References
 

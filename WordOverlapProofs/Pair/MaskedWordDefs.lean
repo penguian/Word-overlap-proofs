@@ -95,7 +95,7 @@ theorem MaskedSym.col_ne_target {q : Nat} {c : Fin q} (h : (MaskedSym.col c : Ma
 def MaskedWord.toWord {m q : Nat} (X : MaskedWord m q) : Word m (q + 2) :=
   fun i => (X i).toFin
 
-/-- Distance of slot `i` to the nearest end of a length-`m` word. -/
+/-- Distance of position `i` to the nearest end of a length-`m` word. -/
 def posDist (m : Nat) (i : Fin m) : Nat :=
   min i.val (m - 1 - i.val)
 
@@ -229,7 +229,7 @@ def HasMinTargetDist1 {m q : Nat} (X : MaskedWord m q) (dstar : Nat) : Prop :=
   (∃ u : Fin m, X u = .target ∧ posDist m u = dstar) ∧
   (∀ u : Fin m, X u = .target → dstar ≤ posDist m u)
 
-/-- Shell reachability of slot `u` to the boundary shell `posDist ≤ dstar` in `G_{F(X)}`. -/
+/-- Shell reachability of position `u` to the boundary shell `posDist ≤ dstar` in `G_{F(X)}`. -/
 inductive ShellReach1 {m q : Nat} (X : MaskedWord m q) (dstar : Nat) : Fin m → Prop where
   | shell (u : Fin m) : X u ≠ .hole → posDist m u ≤ dstar → ShellReach1 X dstar u
   | stepRight (u : Fin m) (p : Nat) (hp0 : 0 < p) (hfm : SelfOverlap X p) (hbound : u.val + p < m) :
@@ -239,7 +239,7 @@ inductive ShellReach1 {m q : Nat} (X : MaskedWord m q) (dstar : Nat) : Fin m →
 
 /-! ### Two-Word Definitions -/
 
-/-- Disjoint union of slot indices of `X` (`Fin mX`) and `Y` (`Fin mY`). -/
+/-- Disjoint union of position indices of `X` (`Fin mX`) and `Y` (`Fin mY`). -/
 abbrev PairPos (mX mY : Nat) := Fin mX ⊕ Fin mY
 
 /-- Symbol stored at pair position `u` in `(X, Y)`. -/
@@ -292,7 +292,7 @@ def OverlapEdge {mX mY q : Nat} (X : MaskedWord mX q) (Y : MaskedWord mY q) (u v
     (i.val : Int) - delta = (j.val : Int) ∧
     ((u = .inl i ∧ v = .inr j) ∨ (u = .inr j ∧ v = .inl i)))
 
-/-- Shell reachability of slot `u` to the shell `{pairPosDist ≤ dstar}` via non-`?` slots in `G_F`. -/
+/-- Shell reachability of position `u` to the shell `{pairPosDist ≤ dstar}` via non-`?` positions in `G_F`. -/
 inductive ShellReach2 {mX mY q : Nat} (X : MaskedWord mX q) (Y : MaskedWord mY q) (dstar : Nat) : PairPos mX mY → Prop where
   | shell (u : PairPos mX mY) : pairAt X Y u ≠ .hole → pairPosDist mX mY u ≤ dstar → ShellReach2 X Y dstar u
   | step (u v : PairPos mX mY) : ShellReach2 X Y dstar u → OverlapEdge X Y u v →
@@ -307,7 +307,7 @@ inductive TargetConn {mX mY q : Nat} (X : MaskedWord mX q) (Y : MaskedWord mY q)
 
 /-! ### Shared Swap and Reversal Primitives -/
 
-/-- Swap the word sides of a slot (`Fin mX ⊕ Fin mY ↦ Fin mY ⊕ Fin mX`). -/
+/-- Swap the word sides of a position (`Fin mX ⊕ Fin mY ↦ Fin mY ⊕ Fin mX`). -/
 def PairPos.swap {mX mY : Nat} : PairPos mX mY → PairPos mY mX
   | .inl i => .inr i
   | .inr j => .inl j
@@ -381,7 +381,7 @@ theorem TargetConn.swap {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY
   | refl h => exact TargetConn.refl _ (by rw [pairAt_swap]; exact h)
   | step _ he hw ih => exact TargetConn.step ih he.swap (by rw [pairAt_swap]; exact hw)
 
-/-- Reverse a slot index within its own word. -/
+/-- Reverse a position index within its own word. -/
 def PairPos.rev {mX mY : Nat} : PairPos mX mY → PairPos mX mY
   | .inl i => .inl ⟨mX - 1 - i.val, by omega⟩
   | .inr j => .inr ⟨mY - 1 - j.val, by omega⟩

@@ -4,7 +4,7 @@
     subset-free `M2_strong` to `3`-degeneracy of the forced conflict graph `G_2(M)`.
 
   Main exports:
-    - `slotPosDist`, `minDistLeComp`, `g2_three_degenerate_of_m2_strong`
+    - `posDist2`, `minDistLeComp`, `g2_three_degenerate_of_m2_strong`
 
   Key idea:
     Every non-empty finite vertex list contains a vertex maximizing component
@@ -16,17 +16,17 @@ import WordOverlapProofs.Pair.HypergraphDefs
 
 namespace WordOverlapProofs.Pair
 
-private def slotIndex {m : Nat} : Slot m → Fin m
+private def posIndex {m : Nat} : Pos m → Fin m
   | .inl i => i
   | .inr i => i
 
-/-- Boundary distance of a slot in `Fin m ⊕ Fin m`. -/
-def slotPosDist (m : Nat) (p : Slot m) : Nat :=
-  min (slotIndex p).val (m - 1 - (slotIndex p).val)
+/-- Boundary distance of a position in `Fin m ⊕ Fin m`. -/
+def posDist2 (m : Nat) (p : Pos m) : Nat :=
+  min (posIndex p).val (m - 1 - (posIndex p).val)
 
 /-- Total preorder comparing component minimum boundary distance: `minDist N ≤ minDist C`. -/
 def minDistLeComp {m : Nat} (M : CorrMatrix m) (N C : Component M) : Prop :=
-  ∀ p : Slot m, compOf M p = C → ∃ q : Slot m, compOf M q = N ∧ slotPosDist m q ≤ slotPosDist m p
+  ∀ p : Pos m, compOf M p = C → ∃ q : Pos m, compOf M q = N ∧ posDist2 m q ≤ posDist2 m p
 
 private theorem minDistLeComp_refl {m : Nat} {M : CorrMatrix m} (C : Component M) :
     minDistLeComp M C C :=
@@ -49,7 +49,7 @@ private theorem minDistLeComp_total {m : Nat} {M : CorrMatrix m} (A B : Componen
     intro hno
     apply h
     intro p hp
-    cases Nat.lt_or_ge (slotPosDist m q) (slotPosDist m p) with
+    cases Nat.lt_or_ge (posDist2 m q) (posDist2 m p) with
     | inl hlt => exact ⟨q, hq, Nat.le_of_lt hlt⟩
     | inr hge => exact False.elim (hno ⟨p, hp, hge⟩)
 

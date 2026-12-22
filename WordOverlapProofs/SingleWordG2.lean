@@ -54,7 +54,7 @@ private theorem exists_comp1_rep {m : Nat} {v : BoolVec m} (C : Comp1 v) :
     ∃ a : Fin m, compOf1 v a = C :=
   Quotient.ind (motive := fun c => ∃ a : Fin m, compOf1 v a = c) (fun a => ⟨a, rfl⟩) C
 
-/-- Choice of canonical slot representative `Fin m` for any component `C : Comp1 v`. -/
+/-- Choice of canonical position representative `Fin m` for any component `C : Comp1 v`. -/
 private noncomputable def compRep {m : Nat} {v : BoolVec m} (C : Comp1 v) : Fin m :=
   Classical.choose (exists_comp1_rep C)
 

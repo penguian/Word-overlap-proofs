@@ -25,7 +25,7 @@ import WordOverlapProofs.Pair.ShellClosure
 
 namespace WordOverlapProofs.Pair
 
-/-! ### Part 1: Realizability Helpers and Finite Slot/Component Encoding -/
+/-! ### Part 1: Realizability Helpers and Finite Position/Component Encoding -/
 
 private theorem pos_of_realizable {m q₀ : Nat} {M : CorrMatrix m}
     (hreal : Realizable m q₀ M) : 0 < m := by
@@ -56,47 +56,47 @@ private theorem yx_zero_eq_false_of_realizable {m q₀ : Nat} {M : CorrMatrix m}
     realizable_of_sameCorrClass hreal (Or.inr (Or.inr (Or.inl rfl)))
   exact xy_zero_eq_false hswap hm
 
-private def slotToFin {m : Nat} : Slot m → Fin (2 * m)
+private def posToFin {m : Nat} : Pos m → Fin (2 * m)
   | .inl i => ⟨i.val, by omega⟩
   | .inr j => ⟨m + j.val, by omega⟩
 
-private def finToSlot {m : Nat} (k : Fin (2 * m)) : Slot m :=
+private def finToPos {m : Nat} (k : Fin (2 * m)) : Pos m :=
   if hk : k.val < m then .inl ⟨k.val, hk⟩
   else .inr ⟨k.val - m, by omega⟩
 
-private theorem finToSlot_slotToFin {m : Nat} (p : Slot m) : finToSlot (slotToFin p) = p := by
+private theorem finToPos_posToFin {m : Nat} (p : Pos m) : finToPos (posToFin p) = p := by
   cases p with
   | inl i =>
-    simp [slotToFin, finToSlot, i.isLt]
+    simp [posToFin, finToPos, i.isLt]
   | inr j =>
     have hn : ¬ (m + j.val < m) := by omega
-    simp only [slotToFin, finToSlot, hn, ↓reduceDIte]
+    simp only [posToFin, finToPos, hn, ↓reduceDIte]
     congr 1
     apply Fin.ext
     dsimp
     omega
 
 private theorem compNonempty {m : Nat} {M : CorrMatrix m} (C : Component M) :
-    ∃ p : Slot m, compOf M p = C :=
-  Quotient.ind (motive := fun c => ∃ p : Slot m, compOf M p = c) (fun p => ⟨p, rfl⟩) C
+    ∃ p : Pos m, compOf M p = C :=
+  Quotient.ind (motive := fun c => ∃ p : Pos m, compOf M p = c) (fun p => ⟨p, rfl⟩) C
 
 private theorem compRepExists {m : Nat} (M : CorrMatrix m) (C : Component M) :
     ∃ k₀ : Nat,
-      (∃ hk : k₀ < 2 * m, compOf M (finToSlot ⟨k₀, hk⟩) = C) ∧
-      ∀ k : Nat, (∃ hk : k < 2 * m, compOf M (finToSlot ⟨k, hk⟩) = C) → k₀ ≤ k := by
+      (∃ hk : k₀ < 2 * m, compOf M (finToPos ⟨k₀, hk⟩) = C) ∧
+      ∀ k : Nat, (∃ hk : k < 2 * m, compOf M (finToPos ⟨k, hk⟩) = C) → k₀ ≤ k := by
   apply exists_min_nat
   rcases compNonempty C with ⟨p, hp⟩
-  refine ⟨(slotToFin p).val, (slotToFin p).isLt, ?_⟩
-  have hfin : (⟨(slotToFin p).val, (slotToFin p).isLt⟩ : Fin (2 * m)) = slotToFin p :=
+  refine ⟨(posToFin p).val, (posToFin p).isLt, ?_⟩
+  have hfin : (⟨(posToFin p).val, (posToFin p).isLt⟩ : Fin (2 * m)) = posToFin p :=
     Fin.ext rfl
-  rw [hfin, finToSlot_slotToFin, hp]
+  rw [hfin, finToPos_posToFin, hp]
 
 private noncomputable def compRep {m : Nat} (M : CorrMatrix m) (C : Component M) : Fin (2 * m) :=
   ⟨Classical.choose (compRepExists M C),
     Classical.choose (Classical.choose_spec (compRepExists M C)).1⟩
 
 private theorem compOf_compRep {m : Nat} (M : CorrMatrix m) (C : Component M) :
-    compOf M (finToSlot (compRep M C)) = C :=
+    compOf M (finToPos (compRep M C)) = C :=
   Classical.choose_spec (Classical.choose_spec (compRepExists M C)).1
 
 private theorem compRep_injective {m : Nat} {M : CorrMatrix m} {C₁ C₂ : Component M}
@@ -108,22 +108,22 @@ private theorem compRep_injective {m : Nat} {M : CorrMatrix m} {C₁ C₂ : Comp
 
 private theorem compMinDistExists {m : Nat} (M : CorrMatrix m) (C : Component M) :
     ∃ d₀ : Nat,
-      (∃ p : Slot m, compOf M p = C ∧ slotPosDist m p = d₀) ∧
-      ∀ d : Nat, (∃ p : Slot m, compOf M p = C ∧ slotPosDist m p = d) → d₀ ≤ d := by
+      (∃ p : Pos m, compOf M p = C ∧ posDist2 m p = d₀) ∧
+      ∀ d : Nat, (∃ p : Pos m, compOf M p = C ∧ posDist2 m p = d) → d₀ ≤ d := by
   apply exists_min_nat
   rcases compNonempty C with ⟨p, hp⟩
-  exact ⟨slotPosDist m p, p, hp, rfl⟩
+  exact ⟨posDist2 m p, p, hp, rfl⟩
 
 private noncomputable def compMinDist {m : Nat} (M : CorrMatrix m) (C : Component M) : Nat :=
   Classical.choose (compMinDistExists M C)
 
 private theorem compMinDist_achieved {m : Nat} (M : CorrMatrix m) (C : Component M) :
-    ∃ p : Slot m, compOf M p = C ∧ slotPosDist m p = compMinDist M C :=
+    ∃ p : Pos m, compOf M p = C ∧ posDist2 m p = compMinDist M C :=
   (Classical.choose_spec (compMinDistExists M C)).1
 
-private theorem compMinDist_le {m : Nat} (M : CorrMatrix m) {C : Component M} {p : Slot m}
-    (hp : compOf M p = C) : compMinDist M C ≤ slotPosDist m p :=
-  (Classical.choose_spec (compMinDistExists M C)).2 (slotPosDist m p) ⟨p, hp, rfl⟩
+private theorem compMinDist_le {m : Nat} (M : CorrMatrix m) {C : Component M} {p : Pos m}
+    (hp : compOf M p = C) : compMinDist M C ≤ posDist2 m p :=
+  (Classical.choose_spec (compMinDistExists M C)).2 (posDist2 m p) ⟨p, hp, rfl⟩
 
 private theorem minDistLeComp_iff_compMinDist_le {m : Nat} {M : CorrMatrix m} (N C : Component M) :
     minDistLeComp M N C ↔ compMinDist M N ≤ compMinDist M C := by
@@ -150,11 +150,11 @@ private theorem pairAt_proj {m q : Nat} (M : CorrMatrix m) (symOf : Component M 
     (u : PairPos m m) : pairAt (projX M symOf) (projY M symOf) u = symOf (compOf M u) := by
   cases u <;> rfl
 
-private theorem pairPosDist_eq_slotPosDist {m : Nat} (u : PairPos m m) :
-    pairPosDist m m u = slotPosDist m u := by
+private theorem pairPosDist_eq_posDist2 {m : Nat} (u : PairPos m m) :
+    pairPosDist m m u = posDist2 m u := by
   cases u <;> rfl
 
-/-- Connectivity within slots of colour `c` through exact full-match edges `G_F`. -/
+/-- Connectivity within positions of colour `c` through exact overlap edges `G_F`. -/
 inductive ColorConn {mX mY q : Nat} (X : MaskedWord mX q) (Y : MaskedWord mY q) (c : Fin q) :
     PairPos mX mY → PairPos mX mY → Prop where
   | refl (u : PairPos mX mY) : pairAt X Y u = .col c → ColorConn X Y c u u
@@ -236,15 +236,15 @@ private theorem crossOverlap_proj_of_yx {m q₀ q : Nat} {M : CorrMatrix m}
 
 private theorem oneBitStep_eq_or_overlapEdge {m q₀ q : Nat} {M : CorrMatrix m}
     (hreal : Realizable m q₀ M) (symOf : Component M → MaskedSym q)
-    {u v : Slot m} (hstep : OneBitStep M u v) :
+    {u v : Pos m} (hstep : OneBitStep M u v) :
     u = v ∨ OverlapEdge (projX M symOf) (projY M symOf) u v := by
   rcases hstep with ⟨E, s, j, hj, hbit, hpair⟩
   cases E with
   | XX =>
     by_cases hs0 : s.val = 0
     · left
-      have heq : (alignedSlots .XX s j hj).1 = (alignedSlots .XX s j hj).2 := by
-        apply congrArg Sum.inl; apply Fin.ext; dsimp [alignedSlots]; omega
+      have heq : (alignedPos .XX s j hj).1 = (alignedPos .XX s j hj).2 := by
+        apply congrArg Sum.inl; apply Fin.ext; dsimp [alignedPos]; omega
       rcases hpair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> simp [heq]
     · right
       left
@@ -256,8 +256,8 @@ private theorem oneBitStep_eq_or_overlapEdge {m q₀ q : Nat} {M : CorrMatrix m}
   | YY =>
     by_cases hs0 : s.val = 0
     · left
-      have heq : (alignedSlots .YY s j hj).1 = (alignedSlots .YY s j hj).2 := by
-        apply congrArg Sum.inr; apply Fin.ext; dsimp [alignedSlots]; omega
+      have heq : (alignedPos .YY s j hj).1 = (alignedPos .YY s j hj).2 := by
+        apply congrArg Sum.inr; apply Fin.ext; dsimp [alignedPos]; omega
       rcases hpair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> simp [heq]
     · right
       right; left
@@ -283,11 +283,11 @@ private theorem oneBitStep_eq_or_overlapEdge {m q₀ q : Nat} {M : CorrMatrix m}
 
 private theorem sameComp_lift {m q₀ q : Nat} {M : CorrMatrix m}
     (hreal : Realizable m q₀ M) (symOf : Component M → MaskedSym q)
-    {R : Slot m → Prop} {Q : Slot m → Prop}
-    (hstep_lift : ∀ {a b : Slot m}, R a → Q b →
+    {R : Pos m → Prop} {Q : Pos m → Prop}
+    (hstep_lift : ∀ {a b : Pos m}, R a → Q b →
       OverlapEdge (projX M symOf) (projY M symOf) a b → R b)
-    {u v : Slot m} (hsame : SameComp M u v) (hru : R u) (hqu : Q u)
-    (hQ_comp : ∀ {a b : Slot m}, compOf M a = compOf M b → Q a → Q b) :
+    {u v : Pos m} (hsame : SameComp M u v) (hru : R u) (hqu : Q u)
+    (hQ_comp : ∀ {a b : Pos m}, compOf M a = compOf M b → Q a → Q b) :
     R v := by
   induction hsame with
   | refl _ => exact hru
@@ -301,7 +301,7 @@ private theorem sameComp_lift {m q₀ q : Nat} {M : CorrMatrix m}
 
 private theorem targetConn_of_sameComp {m q₀ q : Nat} {M : CorrMatrix m}
     (hreal : Realizable m q₀ M) (symOf : Component M → MaskedSym q)
-    {u v : Slot m} (hu : symOf (compOf M u) = .target) (hsame : SameComp M u v) :
+    {u v : Pos m} (hu : symOf (compOf M u) = .target) (hsame : SameComp M u v) :
     TargetConn (projX M symOf) (projY M symOf) u v :=
   sameComp_lift hreal symOf
     (fun ha hb he => TargetConn.step ha he (by rw [pairAt_proj]; exact hb))
@@ -309,7 +309,7 @@ private theorem targetConn_of_sameComp {m q₀ q : Nat} {M : CorrMatrix m}
 
 private theorem colorConn_of_sameComp {m q₀ q : Nat} {M : CorrMatrix m}
     (hreal : Realizable m q₀ M) (symOf : Component M → MaskedSym q) (c : Fin q)
-    {u v : Slot m} (hu : symOf (compOf M u) = .col c) (hsame : SameComp M u v) :
+    {u v : Pos m} (hu : symOf (compOf M u) = .col c) (hsame : SameComp M u v) :
     ColorConn (projX M symOf) (projY M symOf) c u v :=
   sameComp_lift hreal symOf
     (fun ha hb he => ColorConn.step ha he (by rw [pairAt_proj]; exact hb))
@@ -317,7 +317,7 @@ private theorem colorConn_of_sameComp {m q₀ q : Nat} {M : CorrMatrix m}
 
 private theorem shellReach2_of_compMinDist_le {m q₀ q dstar : Nat} {M : CorrMatrix m}
     (hreal : Realizable m q₀ M) (symOf : Component M → MaskedSym q)
-    {u : Slot m} (hnq : symOf (compOf M u) ≠ .hole)
+    {u : Pos m} (hnq : symOf (compOf M u) ≠ .hole)
     (hle : compMinDist M (compOf M u) ≤ dstar) :
     ShellReach2 (projX M symOf) (projY M symOf) dstar u := by
   rcases compMinDist_achieved M (compOf M u) with ⟨v, hv_comp, hv_dist⟩
@@ -325,7 +325,7 @@ private theorem shellReach2_of_compMinDist_le {m q₀ q dstar : Nat} {M : CorrMa
   exact sameComp_lift hreal symOf
     (fun ha hb he => ShellReach2.step _ _ ha he (by rw [pairAt_proj]; exact hb))
     (Quotient.exact hv_comp)
-    (ShellReach2.shell v (by rw [pairAt_proj]; exact hv_nq) (by rw [pairPosDist_eq_slotPosDist, hv_dist]; exact hle))
+    (ShellReach2.shell v (by rw [pairAt_proj]; exact hv_nq) (by rw [pairPosDist_eq_posDist2, hv_dist]; exact hle))
     hv_nq (fun heq h => by rwa [← heq])
 
 private theorem hasMinTargetDist_proj {m q : Nat} {M : CorrMatrix m}
@@ -337,11 +337,11 @@ private theorem hasMinTargetDist_proj {m q : Nat} {M : CorrMatrix m}
     refine ⟨p, ?_, ?_⟩
     · rw [pairAt_proj, hpC]
       exact (hstar C).mpr rfl
-    · rw [pairPosDist_eq_slotPosDist, hpd]
+    · rw [pairPosDist_eq_posDist2, hpd]
   · intro u hu
     rw [pairAt_proj] at hu
     have huC : compOf M u = C := (hstar (compOf M u)).mp hu
-    rw [pairPosDist_eq_slotPosDist, ← huC]
+    rw [pairPosDist_eq_posDist2, ← huC]
     exact compMinDist_le M rfl
 
 private theorem targetConn_proj {m q₀ q : Nat} {M : CorrMatrix m}
@@ -361,14 +361,14 @@ private theorem blocks_of_zeroShift {m q₀ q : Nat} {M : CorrMatrix m}
     (hreal : Realizable m q₀ M) (symOf : Component M → MaskedSym q)
     {E : Entry} {s : Fin m} (hzero : M.get E s = false) (c : Fin q)
     (hall : ∀ (j : Nat) (hj : s.val + j < m),
-      let pair := alignedSlots E s j hj
+      let pair := alignedPos E s j hj
       symOf (compOf M pair.1) ≠ .hole ∧
       symOf (compOf M pair.2) ≠ .hole ∧
       (symOf (compOf M pair.1) = symOf (compOf M pair.2) ∨
         (symOf (compOf M pair.1) = .target ∧ symOf (compOf M pair.2) = .col c) ∨
         (symOf (compOf M pair.1) = .col c ∧ symOf (compOf M pair.2) = .target)))
     (hex : ∃ (j : Nat) (hj : s.val + j < m),
-      let pair := alignedSlots E s j hj
+      let pair := alignedPos E s j hj
       (symOf (compOf M pair.1) = .target ∧ symOf (compOf M pair.2) = .col c) ∨
       (symOf (compOf M pair.1) = .col c ∧ symOf (compOf M pair.2) = .target)) :
     Blocks (projX M symOf) (projY M symOf) c := by
@@ -640,11 +640,11 @@ private def ValidPartialColoring {m : Nat} (M : CorrMatrix m)
   ∀ (E : Entry) (s : Fin m),
     M.get E s = false →
     (∀ (j : Nat) (hj : s.val + j < m),
-      let pair := alignedSlots E s j hj
+      let pair := alignedPos E s j hj
       compOf M pair.1 ≠ compOf M pair.2 →
       P (compOf M pair.1) ∧ P (compOf M pair.2)) →
     ∃ (j : Nat) (hj : s.val + j < m),
-      let pair := alignedSlots E s j hj
+      let pair := alignedPos E s j hj
       c (compOf M pair.1) ≠ c (compOf M pair.2)
 
 private theorem validPartialColoring_empty {m q₀ : Nat} {M : CorrMatrix m}
@@ -653,7 +653,7 @@ private theorem validPartialColoring_empty {m q₀ : Nat} {M : CorrMatrix m}
   intro E s hzero hin
   rcases (realizable_iff_validColoring M).mp hreal with ⟨_, _, hcol_zero⟩
   rcases hcol_zero E s hzero with ⟨j, hj, hdiff⟩
-  have hcomp_ne : compOf M (alignedSlots E s j hj).1 ≠ compOf M (alignedSlots E s j hj).2 := by
+  have hcomp_ne : compOf M (alignedPos E s j hj).1 ≠ compOf M (alignedPos E s j hj).2 := by
     intro heq
     apply hdiff
     exact congrArg _ heq
@@ -669,9 +669,9 @@ private theorem realizable_four_of_validPartialColoring_all {m q₀ : Nat} {M : 
     have hxy0 : M.get .XY ⟨0, hm⟩ = false := xy_zero_eq_false hreal hm
     rcases hall .XY ⟨0, hm⟩ hxy0 (fun _ _ _ => ⟨trivial, trivial⟩) with ⟨j, hj, hdiff⟩
     have hj_lt : j < m := by dsimp at hj; omega
-    have h1 : (alignedSlots .XY ⟨0, hm⟩ j hj).1 = .inl ⟨j, hj_lt⟩ := by
-      apply congrArg Sum.inl; apply Fin.ext; dsimp [alignedSlots]; omega
-    have h2 : (alignedSlots .XY ⟨0, hm⟩ j hj).2 = .inr ⟨j, hj_lt⟩ := by
+    have h1 : (alignedPos .XY ⟨0, hm⟩ j hj).1 = .inl ⟨j, hj_lt⟩ := by
+      apply congrArg Sum.inl; apply Fin.ext; dsimp [alignedPos]; omega
+    have h2 : (alignedPos .XY ⟨0, hm⟩ j hj).2 = .inr ⟨j, hj_lt⟩ := by
       apply congrArg Sum.inr; apply Fin.ext; rfl
     dsimp at hdiff
     rw [h1, h2] at hdiff
@@ -706,7 +706,7 @@ private theorem extSymOf_ne_hole {m : Nat} (M : CorrMatrix m)
   · simp only [hC, ↓reduceIte]
     by_cases hP : P D <;> simp [hP]
 
-/-- Any slot mapped by `extSymOf` to a colour `< 4` lies in the already-coloured set `P`. -/
+/-- Any position mapped by `extSymOf` to a colour `< 4` lies in the already-coloured set `P`. -/
 private theorem extSymOf_col_lt4_mem {m : Nat} {M : CorrMatrix m}
     {P : Component M → Prop} {c : Component M → Fin 4} {C : Component M}
     {u : PairPos m m} {col : Fin (4 + 2 * m)}
@@ -724,7 +724,7 @@ private theorem extSymOf_col_lt4_mem {m : Nat} {M : CorrMatrix m}
       dsimp at hv
       omega
 
-/-- Any slot carrying a colour `≥ 4` under `extSymOf` shares the same component as any other slot
+/-- Any position carrying a colour `≥ 4` under `extSymOf` shares the same component as any other position
     of that colour, yielding a `ColorConn` path. -/
 private theorem extSymOf_colorConn_ge4 {m q₀ : Nat} {M : CorrMatrix m}
     (hreal : Realizable m q₀ M)
@@ -767,12 +767,12 @@ private theorem exists_monotone_zeroShift_of_not_valid {m : Nat} {M : CorrMatrix
     ∃ (E : Entry) (s : Fin m),
       M.get E s = false ∧
       (∀ (j : Nat) (hj : s.val + j < m),
-        compOf M (alignedSlots E s j hj).1 ≠ compOf M (alignedSlots E s j hj).2 →
-        (P (compOf M (alignedSlots E s j hj).1) ∨ compOf M (alignedSlots E s j hj).1 = C) ∧
-        (P (compOf M (alignedSlots E s j hj).2) ∨ compOf M (alignedSlots E s j hj).2 = C)) ∧
+        compOf M (alignedPos E s j hj).1 ≠ compOf M (alignedPos E s j hj).2 →
+        (P (compOf M (alignedPos E s j hj).1) ∨ compOf M (alignedPos E s j hj).1 = C) ∧
+        (P (compOf M (alignedPos E s j hj).2) ∨ compOf M (alignedPos E s j hj).2 = C)) ∧
       (∀ (j : Nat) (hj : s.val + j < m),
-        (if compOf M (alignedSlots E s j hj).1 = C then cv else c (compOf M (alignedSlots E s j hj).1)) =
-        (if compOf M (alignedSlots E s j hj).2 = C then cv else c (compOf M (alignedSlots E s j hj).2))) := by
+        (if compOf M (alignedPos E s j hj).1 = C then cv else c (compOf M (alignedPos E s j hj).1)) =
+        (if compOf M (alignedPos E s j hj).2 = C then cv else c (compOf M (alignedPos E s j hj).2))) := by
   apply Classical.byContradiction
   intro hno_wit
   apply hfail
@@ -794,62 +794,62 @@ private theorem extSymOf_blocks_of_fail {m q₀ : Nat} {M : CorrMatrix m}
   let colCv : Fin (4 + 2 * m) := ⟨cv.val, by omega⟩
   rcases exists_monotone_zeroShift_of_not_valid hfail with ⟨E, s, hzero, hin, hmono⟩
   have hstar_col_of_C : ∀ {j : Nat} (hj : s.val + j < m),
-      compOf M (alignedSlots E s j hj).1 ≠ compOf M (alignedSlots E s j hj).2 →
-      (symOf (compOf M (alignedSlots E s j hj).1) = .target ∧
-        symOf (compOf M (alignedSlots E s j hj).2) = .col colCv) ∨
-      (symOf (compOf M (alignedSlots E s j hj).1) = .col colCv ∧
-        symOf (compOf M (alignedSlots E s j hj).2) = .target) ∨
-      (compOf M (alignedSlots E s j hj).1 ≠ C ∧
-        compOf M (alignedSlots E s j hj).2 ≠ C ∧
-        P (compOf M (alignedSlots E s j hj).1) ∧
-        P (compOf M (alignedSlots E s j hj).2)) := by
+      compOf M (alignedPos E s j hj).1 ≠ compOf M (alignedPos E s j hj).2 →
+      (symOf (compOf M (alignedPos E s j hj).1) = .target ∧
+        symOf (compOf M (alignedPos E s j hj).2) = .col colCv) ∨
+      (symOf (compOf M (alignedPos E s j hj).1) = .col colCv ∧
+        symOf (compOf M (alignedPos E s j hj).2) = .target) ∨
+      (compOf M (alignedPos E s j hj).1 ≠ C ∧
+        compOf M (alignedPos E s j hj).2 ≠ C ∧
+        P (compOf M (alignedPos E s j hj).1) ∧
+        P (compOf M (alignedPos E s j hj).2)) := by
     intro j hj hne_comp
     rcases hin j hj hne_comp with ⟨h1, h2⟩
     have heq_c := hmono j hj
     rcases h1 with hP1 | hC1
     · rcases h2 with hP2 | hC2
       · exact Or.inr (Or.inr ⟨fun h => hnot (h ▸ hP1), fun h => hnot (h ▸ hP2), hP1, hP2⟩)
-      · have hne1C : compOf M (alignedSlots E s j hj).1 ≠ C := fun h => hnot (h ▸ hP1)
+      · have hne1C : compOf M (alignedPos E s j hj).1 ≠ C := fun h => hnot (h ▸ hP1)
         simp only [hne1C, hC2, ↓reduceIte] at heq_c
         exact Or.inr (Or.inl ⟨by
           dsimp [symOf, extSymOf]; simp only [hne1C, hP1, ↓reduceIte]
           congr 1; exact Fin.ext (by dsimp [colCv]; exact congrArg Fin.val heq_c),
           by dsimp [symOf, extSymOf]; simp [hC2]⟩)
     · rcases h2 with hP2 | hC2
-      · have hne2C : compOf M (alignedSlots E s j hj).2 ≠ C := fun h => hnot (h ▸ hP2)
+      · have hne2C : compOf M (alignedPos E s j hj).2 ≠ C := fun h => hnot (h ▸ hP2)
         simp only [hC1, hne2C, ↓reduceIte] at heq_c
         exact Or.inl ⟨by dsimp [symOf, extSymOf]; simp [hC1], by
           dsimp [symOf, extSymOf]; simp only [hne2C, hP2, ↓reduceIte]
           congr 1; exact Fin.ext (by dsimp [colCv]; exact (congrArg Fin.val heq_c).symm)⟩
       · exact absurd (hC1.trans hC2.symm) hne_comp
   have hex_C : ∃ (j : Nat) (hj : s.val + j < m),
-      (symOf (compOf M (alignedSlots E s j hj).1) = .target ∧
-        symOf (compOf M (alignedSlots E s j hj).2) = .col colCv) ∨
-      (symOf (compOf M (alignedSlots E s j hj).1) = .col colCv ∧
-        symOf (compOf M (alignedSlots E s j hj).2) = .target) := by
+      (symOf (compOf M (alignedPos E s j hj).1) = .target ∧
+        symOf (compOf M (alignedPos E s j hj).2) = .col colCv) ∨
+      (symOf (compOf M (alignedPos E s j hj).1) = .col colCv ∧
+        symOf (compOf M (alignedPos E s j hj).2) = .target) := by
     apply Classical.byContradiction
     intro hno_ex
     have hinP : ∀ (j : Nat) (hj : s.val + j < m),
-        compOf M (alignedSlots E s j hj).1 ≠ compOf M (alignedSlots E s j hj).2 →
-        P (compOf M (alignedSlots E s j hj).1) ∧ P (compOf M (alignedSlots E s j hj).2) := by
+        compOf M (alignedPos E s j hj).1 ≠ compOf M (alignedPos E s j hj).2 →
+        P (compOf M (alignedPos E s j hj).1) ∧ P (compOf M (alignedPos E s j hj).2) := by
       intro j hj hne_comp
       rcases hstar_col_of_C hj hne_comp with hsc | hcs | ⟨_, _, hP1, hP2⟩
       · exact absurd ⟨j, hj, Or.inl hsc⟩ hno_ex
       · exact absurd ⟨j, hj, Or.inr hcs⟩ hno_ex
       · exact ⟨hP1, hP2⟩
     rcases hvalid E s hzero hinP with ⟨j₀, hj₀, hdiff0⟩
-    have hne0 : compOf M (alignedSlots E s j₀ hj₀).1 ≠ compOf M (alignedSlots E s j₀ hj₀).2 :=
+    have hne0 : compOf M (alignedPos E s j₀ hj₀).1 ≠ compOf M (alignedPos E s j₀ hj₀).2 :=
       fun heq => hdiff0 (congrArg c heq)
     rcases hinP j₀ hj₀ hne0 with ⟨hP1, hP2⟩
     have heqc := hmono j₀ hj₀
-    simp only [show compOf M (alignedSlots E s j₀ hj₀).1 ≠ C from fun h => hnot (h ▸ hP1),
-               show compOf M (alignedSlots E s j₀ hj₀).2 ≠ C from fun h => hnot (h ▸ hP2),
+    simp only [show compOf M (alignedPos E s j₀ hj₀).1 ≠ C from fun h => hnot (h ▸ hP1),
+               show compOf M (alignedPos E s j₀ hj₀).2 ≠ C from fun h => hnot (h ▸ hP2),
                ↓reduceIte] at heqc
     exact hdiff0 heqc
   refine blocks_of_zeroShift hreal symOf hzero colCv ?_ hex_C
   intro j hj
   refine ⟨extSymOf_ne_hole M P c C _, extSymOf_ne_hole M P c C _, ?_⟩
-  by_cases hcomp : compOf M (alignedSlots E s j hj).1 = compOf M (alignedSlots E s j hj).2
+  by_cases hcomp : compOf M (alignedPos E s j hj).1 = compOf M (alignedPos E s j hj).2
   · exact Or.inl (congrArg symOf hcomp)
   · rcases hstar_col_of_C hj hcomp with hsc | hcs | ⟨hne1C, hne2C, hP1, hP2⟩
     · exact Or.inr (Or.inl hsc)
@@ -920,7 +920,7 @@ private noncomputable def countUncolored {m : Nat} (M : CorrMatrix m) (P : Compo
   | n + 1 =>
     countUncolored M P n +
       if hn : n < 2 * m then
-        if P (compOf M (finToSlot ⟨n, hn⟩)) then 0 else 1
+        if P (compOf M (finToPos ⟨n, hn⟩)) then 0 else 1
       else 0
 
 open Classical in
@@ -930,14 +930,14 @@ private theorem countUncolored_lt_of_extend {m : Nat} (M : CorrMatrix m)
     ∀ n : Nat, (compRep M C).val < n →
       countUncolored M P' n < countUncolored M P n := by
   have step_le : ∀ k : Nat,
-      (if hk : k < 2 * m then if P' (compOf M (finToSlot ⟨k, hk⟩)) then 0 else 1 else 0) ≤
-      (if hk : k < 2 * m then if P (compOf M (finToSlot ⟨k, hk⟩)) then 0 else 1 else 0) := by
+      (if hk : k < 2 * m then if P' (compOf M (finToPos ⟨k, hk⟩)) then 0 else 1 else 0) ≤
+      (if hk : k < 2 * m then if P (compOf M (finToPos ⟨k, hk⟩)) then 0 else 1 else 0) := by
     intro k
     by_cases hk : k < 2 * m
     · simp only [hk, ↓reduceDIte]
-      by_cases hp : P (compOf M (finToSlot ⟨k, hk⟩))
+      by_cases hp : P (compOf M (finToPos ⟨k, hk⟩))
       · simp [hp, hsub _ hp]
-      · by_cases hp' : P' (compOf M (finToSlot ⟨k, hk⟩)) <;> simp [hp, hp']
+      · by_cases hp' : P' (compOf M (finToPos ⟨k, hk⟩)) <;> simp [hp, hp']
     · simp [hk]
   have hmono : ∀ n : Nat, countUncolored M P' n ≤ countUncolored M P n := fun n => by
     induction n with
@@ -951,7 +951,7 @@ private theorem countUncolored_lt_of_extend {m : Nat} (M : CorrMatrix m)
     unfold countUncolored
     by_cases heq : (compRep M C).val = k
     · have hk2m : k < 2 * m := by rw [← heq]; exact (compRep M C).isLt
-      have hcomp : compOf M (finToSlot ⟨k, hk2m⟩) = C := by
+      have hcomp : compOf M (finToPos ⟨k, hk2m⟩) = C := by
         rw [show (⟨k, hk2m⟩ : Fin (2 * m)) = compRep M C from Fin.ext heq.symm]
         exact compOf_compRep M C
       have := hmono k
@@ -1004,7 +1004,7 @@ private theorem pair_saturation_q4_loop {m q₀ : Nat} {M : CorrMatrix m}
       exact ih (countUncolored M P' (2 * m)) (by omega) P' c' (Nat.le_refl _) hvalid' hord'
 
 /-- Direct reduction of `pair_saturation_q4` at length `m` (including all higher-arity
-    hyperedges of `H(M)`) to `∀ dstar, EqLenBlockedBoundAt m dstar`. -/
+    disjunctive pair-clauses of `H(M)`) to `∀ dstar, EqLenBlockedBoundAt m dstar`. -/
 theorem pair_saturation_q4_of_bound {m q₀ : Nat} {M : CorrMatrix m}
     (hreal : Realizable m q₀ M)
     (hreg2 : ∀ dstar : Nat, EqLenBlockedBoundAt m dstar) :

@@ -44,7 +44,7 @@ private structure SplitShellInv (X : MaskedWord mX q) (Y : MaskedWord mY q)
       (∀ i : Fin mX, X i ≠ .col c) ∧
       (∀ j₁ j₂ : Fin mY, Y j₁ = .col c → Y j₂ = .col c → ColorConn1 Y c j₁ j₂)
 
-private theorem isolated_slot_unique_side {mA mB : Nat}
+private theorem isolated_pos_unique_side {mA mB : Nat}
     {A : MaskedWord mA q} {B : MaskedWord mB q} {D : Distinct4 q}
     {i : Fin mA} (hgt : dstar < posDist mA i)
     (hdeg : ∀ p, 0 < p → SelfOverlap A p → ¬ (i.val + p < mA) ∧ ¬ (p ≤ i.val))
@@ -71,16 +71,16 @@ private theorem isolated_slot_unique_side {mA mB : Nat}
     exact ⟨hAi ▸ hnot_st, fun c' hc' => hAi ▸ hne_col c' hc', hnoB,
       fun i' hi' => sameSymPath_ne_of_deg0 hdeg (hconn i i' hAi hi')⟩
 
-/-- Any degree-`0` interior slot (`posDist > d*`) of `X` under `SplitShellInv` is not `.target`,
+/-- Any degree-`0` interior position (`posDist > d*`) of `X` under `SplitShellInv` is not `.target`,
     not in `D`, and carries a symbol appearing nowhere else in `(X, Y)`. -/
-private theorem isolated_slot_unique_X {D : Distinct4 q} (hinv : SplitShellInv X Y dstar D)
+private theorem isolated_pos_unique_X {D : Distinct4 q} (hinv : SplitShellInv X Y dstar D)
     {i : Fin mX} (hgt : dstar < posDist mX i)
     (hdeg : ∀ p, 0 < p → SelfOverlap X p → ¬ (i.val + p < mX) ∧ ¬ (p ≤ i.val)) :
     X i ≠ .target ∧
     (∀ c : Fin q, D.mem c → X i ≠ .col c) ∧
     (∀ j : Fin mY, Y j ≠ X i) ∧
     (∀ i' : Fin mX, X i' = X i → i' = i) :=
-  isolated_slot_unique_side hgt hdeg
+  isolated_pos_unique_side hgt hdeg
     (fun hst => by
       rcases hinv.minX.1 with ⟨i₀, hi₀_st, hi₀_d⟩
       exact (show i₀ ≠ i by intro h; subst h; omega)
@@ -88,16 +88,16 @@ private theorem isolated_slot_unique_X {D : Distinct4 q} (hinv : SplitShellInv X
     (hinv.reachX i) (hinv.noQmark (.inl i))
     (fun c hc hi hnr => hinv.unreachX c hc i hi hnr)
 
-/-- Symmetric isolation lemma for `Y`: any degree-`0` interior slot (`posDist > d*`) of `Y`
+/-- Symmetric isolation lemma for `Y`: any degree-`0` interior position (`posDist > d*`) of `Y`
     under `SplitShellInv` is not `.target`, not in `D`, and unique in `(X, Y)`. -/
-private theorem isolated_slot_unique_Y {D : Distinct4 q} (hinv : SplitShellInv X Y dstar D)
+private theorem isolated_pos_unique_Y {D : Distinct4 q} (hinv : SplitShellInv X Y dstar D)
     {j : Fin mY} (hgt : dstar < posDist mY j)
     (hdeg : ∀ p, 0 < p → SelfOverlap Y p → ¬ (j.val + p < mY) ∧ ¬ (p ≤ j.val)) :
     Y j ≠ .target ∧
     (∀ c : Fin q, D.mem c → Y j ≠ .col c) ∧
     (∀ i : Fin mX, X i ≠ Y j) ∧
     (∀ j' : Fin mY, Y j' = Y j → j' = j) :=
-  isolated_slot_unique_side hgt hdeg (hinv.noStarY j)
+  isolated_pos_unique_side hgt hdeg (hinv.noStarY j)
     (hinv.reachY j) (hinv.noQmark (.inr j))
     (fun c hc hj hnr => hinv.unreachY c hc j hj hnr)
 
@@ -136,7 +136,7 @@ private theorem contractX_selfBlocks {p₀ s : Nat} {D : Distinct4 q} {c : Fin q
     ∃ s', SelfBlocks (fun i : Fin (mX - p₀) => X ⟨i.val, by omega⟩) c s' :=
   have huniq : ∀ v : Fin mX, mX - p₀ ≤ v.val → v.val < p₀ →
       X v ≠ .target ∧ X v ≠ .col c := fun v hge hlt => by
-    have hu := isolated_slot_unique_X hinv (i := v) (by dsimp [posDist]; omega)
+    have hu := isolated_pos_unique_X hinv (i := v) (by dsimp [posDist]; omega)
       (no_step_outside_dom rfl hmin_p hge hlt)
     exact ⟨hu.1, hu.2.1 c hc_mem⟩
   selfBlocks_prefix_transfer hp₀_pos hp₀_lt hp₀ rfl
@@ -180,7 +180,7 @@ private theorem contractX_blocks {p₀ : Nat} {D : Distinct4 q} {c : Fin q}
   · exact Or.inr (Or.inl ⟨s, hby⟩)
   · refine Or.inr (Or.inr (contractX_crossBlocks_gen hp₀_pos hp₀_lt hp₀ hmd hpd ?_ hbc))
     intro x₀ y₀ hge hlt hw
-    have huniq := isolated_slot_unique_X hinv (i := x₀) (by dsimp [posDist]; omega)
+    have huniq := isolated_pos_unique_X hinv (i := x₀) (by dsimp [posDist]; omega)
       (no_step_outside_dom rfl hmin_p hge hlt)
     rcases hw with ⟨hst, _⟩ | ⟨_, hst⟩
     · exact huniq.1 hst
@@ -220,7 +220,7 @@ private theorem contractY_blocks {pY : Nat} {D : Distinct4 q} {c : Fin q}
   · rcases selfBlocks_exists_star hby with ⟨j, hj⟩; exact absurd hj (hinv.noStarY j)
   · rcases contractX_crossBlocks_gen hpY_pos hpY_lt hpY hmd hpd
       (fun y₀ _ hge hlt hw => by
-        have huniq := isolated_slot_unique_Y hinv (j := y₀) (by dsimp [posDist]; omega)
+        have huniq := isolated_pos_unique_Y hinv (j := y₀) (by dsimp [posDist]; omega)
           (no_step_outside_dom rfl hmin_p hge hlt)
         rcases hw with ⟨hst, _⟩ | ⟨hcol, _⟩
         · exact huniq.1 hst
@@ -321,11 +321,11 @@ private theorem split_vis_isolated_X {D : Distinct4 q}
     fun i hi => sameSymPath_ne_of_deg0 hstar_deg (hinv.starConnX i_st i hi_st hi)
   have hcases : i_st.val = dstar ∨ i_st.val = mX - 1 - dstar := by dsimp [posDist] at hi_d; omega
   rcases hcases with hiL | hiR
-  · have huniq := isolated_slot_unique_X hinv (i := ⟨dstar + 1, by omega⟩)
+  · have huniq := isolated_pos_unique_X hinv (i := ⟨dstar + 1, by omega⟩)
       (by dsimp [posDist]; omega) (fun p hp0 hfm => by have := hdeg_all p hp0 hfm; dsimp; omega)
     exact split_vis_isolated_X_fwd hd1 hmX hinv.minX hinv.noStarY
       (fun i hi => (hstar_uniq i hi).trans (Fin.ext hiL)) huniq hb
-  · have huniq_raw := isolated_slot_unique_X hinv (i := ⟨mX - 1 - (dstar + 1), by omega⟩)
+  · have huniq_raw := isolated_pos_unique_X hinv (i := ⟨mX - 1 - (dstar + 1), by omega⟩)
       (by dsimp [posDist]; omega) (fun p hp0 hfm => by have := hdeg_all p hp0 hfm; dsimp; omega)
     exact split_vis_isolated_X_fwd hd1 hmX hinv.minX.rev (fun j hj => hinv.noStarY _ hj)
       (fun i hi => by
@@ -402,7 +402,7 @@ private theorem split_vis_isolated_Y {D : Distinct4 q}
     · have hy_not_gt : ∀ (x : Nat) (hx : x < mX) (y : Nat) (hy : y < mY),
           (x : Int) - delta = (y : Int) → ¬ (dstar < posDist mY ⟨y, hy⟩) := by
         intro x hx y hy hrel hgt
-        have huq := isolated_slot_unique_Y hinv hgt
+        have huq := isolated_pos_unique_Y hinv hgt
           (fun p hp0 hfm => by have := hdegY_all p hp0 hfm; dsimp [posDist] at hgt; dsimp; constructor <;> omega)
         rcases (hcr.1 x hx y hy hrel).2.2 with heq | ⟨_, hcol⟩ | ⟨_, hst⟩
         · exact huq.2.2.1 ⟨x, hx⟩ heq

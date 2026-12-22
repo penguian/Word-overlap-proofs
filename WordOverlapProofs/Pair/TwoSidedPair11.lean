@@ -20,7 +20,7 @@ namespace WordOverlapProofs.Pair
 
 /-! ### Part 1: Normalization -/
 
-/-- If `mX ≤ 2 * dstar + 2` and `mY ≤ 2 * dstar + 2`, every slot lies in `Shell`. -/
+/-- If `mX ≤ 2 * dstar + 2` and `mY ≤ 2 * dstar + 2`, every position lies in `Shell`. -/
 private theorem shortShell_false {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     {D : Distinct4 q}
     (hinv : TwoSidedInv X Y dstar D)
@@ -875,7 +875,7 @@ private theorem vcore_22_ll_contra {d₁ d₂ : Nat} {a b c d : Fin q}
 
 end VcoreShortLaws
 
-/-! ### Part 4: Slot Definitions, Long-Period Reachability, and `ZMod` Orbit Lemmas -/
+/-! ### Part 4: Boundary-Position Definitions, Long-Period Reachability, and `ZMod` Orbit Lemmas -/
 
 private theorem short_forbids_aligned_pair {mX mY q dstar delta₀ t₀ i j : Nat}
     {X : MaskedWord mX q} {Y : MaskedWord mY q} {D : Distinct4 q} {s₀ c : Fin q}
@@ -1037,7 +1037,7 @@ private theorem vcore_44_any_contra {mY q dstar d₁ d₂ : Nat}
   · exact vcore_22_any_contra h1' h2' h21 h22 h11 h12
   · exact vcore_22_any_contra h1' h2' h22 h21 h12 h11
 
-private def A2SlotA {mX mY q : Nat} (X : MaskedWord mX q) (Y : MaskedWord mY q)
+private def A2PosA {mX mY q : Nat} (X : MaskedWord mX q) (Y : MaskedWord mY q)
     (dstar : Nat) (c : Fin q) (i : Nat) : Prop :=
   i ≤ dstar ∧ ∃ hi : i < mX, X ⟨i, hi⟩ = .col c ∧
     (∀ (k : Nat) (_hk1 : 1 ≤ k) (_hki : k ≤ i) (hkY : dstar - k < mY),
@@ -1045,7 +1045,7 @@ private def A2SlotA {mX mY q : Nat} (X : MaskedWord mX q) (Y : MaskedWord mY q)
     (∀ (k : Nat) (_hk1 : 1 ≤ k) (_hkd : k ≤ dstar) (hkY : dstar + k < mY),
       ∃ hik : i + k < mX, X ⟨i + k, hik⟩ = Y ⟨dstar + k, hkY⟩)
 
-private def A2SlotB {mX mY q : Nat} (X : MaskedWord mX q) (Y : MaskedWord mY q)
+private def A2PosB {mX mY q : Nat} (X : MaskedWord mX q) (Y : MaskedWord mY q)
     (dstar delta₀ : Nat) (c : Fin q) (i : Nat) : Prop :=
   mX - 1 - dstar ≤ i ∧ dstar + delta₀ + dstar + 1 ≤ i ∧ ∃ hi : i < mX, X ⟨i, hi⟩ = .col c ∧
     (∀ (k : Nat) (_hk1 : 1 ≤ k) (_hkd : k ≤ dstar) (_hki : k ≤ i) (hkY : dstar - k < mY),
@@ -1053,7 +1053,7 @@ private def A2SlotB {mX mY q : Nat} (X : MaskedWord mX q) (Y : MaskedWord mY q)
     (∀ (k : Nat) (_hk1 : 1 ≤ k) (_hkd : k ≤ dstar) (_hik : i + k < mX) (hkY : dstar + k < mY),
       X ⟨i + k, by omega⟩ = Y ⟨dstar + k, hkY⟩)
 
-private def A2SlotC {mY q : Nat} (Y : MaskedWord mY q)
+private def A2PosC {mY q : Nat} (Y : MaskedWord mY q)
     (dstar : Nat) (c : Fin q) (j : Nat) : Prop :=
   mY - 1 - dstar ≤ j ∧ ∃ hj : j < mY, Y ⟨j, hj⟩ = .col c ∧
     (∀ (k : Nat) (_hk1 : 1 ≤ k) (_hkd : k ≤ dstar) (_hkj : k ≤ j) (hkY : dstar - k < mY),
@@ -1061,42 +1061,42 @@ private def A2SlotC {mY q : Nat} (Y : MaskedWord mY q)
     (∀ (k : Nat) (_hk1 : 1 ≤ k) (_hkd : k ≤ dstar) (_hjk : j + k < mY) (hkY : dstar + k < mY),
       Y ⟨j + k, by omega⟩ = Y ⟨dstar + k, hkY⟩)
 
-private abbrev ThreeSlotDisp {mX mY q : Nat} (X : MaskedWord mX q) (Y : MaskedWord mY q)
+private abbrev ThreePosDisp {mX mY q : Nat} (X : MaskedWord mX q) (Y : MaskedWord mY q)
     (dstar delta₀ : Nat) (D : Distinct4 q) (x₁ x₂ y z : Fin q) : Prop :=
-  ((D.mem x₁ ∧ ∃ i, A2SlotA X Y dstar x₁ i) ∧
-   (D.mem x₂ ∧ ∃ i, A2SlotA X Y dstar x₂ i) ∧
-   (D.mem y ∧ ∃ i, A2SlotB X Y dstar delta₀ y i) ∧
-   (D.mem z ∧ ∃ j, A2SlotC Y dstar z j)) ∨
-  ((D.mem x₁ ∧ ∃ i, A2SlotB X Y dstar delta₀ x₁ i) ∧
-   (D.mem x₂ ∧ ∃ i, A2SlotB X Y dstar delta₀ x₂ i) ∧
-   (D.mem y ∧ ∃ i, A2SlotA X Y dstar y i) ∧
-   (D.mem z ∧ ∃ j, A2SlotC Y dstar z j)) ∨
-  ((D.mem x₁ ∧ ∃ j, A2SlotC Y dstar x₁ j) ∧
-   (D.mem x₂ ∧ ∃ j, A2SlotC Y dstar x₂ j) ∧
-   (D.mem y ∧ ∃ i, A2SlotA X Y dstar y i) ∧
-   (D.mem z ∧ ∃ i, A2SlotB X Y dstar delta₀ z i))
+  ((D.mem x₁ ∧ ∃ i, A2PosA X Y dstar x₁ i) ∧
+   (D.mem x₂ ∧ ∃ i, A2PosA X Y dstar x₂ i) ∧
+   (D.mem y ∧ ∃ i, A2PosB X Y dstar delta₀ y i) ∧
+   (D.mem z ∧ ∃ j, A2PosC Y dstar z j)) ∨
+  ((D.mem x₁ ∧ ∃ i, A2PosB X Y dstar delta₀ x₁ i) ∧
+   (D.mem x₂ ∧ ∃ i, A2PosB X Y dstar delta₀ x₂ i) ∧
+   (D.mem y ∧ ∃ i, A2PosA X Y dstar y i) ∧
+   (D.mem z ∧ ∃ j, A2PosC Y dstar z j)) ∨
+  ((D.mem x₁ ∧ ∃ j, A2PosC Y dstar x₁ j) ∧
+   (D.mem x₂ ∧ ∃ j, A2PosC Y dstar x₂ j) ∧
+   (D.mem y ∧ ∃ i, A2PosA X Y dstar y i) ∧
+   (D.mem z ∧ ∃ i, A2PosB X Y dstar delta₀ z i))
 
-private theorem a2_slotA_win {mX mY q dstar i : Nat}
+private theorem a2_posA_win {mX mY q dstar i : Nat}
     {X : MaskedWord mX q} {Y : MaskedWord mY q} {c : Fin q}
-    (h : A2SlotA X Y dstar c i) : CoreWindow X Y dstar c i :=
+    (h : A2PosA X Y dstar c i) : CoreWindow X Y dstar c i :=
   ⟨h.2.1, h.2.2.1, fun k hk1 _ hki hkY => h.2.2.2.1 k hk1 hki hkY,
     fun k hk1 hkd _hik hkY => (h.2.2.2.2 k hk1 hkd hkY).2⟩
 
-private theorem a2_slotB_win {mX mY q dstar delta₀ i : Nat}
+private theorem a2_posB_win {mX mY q dstar delta₀ i : Nat}
     {X : MaskedWord mX q} {Y : MaskedWord mY q} {c : Fin q}
-    (h : A2SlotB X Y dstar delta₀ c i) : CoreWindow X Y dstar c i :=
+    (h : A2PosB X Y dstar delta₀ c i) : CoreWindow X Y dstar c i :=
   h.2.2
 
-private theorem a2_slotC_win {mY q dstar j : Nat}
+private theorem a2_posC_win {mY q dstar j : Nat}
     {Y : MaskedWord mY q} {c : Fin q}
-    (h : A2SlotC Y dstar c j) : CoreWindow Y Y dstar c j :=
+    (h : A2PosC Y dstar c j) : CoreWindow Y Y dstar c j :=
   h.2
 
-private theorem a2_slotA_vcore {mX mY q dstar i₁ i₂ : Nat}
+private theorem a2_posA_vcore {mX mY q dstar i₁ i₂ : Nat}
     {X : MaskedWord mX q} {Y : MaskedWord mY q} {a₁ a₂ : Fin q}
     (hmY : 2 * dstar + 1 ≤ mY)
     (hlt : i₁ < i₂)
-    (h1 : A2SlotA X Y dstar a₁ i₁) (h2 : A2SlotA X Y dstar a₂ i₂) :
+    (h1 : A2PosA X Y dstar a₁ i₁) (h2 : A2PosA X Y dstar a₂ i₂) :
     VcoreLeftTwoClose Y dstar a₂ a₁ (i₂ - i₁) := by
   rcases h1 with ⟨hi1_d, hi1_m, ha1, hL1, hR1⟩
   rcases h2 with ⟨hi2_d, hi2_m, ha2, hL2, hR2⟩
@@ -1163,27 +1163,27 @@ private theorem vcore_right_two_close_of_window {m mY q dstar i₁ i₂ : Nat}
     rw [hidx, hEq1] at hEq2
     exact hEq2
 
-private theorem a2_slotB_vcore {mX mY q dstar delta₀ i₁ i₂ : Nat}
+private theorem a2_posB_vcore {mX mY q dstar delta₀ i₁ i₂ : Nat}
     {X : MaskedWord mX q} {Y : MaskedWord mY q} {b₁ b₂ : Fin q}
     (hmY : 2 * dstar + 1 ≤ mY)
     (hlt : i₁ < i₂)
-    (h1 : A2SlotB X Y dstar delta₀ b₁ i₁) (h2 : A2SlotB X Y dstar delta₀ b₂ i₂) :
+    (h1 : A2PosB X Y dstar delta₀ b₁ i₁) (h2 : A2PosB X Y dstar delta₀ b₂ i₂) :
     VcoreRightTwoClose Y dstar b₁ b₂ (i₂ - i₁) := by
   rcases h1 with ⟨hlo1, hB1, hi1_m, hb1, hL1, hR1⟩
   rcases h2 with ⟨_hlo2, _hB2, hi2_m, hb2, hL2, hR2⟩
   exact vcore_right_two_close_of_window hmY hlt (by omega) (by omega) hi1_m hi2_m hb1 hb2 hL1 hR1 hL2 hR2
 
-private theorem a2_slotC_vcore {mY q dstar j₁ j₂ : Nat}
+private theorem a2_posC_vcore {mY q dstar j₁ j₂ : Nat}
     {Y : MaskedWord mY q} {c₁ c₂ : Fin q}
     (hmY : 2 * dstar + 1 ≤ mY)
     (hlt : j₁ < j₂)
-    (h1 : A2SlotC Y dstar c₁ j₁) (h2 : A2SlotC Y dstar c₂ j₂) :
+    (h1 : A2PosC Y dstar c₁ j₁) (h2 : A2PosC Y dstar c₂ j₂) :
     VcoreRightTwoClose Y dstar c₁ c₂ (j₂ - j₁) := by
   rcases h1 with ⟨hlo1, hj1_m, hc1, hL1, hR1⟩
   rcases h2 with ⟨_hlo2, hj2_m, hc2, hL2, hR2⟩
   exact vcore_right_two_close_of_window hmY hlt (by omega) (by omega) hj1_m hj2_m hc1 hc2 hL1 hR1 hL2 hR2
 
-section LongSlotABC
+section LongPosABC
 
 variable {mX mY q dstar delta₀ : Nat}
   {X : MaskedWord mX q} {Y : MaskedWord mY q} {D : Distinct4 q}
@@ -1193,7 +1193,7 @@ private theorem a2_kill_B_short_lt {t₀ : Nat} {s₀ u : Fin q}
     (ht01 : 1 ≤ t₀) (ht0d : t₀ ≤ dstar)
     (hs0 : BlocksDisp11 X Y delta₀ s₀ t₀)
     (hmX_lt : mX < delta₀ + mY)
-    {i : Nat} (hus : u ≠ s₀) (hB : A2SlotB X Y dstar delta₀ u i) : False := by
+    {i : Nat} (hus : u ≠ s₀) (hB : A2PosB X Y dstar delta₀ u i) : False := by
   have hmY := hn.hmY
   rcases hB with ⟨_hlo, hB1, hi_m, hXu, hL, _⟩
   have hYs0 := (vcore_short_lr_step hmY hn.hstarY ht01 ht0d (disp_to_vcore hn ht01 ht0d hs0)).1
@@ -1203,7 +1203,7 @@ private theorem a2_kill_B_short_lt {t₀ : Nat} {s₀ u : Fin q}
     (i := i) (j := i - delta₀) hi_m (by omega) (by omega) (by omega) (by omega) hXu hXsh hus
 
 /-- Backward cross-overlap step transporting a `Y` core window to an `X` core window. -/
-private theorem long_slotABC_step_cross_toX {jLo : Nat} {c : Fin q}
+private theorem long_posABC_step_cross_toX {jLo : Nat} {c : Fin q}
     (hn : Pair11Norm X Y dstar delta₀ D)
     (hj_r0 : ∀ {r : Nat}, 0 < r → r < mY - 1 - dstar → CrossOverlap X Y (-(r : Int)) → jLo ≤ r)
     (hj_c : jLo < mY → mY - (dstar + delta₀) ≤ jLo ∧ dstar + 1 ≤ jLo ∧
@@ -1250,7 +1250,7 @@ private theorem long_slotABC_step_cross_toX {jLo : Nat} {c : Fin q}
         have := i.isLt; exact absurd hW (hnoC j.val (by omega))
 
 /-- Backward cross-overlap step transporting an `X` core window to a `Y` core window. -/
-private theorem long_slotABC_step_cross_toY {jLo : Nat} {c : Fin q}
+private theorem long_posABC_step_cross_toY {jLo : Nat} {c : Fin q}
     (hn : Pair11Norm X Y dstar delta₀ D)
     (hj_r0 : ∀ {r : Nat}, 0 < r → r < mY - 1 - dstar → CrossOverlap X Y (-(r : Int)) → jLo ≤ r)
     (hj_c : jLo < mY → mY - (dstar + delta₀) ≤ jLo ∧ dstar + 1 ≤ jLo ∧
@@ -1300,7 +1300,7 @@ private theorem long_slotABC_step_cross_toY {jLo : Nat} {c : Fin q}
         · have := no_wide_xy_pos hn (by omega) hfmC
           exact absurd hW (hnoB i.val (by omega) hi_B1)
 
-private theorem long_slotABC_core {pMin jLo : Nat} {c : Fin q}
+private theorem long_posABC_core {pMin jLo : Nat} {c : Fin q}
     (hn : Pair11Norm X Y dstar delta₀ D)
     (hp_delta : delta₀ ≤ pMin)
     (hp_mb : mX - (dstar + delta₀) ≤ pMin)
@@ -1313,9 +1313,9 @@ private theorem long_slotABC_core {pMin jLo : Nat} {c : Fin q}
     (hc_mem : D.mem c)
     (hb_c : Blocks X Y c)
     (hlong : ∀ t, 1 ≤ t → t ≤ dstar → ¬ BlocksDisp11 X Y delta₀ c t) :
-    (∃ i, A2SlotA X Y dstar c i) ∨
-    (∃ i, A2SlotB X Y dstar delta₀ c i) ∨
-    (∃ j, A2SlotC Y dstar c j) := by
+    (∃ i, A2PosA X Y dstar c i) ∨
+    (∃ i, A2PosB X Y dstar delta₀ c i) ∨
+    (∃ j, A2PosC Y dstar c j) := by
   have hd1 := hn.hd1; have hmX := hn.hmX; have hmY := hn.hmY; have hdelta_le := hn.hdelta_le
   apply Classical.byContradiction
   intro hnone
@@ -1368,8 +1368,8 @@ private theorem long_slotABC_core {pMin jLo : Nat} {c : Fin q}
       · have := no_wide_yy hn hp0 hfmY; have := j₂.isLt
         exact absurd hWv.2 (hnoC j₂.val (by omega))
       · have := no_wide_yy hn hp0 hfmY; have := j₂.isLt; omega
-      · exact long_slotABC_step_cross_toX hn hj_r0 hj_c hnoA hnoC hfmC hrel hWv
-      · exact long_slotABC_step_cross_toY hn hj_r0 hj_c hnoA hnoB hfmC hrel hWv
+      · exact long_posABC_step_cross_toX hn hj_r0 hj_c hnoA hnoC hfmC hrel hWv
+      · exact long_posABC_step_cross_toY hn hj_r0 hj_c hnoA hnoB hfmC hrel hWv
   rcases blocks_to_disp hn hb_c with ⟨t, ht1, _, hdisp⟩
   have htd : dstar + 1 ≤ t := Classical.byContradiction fun hle => hlong t ht1 (by omega) hdisp
   have hmem_col : ∀ {u : PairPos mX mY}, pairAt X Y u = .col c → ShellReach2 X Y dstar u := fun {u} hu =>
@@ -1384,7 +1384,7 @@ private theorem a2_kill_C_short_le {t₀ : Nat} {s₀ u : Fin q}
     (ht01 : 1 ≤ t₀) (ht0d : t₀ ≤ dstar)
     (hs0 : BlocksDisp11 X Y delta₀ s₀ t₀)
     (hle : delta₀ + mY ≤ mX)
-    {j : Nat} (hus : u ≠ s₀) (hC : A2SlotC Y dstar u j) : False := by
+    {j : Nat} (hus : u ≠ s₀) (hC : A2PosC Y dstar u j) : False := by
   have hmY := hn.hmY
   rcases hC with ⟨hj_lo, hj_m, hYu, hL, _⟩
   have hVstep := vcore_short_lr_step hmY hn.hstarY ht01 ht0d (disp_to_vcore hn ht01 ht0d hs0)
@@ -1403,7 +1403,7 @@ private theorem a2_kill_C_short_le {t₀ : Nat} {s₀ u : Fin q}
     rw [hYsh, MaskedWord.eq_of_val_eq Y _ hj_m (by omega), hYu] at hEq
     exact hus (MaskedSym.col_inj hEq.symm)
 
-end LongSlotABC
+end LongPosABC
 
 private theorem zmod_first_hit_on (lo hi : Nat) (hle : lo ≤ hi) (P : Nat → Prop)
     (f : Nat → Nat) (hhi : P (f hi)) :
@@ -1681,7 +1681,7 @@ private theorem zmod_orbit_2A_b0_contra {mX mY q dstar n i₁ i₂ : Nat}
       Y ⟨dstar + m, by omega⟩ ≠ .col v)
     (hfm0 : ∀ (x : Nat) (_hx : x ≤ dstar) (hy : dstar + n + x < mY),
       X ⟨x, by omega⟩ = Y ⟨dstar + n + x, hy⟩)
-    (hA1 : A2SlotA X Y dstar u i₁) (hA2 : A2SlotA X Y dstar v i₂) : False := by
+    (hA1 : A2PosA X Y dstar u i₁) (hA2 : A2PosA X Y dstar v i₂) : False := by
   let k := i₂ - i₁
   have hkpos : 0 < k := by omega
   let p₁ := i₁ + n
@@ -1854,7 +1854,7 @@ private theorem zmod_orbit_1A_2V_contra {mX mY q dstar n iA k : Nat}
     (hn1 : 1 ≤ n) (hnk : n ≤ k) (hkd : k ≤ dstar) (hiA_d : iA ≤ dstar)
     (hfm0 : ∀ (x : Nat) (_hx : x ≤ dstar) (hy : dstar + n + x < mY),
       X ⟨x, by omega⟩ = Y ⟨dstar + n + x, hy⟩)
-    (hA : A2SlotA X Y dstar y iA)
+    (hA : A2PosA X Y dstar y iA)
     (hvc : VcoreRightTwoClose Y dstar u v k)
     (hmir : ∀ (m : Nat) (_hm1 : 1 ≤ m) (hmk : m < k),
       Y ⟨dstar + m, by omega⟩ = Y ⟨dstar - (k - m), by omega⟩)
@@ -1943,7 +1943,7 @@ private theorem zmod_orbit_noshort_kill_b0 {mX mY q dstar delta₀ r₀ m₀ : N
     (hmin_m0 : ∀ m : Nat, 1 ≤ m → m < m₀ → ∀ hm : dstar + m < mY, ∀ c : Fin q,
       D.mem c → Y ⟨dstar + m, hm⟩ ≠ .col c)
     {x₁ x₂ y z : Fin q} (h12 : x₁ ≠ x₂) (h1y : x₁ ≠ y) (h2y : x₂ ≠ y)
-    (hcfg : ThreeSlotDisp X Y dstar delta₀ D x₁ x₂ y z) :
+    (hcfg : ThreePosDisp X Y dstar delta₀ D x₁ x₂ y z) :
     False := by
   have hmX := hn.hmX; have hmY := hn.hmY
   let n := r₀ - dstar
@@ -1958,7 +1958,7 @@ private theorem zmod_orbit_noshort_kill_b0 {mX mY q dstar delta₀ r₀ m₀ : N
     rw [hidx] at heq; exact heq
   have kill_b0_1A_2V : ∀ {u v y' : Fin q} {iA k : Nat},
       u ≠ v → y' ≠ v → D.mem u → D.mem v → m₀ ≤ k →
-      A2SlotA X Y dstar y' iA → VcoreRightTwoClose Y dstar u v k → False := by
+      A2PosA X Y dstar y' iA → VcoreRightTwoClose Y dstar u v k → False := by
     intro u v y' iA k huv hyv hu_c hv_c hm0_k hAy hvc
     have hmir := hvc.hmir
     have hiA_lt_del : iA < delta₀ := by
@@ -2004,33 +2004,33 @@ private theorem zmod_orbit_noshort_kill_b0 {mX mY q dstar delta₀ r₀ m₀ : N
   rcases hcfg with ⟨⟨hx1c, i₁, hAx1⟩, ⟨hx2c, i₂, hAx2⟩, _, _⟩ |
       ⟨⟨hx1c, i₁, hBx1⟩, ⟨hx2c, i₂, hBx2⟩, ⟨_, iA, hAy⟩, _⟩ |
       ⟨⟨hx1c, j₁, hCx1⟩, ⟨hx2c, j₂, hCx2⟩, ⟨_, iA, hAy⟩, _⟩
-  · have hne : i₁ ≠ i₂ := vcoreWin_ne_pos h12 (a2_slotA_win hAx1) (a2_slotA_win hAx2)
+  · have hne : i₁ ≠ i₂ := vcoreWin_ne_pos h12 (a2_posA_win hAx1) (a2_posA_win hAx2)
     let go : ∀ {u v : Fin q} {iu iv : Nat}, u ≠ v → iu < iv →
-        D.mem v → A2SlotA X Y dstar u iu → A2SlotA X Y dstar v iv → False := by
+        D.mem v → A2PosA X Y dstar u iu → A2PosA X Y dstar v iv → False := by
       intro u v iu iv huv hlt hv_c hAu hAv
       have hm0_k : m₀ ≤ iv - iu :=
-        vcoreWin_min_le hmY hm0_d hmin_m0 hv_c (a2_slotA_win hAu) (a2_slotA_win hAv) hlt
+        vcoreWin_min_le hmY hm0_d hmin_m0 hv_c (a2_posA_win hAu) (a2_posA_win hAv) hlt
       exact zmod_orbit_2A_b0_contra hmX hmY huv hn1 hlt hAv.1 (by omega)
         (fun m hm1 hmn => hmin_m0 m hm1 (by omega) (by omega) v hv_c) hfm0' hAu hAv
     rcases Nat.lt_or_gt_of_ne hne with hlt | hlt
     · exact go h12 hlt hx2c hAx1 hAx2
     · exact go h12.symm hlt hx1c hAx2 hAx1
-  · have hne : i₁ ≠ i₂ := vcoreWin_ne_pos h12 (a2_slotB_win hBx1) (a2_slotB_win hBx2)
+  · have hne : i₁ ≠ i₂ := vcoreWin_ne_pos h12 (a2_posB_win hBx1) (a2_posB_win hBx2)
     rcases Nat.lt_or_gt_of_ne hne with hlt | hlt
     · exact kill_b0_1A_2V h12 h2y.symm hx1c hx2c
-        (vcoreWin_min_le hmY hm0_d hmin_m0 hx2c (a2_slotB_win hBx1) (a2_slotB_win hBx2) hlt)
-        hAy (a2_slotB_vcore hmY hlt hBx1 hBx2)
+        (vcoreWin_min_le hmY hm0_d hmin_m0 hx2c (a2_posB_win hBx1) (a2_posB_win hBx2) hlt)
+        hAy (a2_posB_vcore hmY hlt hBx1 hBx2)
     · exact kill_b0_1A_2V h12.symm h1y.symm hx2c hx1c
-        (vcoreWin_min_le hmY hm0_d hmin_m0 hx1c (a2_slotB_win hBx2) (a2_slotB_win hBx1) hlt)
-        hAy (a2_slotB_vcore hmY hlt hBx2 hBx1)
-  · have hne : j₁ ≠ j₂ := vcoreWin_ne_pos h12 (a2_slotC_win hCx1) (a2_slotC_win hCx2)
+        (vcoreWin_min_le hmY hm0_d hmin_m0 hx1c (a2_posB_win hBx2) (a2_posB_win hBx1) hlt)
+        hAy (a2_posB_vcore hmY hlt hBx2 hBx1)
+  · have hne : j₁ ≠ j₂ := vcoreWin_ne_pos h12 (a2_posC_win hCx1) (a2_posC_win hCx2)
     rcases Nat.lt_or_gt_of_ne hne with hlt | hlt
     · exact kill_b0_1A_2V h12 h2y.symm hx1c hx2c
-        (vcoreWin_min_le hmY hm0_d hmin_m0 hx2c (a2_slotC_win hCx1) (a2_slotC_win hCx2) hlt)
-        hAy (a2_slotC_vcore hmY hlt hCx1 hCx2)
+        (vcoreWin_min_le hmY hm0_d hmin_m0 hx2c (a2_posC_win hCx1) (a2_posC_win hCx2) hlt)
+        hAy (a2_posC_vcore hmY hlt hCx1 hCx2)
     · exact kill_b0_1A_2V h12.symm h1y.symm hx2c hx1c
-        (vcoreWin_min_le hmY hm0_d hmin_m0 hx1c (a2_slotC_win hCx2) (a2_slotC_win hCx1) hlt)
-        hAy (a2_slotC_vcore hmY hlt hCx2 hCx1)
+        (vcoreWin_min_le hmY hm0_d hmin_m0 hx1c (a2_posC_win hCx2) (a2_posC_win hCx1) hlt)
+        hAy (a2_posC_vcore hmY hlt hCx2 hCx1)
 
 private theorem noshort_kill_Yn {mX mY q dstar delta₀ m₀ n : Nat}
     {X : MaskedWord mX q} {Y : MaskedWord mY q} {D : Distinct4 q}
@@ -2042,24 +2042,24 @@ private theorem noshort_kill_Yn {mX mY q dstar delta₀ m₀ n : Nat}
       Y ⟨dstar + m, by have := hn.hmY; omega⟩ = Y ⟨m - n, by have := hn.hmY; omega⟩)
     {u v : Fin q} (huv : u ≠ v)
     (hu_c : D.mem u) (hv_c : D.mem v)
-    (hpair : ((∃ iu iv, iu < iv ∧ A2SlotA X Y dstar u iu ∧ A2SlotA X Y dstar v iv) ∨
-              (∃ iu iv, iu < iv ∧ A2SlotB X Y dstar delta₀ u iu ∧ A2SlotB X Y dstar delta₀ v iv) ∨
-              (∃ ju jv, ju < jv ∧ A2SlotC Y dstar u ju ∧ A2SlotC Y dstar v jv))) : False := by
+    (hpair : ((∃ iu iv, iu < iv ∧ A2PosA X Y dstar u iu ∧ A2PosA X Y dstar v iv) ∨
+              (∃ iu iv, iu < iv ∧ A2PosB X Y dstar delta₀ u iu ∧ A2PosB X Y dstar delta₀ v iv) ∨
+              (∃ ju jv, ju < jv ∧ A2PosC Y dstar u ju ∧ A2PosC Y dstar v jv))) : False := by
   have hmY := hn.hmY
   have hnot_uv : ∀ (m : Nat) (_hm1 : 1 ≤ m) (_hmn : m < n),
       Y ⟨dstar + m, by omega⟩ ≠ .col u ∧ Y ⟨dstar + m, by omega⟩ ≠ .col v := fun m hm1 hmn =>
     ⟨hmin_m0 m hm1 (by omega) (by omega) u hu_c, hmin_m0 m hm1 (by omega) (by omega) v hv_c⟩
   rcases hpair with ⟨iu, iv, hlt, hAu, hAv⟩ | ⟨iu, iv, hlt, hBu, hBv⟩ | ⟨ju, jv, hlt, hCu, hCv⟩
-  · have hm0_k := vcoreWin_min_le hmY hm0_d hmin_m0 hv_c (a2_slotA_win hAu) (a2_slotA_win hAv) hlt
-    have hvc := a2_slotA_vcore hmY hlt hAu hAv
+  · have hm0_k := vcoreWin_min_le hmY hm0_d hmin_m0 hv_c (a2_posA_win hAu) (a2_posA_win hAv) hlt
+    have hvc := a2_posA_vcore hmY hlt hAu hAv
     exact zmod_orbit_left_wrap_contra hmY huv hvc.hd_pos hvc.hd_le hn1 (by omega)
       hvc.hmir hvc.hstep hYn hnot_uv hvc.hb hvc.ha
-  · have hm0_k := vcoreWin_min_le hmY hm0_d hmin_m0 hv_c (a2_slotB_win hBu) (a2_slotB_win hBv) hlt
-    have hvc := a2_slotB_vcore hmY hlt hBu hBv
+  · have hm0_k := vcoreWin_min_le hmY hm0_d hmin_m0 hv_c (a2_posB_win hBu) (a2_posB_win hBv) hlt
+    have hvc := a2_posB_vcore hmY hlt hBu hBv
     exact zmod_orbit_right_sink_contra hmY huv hvc.hd_pos hvc.hd_le hn1 (by omega)
       hvc.hper hvc.hmir hYn hnot_uv hvc.ha hvc.hb
-  · have hm0_k := vcoreWin_min_le hmY hm0_d hmin_m0 hv_c (a2_slotC_win hCu) (a2_slotC_win hCv) hlt
-    have hvc := a2_slotC_vcore hmY hlt hCu hCv
+  · have hm0_k := vcoreWin_min_le hmY hm0_d hmin_m0 hv_c (a2_posC_win hCu) (a2_posC_win hCv) hlt
+    have hvc := a2_posC_vcore hmY hlt hCu hCv
     exact zmod_orbit_right_sink_contra hmY huv hvc.hd_pos hvc.hd_le hn1 (by omega)
       hvc.hper hvc.hmir hYn hnot_uv hvc.ha hvc.hb
 
@@ -2070,9 +2070,9 @@ private theorem zmod_orbit_noshort_kill_b1 {mX mY q dstar delta₀ m₀ : Nat}
     (hmin_m0 : ∀ m : Nat, 1 ≤ m → m < m₀ → ∀ hm : dstar + m < mY, ∀ c : Fin q,
       D.mem c → Y ⟨dstar + m, hm⟩ ≠ .col c)
     {x₁ x₂ y z : Fin q} (h12 : x₁ ≠ x₂)
-    (hcfg : ThreeSlotDisp X Y dstar delta₀ D x₁ x₂ y z) : False := by
+    (hcfg : ThreePosDisp X Y dstar delta₀ D x₁ x₂ y z) : False := by
   have hmY := hn.hmY
-  have hB_Yn : ∀ {b : Fin q} {iB : Nat}, A2SlotB X Y dstar delta₀ b iB →
+  have hB_Yn : ∀ {b : Fin q} {iB : Nat}, A2PosB X Y dstar delta₀ b iB →
       1 ≤ iB - (2 * dstar + delta₀) ∧ iB - (2 * dstar + delta₀) ≤ m₀ ∧
       ∀ (m : Nat) (_hm : iB - (2 * dstar + delta₀) ≤ m) (_hmd : m ≤ dstar),
         Y ⟨dstar + m, by omega⟩ = Y ⟨m - (iB - (2 * dstar + delta₀)), by omega⟩ := by
@@ -2089,18 +2089,18 @@ private theorem zmod_orbit_noshort_kill_b1 {mX mY q dstar delta₀ m₀ : Nat}
   rcases hcfg with ⟨⟨hx1c, i₁, hAx1⟩, ⟨hx2c, i₂, hAx2⟩, ⟨_, iB, hBy⟩, _⟩ |
       ⟨⟨hx1c, i₁, hBx1⟩, ⟨hx2c, i₂, hBx2⟩, _, _⟩ |
       ⟨⟨hx1c, j₁, hCx1⟩, ⟨hx2c, j₂, hCx2⟩, _, ⟨_, iB, hBz⟩⟩
-  · have hne := vcoreWin_ne_pos h12 (a2_slotA_win hAx1) (a2_slotA_win hAx2)
+  · have hne := vcoreWin_ne_pos h12 (a2_posA_win hAx1) (a2_posA_win hAx2)
     rcases hB_Yn hBy with ⟨hnB1, hnBm, hYn⟩
     rcases Nat.lt_or_gt_of_ne hne with hlt | hlt
     · exact noshort_kill_Yn hn hm0_d hnB1 hnBm hmin_m0 hYn h12 hx1c hx2c (Or.inl ⟨i₁, i₂, hlt, hAx1, hAx2⟩)
     · exact noshort_kill_Yn hn hm0_d hnB1 hnBm hmin_m0 hYn h12.symm hx2c hx1c (Or.inl ⟨i₂, i₁, hlt, hAx2, hAx1⟩)
-  · have hne := vcoreWin_ne_pos h12 (a2_slotB_win hBx1) (a2_slotB_win hBx2)
+  · have hne := vcoreWin_ne_pos h12 (a2_posB_win hBx1) (a2_posB_win hBx2)
     have := hBx1.1; have := hBx1.2.1; have := hBx1.2.2.1
     have := hBx2.1; have := hBx2.2.1; have := hBx2.2.2.1
     rcases Nat.lt_or_gt_of_ne hne with hlt | hlt
-    · have := vcoreWin_min_le hmY hm0_d hmin_m0 hx2c (a2_slotB_win hBx1) (a2_slotB_win hBx2) hlt; omega
-    · have := vcoreWin_min_le hmY hm0_d hmin_m0 hx1c (a2_slotB_win hBx2) (a2_slotB_win hBx1) hlt; omega
-  · have hne := vcoreWin_ne_pos h12 (a2_slotC_win hCx1) (a2_slotC_win hCx2)
+    · have := vcoreWin_min_le hmY hm0_d hmin_m0 hx2c (a2_posB_win hBx1) (a2_posB_win hBx2) hlt; omega
+    · have := vcoreWin_min_le hmY hm0_d hmin_m0 hx1c (a2_posB_win hBx2) (a2_posB_win hBx1) hlt; omega
+  · have hne := vcoreWin_ne_pos h12 (a2_posC_win hCx1) (a2_posC_win hCx2)
     rcases hB_Yn hBz with ⟨hnB1, hnBm, hYn⟩
     rcases Nat.lt_or_gt_of_ne hne with hlt | hlt
     · exact noshort_kill_Yn hn hm0_d hnB1 hnBm hmin_m0 hYn h12 hx1c hx2c (Or.inr (Or.inr ⟨j₁, j₂, hlt, hCx1, hCx2⟩))
@@ -2109,7 +2109,7 @@ private theorem zmod_orbit_noshort_kill_b1 {mX mY q dstar delta₀ m₀ : Nat}
 private theorem zmod_orbit_noshort_hex0 {mX mY q dstar delta₀ : Nat}
     {X : MaskedWord mX q} {Y : MaskedWord mY q} {D : Distinct4 q} {x₁ x₂ y z : Fin q}
     (hmY : 2 * dstar + 1 ≤ mY) (h12 : x₁ ≠ x₂)
-    (hcfg : ThreeSlotDisp X Y dstar delta₀ D x₁ x₂ y z) :
+    (hcfg : ThreePosDisp X Y dstar delta₀ D x₁ x₂ y z) :
     ∃ k₀ : Nat, 1 ≤ k₀ ∧ k₀ ≤ dstar ∧
       (∃ hm : dstar + k₀ < mY, ∃ c : Fin q,
         D.mem c ∧ Y ⟨dstar + k₀, hm⟩ = .col c) := by
@@ -2117,11 +2117,11 @@ private theorem zmod_orbit_noshort_hex0 {mX mY q dstar delta₀ : Nat}
       ⟨⟨hx1c, i₁, hBx1⟩, ⟨hx2c, i₂, hBx2⟩, _, _⟩ |
       ⟨⟨hx1c, j₁, hCx1⟩, ⟨hx2c, j₂, hCx2⟩, _, _⟩
   · have := hAx1.1; have := hAx2.1
-    exact vcoreWin_pair_hex hmY h12 hx1c hx2c (a2_slotA_win hAx1) (a2_slotA_win hAx2) ⟨by omega, by omega⟩
+    exact vcoreWin_pair_hex hmY h12 hx1c hx2c (a2_posA_win hAx1) (a2_posA_win hAx2) ⟨by omega, by omega⟩
   · have := hBx1.1; have := hBx1.2.2.1; have := hBx2.1; have := hBx2.2.2.1
-    exact vcoreWin_pair_hex hmY h12 hx1c hx2c (a2_slotB_win hBx1) (a2_slotB_win hBx2) ⟨by omega, by omega⟩
+    exact vcoreWin_pair_hex hmY h12 hx1c hx2c (a2_posB_win hBx1) (a2_posB_win hBx2) ⟨by omega, by omega⟩
   · have := hCx1.1; have := hCx1.2.1; have := hCx2.1; have := hCx2.2.1
-    exact vcoreWin_pair_hex hmY h12 hx1c hx2c (a2_slotC_win hCx1) (a2_slotC_win hCx2) ⟨by omega, by omega⟩
+    exact vcoreWin_pair_hex hmY h12 hx1c hx2c (a2_posC_win hCx1) (a2_posC_win hCx2) ⟨by omega, by omega⟩
 
 /-! ### Part 5: No-Short Exclusions and Main Dispatch -/
 
@@ -2132,9 +2132,9 @@ private theorem disp_noshort_noshort_kill_mY {mX mY q dstar delta₀ m₀ : Nat}
     (hmin_m0 : ∀ m : Nat, 1 ≤ m → m < m₀ → ∀ hm : dstar + m < mY, ∀ c : Fin q,
       D.mem c → Y ⟨dstar + m, hm⟩ ≠ .col c)
     {x₁ x₂ y z : Fin q} (h12 : x₁ ≠ x₂)
-    (hcfg : ThreeSlotDisp X Y dstar delta₀ D x₁ x₂ y z) : False := by
+    (hcfg : ThreePosDisp X Y dstar delta₀ D x₁ x₂ y z) : False := by
   have hmY := hn.hmY
-  have hC_ge : ∀ {c : Fin q} {jC : Nat}, A2SlotC Y dstar c jC → 2 * dstar + 1 ≤ jC := by
+  have hC_ge : ∀ {c : Fin q} {jC : Nat}, A2PosC Y dstar c jC → 2 * dstar + 1 ≤ jC := by
     intro c jC ⟨hlo, hj_m, hYc, hLC, _⟩
     apply Classical.byContradiction; intro hlt
     have hne : jC ≠ dstar := fun heq => MaskedSym.target_ne_col (hYc ▸ (hn.hstarY ⟨jC, hj_m⟩).mpr heq).symm
@@ -2142,7 +2142,7 @@ private theorem disp_noshort_noshort_kill_mY {mX mY q dstar delta₀ m₀ : Nat}
     rw [show (⟨jC - (jC - dstar), by omega⟩ : Fin mY) = ⟨dstar, by omega⟩ from Fin.ext (by dsimp; omega),
         (hn.hstarY ⟨dstar, by omega⟩).mpr rfl] at heq
     have := (hn.hstarY ⟨dstar - (jC - dstar), by omega⟩).mp heq.symm; dsimp at this; omega
-  have hC_Yn : ∀ {c : Fin q} {jC : Nat}, A2SlotC Y dstar c jC →
+  have hC_Yn : ∀ {c : Fin q} {jC : Nat}, A2PosC Y dstar c jC →
       1 ≤ jC - 2 * dstar ∧ jC - 2 * dstar ≤ m₀ ∧
       ∀ (m : Nat) (_hm : jC - 2 * dstar ≤ m) (_hmd : m ≤ dstar),
         Y ⟨dstar + m, by omega⟩ = Y ⟨m - (jC - 2 * dstar), by omega⟩ := by
@@ -2158,21 +2158,21 @@ private theorem disp_noshort_noshort_kill_mY {mX mY q dstar delta₀ m₀ : Nat}
   rcases hcfg with ⟨⟨hx1c, i₁, hAx1⟩, ⟨hx2c, i₂, hAx2⟩, _, ⟨_, jC, hCz⟩⟩ |
       ⟨⟨hx1c, i₁, hBx1⟩, ⟨hx2c, i₂, hBx2⟩, _, ⟨_, jC, hCz⟩⟩ |
       ⟨⟨hx1c, j₁, hCx1⟩, ⟨hx2c, j₂, hCx2⟩, _, _⟩
-  · have hne := vcoreWin_ne_pos h12 (a2_slotA_win hAx1) (a2_slotA_win hAx2)
+  · have hne := vcoreWin_ne_pos h12 (a2_posA_win hAx1) (a2_posA_win hAx2)
     rcases hC_Yn hCz with ⟨hnC1, hnCm, hYn⟩
     rcases Nat.lt_or_gt_of_ne hne with hlt | hlt
     · exact noshort_kill_Yn hn hm0_d hnC1 hnCm hmin_m0 hYn h12 hx1c hx2c (Or.inl ⟨i₁, i₂, hlt, hAx1, hAx2⟩)
     · exact noshort_kill_Yn hn hm0_d hnC1 hnCm hmin_m0 hYn h12.symm hx2c hx1c (Or.inl ⟨i₂, i₁, hlt, hAx2, hAx1⟩)
-  · have hne := vcoreWin_ne_pos h12 (a2_slotB_win hBx1) (a2_slotB_win hBx2)
+  · have hne := vcoreWin_ne_pos h12 (a2_posB_win hBx1) (a2_posB_win hBx2)
     rcases hC_Yn hCz with ⟨hnC1, hnCm, hYn⟩
     rcases Nat.lt_or_gt_of_ne hne with hlt | hlt
     · exact noshort_kill_Yn hn hm0_d hnC1 hnCm hmin_m0 hYn h12 hx1c hx2c (Or.inr (Or.inl ⟨i₁, i₂, hlt, hBx1, hBx2⟩))
     · exact noshort_kill_Yn hn hm0_d hnC1 hnCm hmin_m0 hYn h12.symm hx2c hx1c (Or.inr (Or.inl ⟨i₂, i₁, hlt, hBx2, hBx1⟩))
-  · have hne := vcoreWin_ne_pos h12 (a2_slotC_win hCx1) (a2_slotC_win hCx2)
+  · have hne := vcoreWin_ne_pos h12 (a2_posC_win hCx1) (a2_posC_win hCx2)
     have := hC_ge hCx1; have := hC_ge hCx2; have := hCx1.2.1; have := hCx2.2.1
     rcases Nat.lt_or_gt_of_ne hne with hlt | hlt
-    · have := vcoreWin_min_le hmY hm0_d hmin_m0 hx2c (a2_slotC_win hCx1) (a2_slotC_win hCx2) hlt; omega
-    · have := vcoreWin_min_le hmY hm0_d hmin_m0 hx1c (a2_slotC_win hCx2) (a2_slotC_win hCx1) hlt; omega
+    · have := vcoreWin_min_le hmY hm0_d hmin_m0 hx2c (a2_posC_win hCx1) (a2_posC_win hCx2) hlt; omega
+    · have := vcoreWin_min_le hmY hm0_d hmin_m0 hx1c (a2_posC_win hCx2) (a2_posC_win hCx1) hlt; omega
 
 private theorem abc_short_false {mX mY q dstar delta₀ t₀ : Nat}
     {X : MaskedWord mX q} {Y : MaskedWord mY q} {D : Distinct4 q} {s₀ : Fin q}
@@ -2180,11 +2180,11 @@ private theorem abc_short_false {mX mY q dstar delta₀ t₀ : Nat}
     (ht01 : 1 ≤ t₀) (ht0d : t₀ ≤ dstar)
     (hs_mem : D.mem s₀)
     (hs0 : BlocksDisp11 X Y delta₀ s₀ t₀)
-    (hslotABC : ∀ c : Fin q, D.mem c → Blocks X Y c →
+    (hposABC : ∀ c : Fin q, D.mem c → Blocks X Y c →
       (∀ t, 1 ≤ t → t ≤ dstar → ¬ BlocksDisp11 X Y delta₀ c t) →
-      (∃ i, A2SlotA X Y dstar c i) ∨
-      (∃ i, A2SlotB X Y dstar delta₀ c i) ∨
-      (∃ j, A2SlotC Y dstar c j)) : False := by
+      (∃ i, A2PosA X Y dstar c i) ∨
+      (∃ i, A2PosB X Y dstar delta₀ c i) ∨
+      (∃ j, A2PosC Y dstar c j)) : False := by
   have hmY := hn.hmY
   have hkill_3 : ∀ {a b c : Fin q},
       D.mem a → D.mem b → D.mem c →
@@ -2193,28 +2193,28 @@ private theorem abc_short_false {mX mY q dstar delta₀ t₀ : Nat}
     intro a b c ha_mem hb_mem hc_mem hba hbb hbc has hbs hcs hab hac hbc_ne
     have hlong : ∀ {u : Fin q}, u ≠ s₀ → ∀ t, 1 ≤ t → t ≤ dstar → ¬ BlocksDisp11 X Y delta₀ u t :=
       fun hus t ht1 htd hd => hus (short_disp_at_most_one hn ht1 htd ht01 ht0d hd hs0)
-    have ha_abc := hslotABC a ha_mem hba (hlong has)
-    have hb_abc := hslotABC b hb_mem hbb (hlong hbs)
-    have hc_abc := hslotABC c hc_mem hbc (hlong hcs)
+    have ha_abc := hposABC a ha_mem hba (hlong has)
+    have hb_abc := hposABC b hb_mem hbb (hlong hbs)
+    have hc_abc := hposABC c hc_mem hbc (hlong hcs)
     have hv_s0 := disp_to_vcore hn ht01 ht0d hs0
     have kill_2A : ∀ {u v : Fin q}, u ≠ v → u ≠ s₀ → v ≠ s₀ →
-        (∃ i, A2SlotA X Y dstar u i) → (∃ i, A2SlotA X Y dstar v i) → False := by
+        (∃ i, A2PosA X Y dstar u i) → (∃ i, A2PosA X Y dstar v i) → False := by
       rintro u v huv hus hvs ⟨iu, hAu⟩ ⟨iv, hAv⟩
-      rcases Nat.lt_or_gt_of_ne (vcoreWin_ne_pos huv (a2_slotA_win hAu) (a2_slotA_win hAv)) with hlt | hlt
-      · exact vcore_left_forbids_short (a2_slotA_vcore hmY hlt hAu hAv) hn.hstarY ht01 ht0d hv_s0 hvs.symm hus.symm
-      · exact vcore_left_forbids_short (a2_slotA_vcore hmY hlt hAv hAu) hn.hstarY ht01 ht0d hv_s0 hus.symm hvs.symm
+      rcases Nat.lt_or_gt_of_ne (vcoreWin_ne_pos huv (a2_posA_win hAu) (a2_posA_win hAv)) with hlt | hlt
+      · exact vcore_left_forbids_short (a2_posA_vcore hmY hlt hAu hAv) hn.hstarY ht01 ht0d hv_s0 hvs.symm hus.symm
+      · exact vcore_left_forbids_short (a2_posA_vcore hmY hlt hAv hAu) hn.hstarY ht01 ht0d hv_s0 hus.symm hvs.symm
     have kill_2B : ∀ {u v : Fin q}, u ≠ v → u ≠ s₀ → v ≠ s₀ →
-        (∃ i, A2SlotB X Y dstar delta₀ u i) → (∃ i, A2SlotB X Y dstar delta₀ v i) → False := by
+        (∃ i, A2PosB X Y dstar delta₀ u i) → (∃ i, A2PosB X Y dstar delta₀ v i) → False := by
       rintro u v huv hus hvs ⟨iu, hBu⟩ ⟨iv, hBv⟩
-      rcases Nat.lt_or_gt_of_ne (vcoreWin_ne_pos huv (a2_slotB_win hBu) (a2_slotB_win hBv)) with hlt | hlt
-      · exact vcore_right_forbids_short (a2_slotB_vcore hmY hlt hBu hBv) hn.hstarY ht01 ht0d hv_s0 hus.symm hvs.symm
-      · exact vcore_right_forbids_short (a2_slotB_vcore hmY hlt hBv hBu) hn.hstarY ht01 ht0d hv_s0 hvs.symm hus.symm
+      rcases Nat.lt_or_gt_of_ne (vcoreWin_ne_pos huv (a2_posB_win hBu) (a2_posB_win hBv)) with hlt | hlt
+      · exact vcore_right_forbids_short (a2_posB_vcore hmY hlt hBu hBv) hn.hstarY ht01 ht0d hv_s0 hus.symm hvs.symm
+      · exact vcore_right_forbids_short (a2_posB_vcore hmY hlt hBv hBu) hn.hstarY ht01 ht0d hv_s0 hvs.symm hus.symm
     have kill_2C : ∀ {u v : Fin q}, u ≠ v → u ≠ s₀ → v ≠ s₀ →
-        (∃ j, A2SlotC Y dstar u j) → (∃ j, A2SlotC Y dstar v j) → False := by
+        (∃ j, A2PosC Y dstar u j) → (∃ j, A2PosC Y dstar v j) → False := by
       rintro u v huv hus hvs ⟨ju, hCu⟩ ⟨jv, hCv⟩
-      rcases Nat.lt_or_gt_of_ne (vcoreWin_ne_pos huv (a2_slotC_win hCu) (a2_slotC_win hCv)) with hlt | hlt
-      · exact vcore_right_forbids_short (a2_slotC_vcore hmY hlt hCu hCv) hn.hstarY ht01 ht0d hv_s0 hus.symm hvs.symm
-      · exact vcore_right_forbids_short (a2_slotC_vcore hmY hlt hCv hCu) hn.hstarY ht01 ht0d hv_s0 hvs.symm hus.symm
+      rcases Nat.lt_or_gt_of_ne (vcoreWin_ne_pos huv (a2_posC_win hCu) (a2_posC_win hCv)) with hlt | hlt
+      · exact vcore_right_forbids_short (a2_posC_vcore hmY hlt hCu hCv) hn.hstarY ht01 ht0d hv_s0 hus.symm hvs.symm
+      · exact vcore_right_forbids_short (a2_posC_vcore hmY hlt hCv hCu) hn.hstarY ht01 ht0d hv_s0 hvs.symm hus.symm
     have pigeon2 : ∀ {P Q : Fin q → Prop}
         (_ : ∀ {u v}, u ≠ v → u ≠ s₀ → v ≠ s₀ → P u → P v → False)
         (_ : ∀ {u v}, u ≠ v → u ≠ s₀ → v ≠ s₀ → Q u → Q v → False),
@@ -2231,8 +2231,8 @@ private theorem abc_short_false {mX mY q dstar delta₀ t₀ : Nat}
       · exact hQQ hab has hbs ha hb
     by_cases hlt_mX : mX < delta₀ + mY
     · have dropB : ∀ {u : Fin q}, u ≠ s₀ →
-          ((∃ i, A2SlotA X Y dstar u i) ∨ (∃ i, A2SlotB X Y dstar delta₀ u i) ∨ (∃ j, A2SlotC Y dstar u j)) →
-          (∃ i, A2SlotA X Y dstar u i) ∨ (∃ j, A2SlotC Y dstar u j) := fun hus h => by
+          ((∃ i, A2PosA X Y dstar u i) ∨ (∃ i, A2PosB X Y dstar delta₀ u i) ∨ (∃ j, A2PosC Y dstar u j)) →
+          (∃ i, A2PosA X Y dstar u i) ∨ (∃ j, A2PosC Y dstar u j) := fun hus h => by
         rcases h with h | ⟨_, hB⟩ | h
         · exact Or.inl h
         · exact False.elim (a2_kill_B_short_lt hn ht01 ht0d hs0 hlt_mX hus hB)
@@ -2240,8 +2240,8 @@ private theorem abc_short_false {mX mY q dstar delta₀ t₀ : Nat}
       exact pigeon2 kill_2A kill_2C (dropB has ha_abc) (dropB hbs hb_abc) (dropB hcs hc_abc)
     · have hle_mX : delta₀ + mY ≤ mX := by omega
       have dropC : ∀ {u : Fin q}, u ≠ s₀ →
-          ((∃ i, A2SlotA X Y dstar u i) ∨ (∃ i, A2SlotB X Y dstar delta₀ u i) ∨ (∃ j, A2SlotC Y dstar u j)) →
-          (∃ i, A2SlotA X Y dstar u i) ∨ (∃ i, A2SlotB X Y dstar delta₀ u i) := fun hus h => by
+          ((∃ i, A2PosA X Y dstar u i) ∨ (∃ i, A2PosB X Y dstar delta₀ u i) ∨ (∃ j, A2PosC Y dstar u j)) →
+          (∃ i, A2PosA X Y dstar u i) ∨ (∃ i, A2PosB X Y dstar delta₀ u i) := fun hus h => by
         rcases h with h | h | ⟨_, hC⟩
         · exact Or.inl h
         · exact Or.inr h
@@ -2337,7 +2337,7 @@ private theorem abc_list_split3 {q : Nat} {P₁ P₂ P₃ : Fin q → Prop}
         fun b hb c hc => by rcases List.mem_cons.mp hc with rfl | h; exact (hx_ne b (Or.inr (Or.inl hb))).symm; exact h23 b hb c h,
         fun a ha => by rcases ha with h | h | h; exact List.mem_cons_of_mem _ (hsub a (Or.inl h)); exact List.mem_cons_of_mem _ (hsub a (Or.inr (Or.inl h))); rcases List.mem_cons.mp h with rfl | h; exact List.mem_cons_self; exact List.mem_cons_of_mem _ (hsub a (Or.inr (Or.inr h)))⟩
 
-/-- Contradiction when a single slot bucket holds at least three distinct colors. -/
+/-- Contradiction when a single position bucket holds at least three distinct colours. -/
 private theorem abc_kill3_bucket {mY q dstar : Nat} {Y : MaskedWord mY q} {D : Distinct4 q}
     (P : Fin q → Nat → Prop)
     (hinj : ∀ {u v : Fin q} {p : Nat}, P u p → P v p → u = v)
@@ -2358,7 +2358,7 @@ private theorem abc_kill3_bucket {mY q dstar : Nat} {Y : MaskedWord mY q} {D : D
       (hw_b.1 c List.mem_cons_self) hPa hPb hPc
   | [] | [_] | [_, _] => dsimp [List.length] at hl3; omega
 
-/-- Contradiction when two disjoint slot buckets each hold two distinct colors. -/
+/-- Contradiction when two disjoint position buckets each hold two distinct colours. -/
 private theorem abc_kill22_lists {mY q dstar : Nat} {Y : MaskedWord mY q} {D : Distinct4 q}
     (P Q : Fin q → Nat → Prop)
     (hinjP : ∀ {u v : Fin q} {p : Nat}, P u p → P v p → u = v)
@@ -2390,20 +2390,20 @@ variable {mX mY q dstar delta₀ : Nat}
 
 private theorem abc_noshort_false
     (hn : Pair11Norm X Y dstar delta₀ D)
-    (hslotABC : ∀ c : Fin q, D.mem c →
-      (∃ i, A2SlotA X Y dstar c i) ∨
-      (∃ i, A2SlotB X Y dstar delta₀ c i) ∨
-      (∃ j, A2SlotC Y dstar c j))
+    (hposABC : ∀ c : Fin q, D.mem c →
+      (∃ i, A2PosA X Y dstar c i) ∨
+      (∃ i, A2PosB X Y dstar delta₀ c i) ∨
+      (∃ j, A2PosC Y dstar c j))
     (hkill_211 : ∀ {x₁ x₂ y z : Fin q}, x₁ ≠ x₂ → x₁ ≠ y → x₁ ≠ z → x₂ ≠ y → x₂ ≠ z → y ≠ z →
-      ThreeSlotDisp X Y dstar delta₀ D x₁ x₂ y z → False) :
+      ThreePosDisp X Y dstar delta₀ D x₁ x₂ y z → False) :
     False := by
   have hmY := hn.hmY
   have hmem : ∀ c ∈ ([D.c₀, D.c₁, D.c₂, D.c₃] : List (Fin q)),
-      (D.mem c ∧ ∃ i, A2SlotA X Y dstar c i) ∨
-      (D.mem c ∧ ∃ i, A2SlotB X Y dstar delta₀ c i) ∨
-      (D.mem c ∧ ∃ j, A2SlotC Y dstar c j) := fun c hc => by
+      (D.mem c ∧ ∃ i, A2PosA X Y dstar c i) ∨
+      (D.mem c ∧ ∃ i, A2PosB X Y dstar delta₀ c i) ∨
+      (D.mem c ∧ ∃ j, A2PosC Y dstar c j) := fun c hc => by
     have h4 : D.mem c := by simpa only [Distinct4.mem, List.mem_cons, List.not_mem_nil, or_false] using hc
-    rcases hslotABC c h4 with h | h | h
+    rcases hposABC c h4 with h | h | h
     · exact Or.inl ⟨h4, h⟩
     · exact Or.inr (Or.inl ⟨h4, h⟩)
     · exact Or.inr (Or.inr ⟨h4, h⟩)
@@ -2412,34 +2412,34 @@ private theorem abc_noshort_false
   rcases abc_list_split3 [D.c₀, D.c₁, D.c₂, D.c₃] hmem hpw with
     ⟨l₁, l₂, l₃, hlen, hp1, hp2, hp3, hw1, hw2, hw3, h12, h13, h23, _⟩
   dsimp [List.length] at hlen
-  have hinjA : ∀ {u v : Fin q} {p : Nat}, A2SlotA X Y dstar u p → A2SlotA X Y dstar v p → u = v :=
+  have hinjA : ∀ {u v : Fin q} {p : Nat}, A2PosA X Y dstar u p → A2PosA X Y dstar v p → u = v :=
     fun hu hv => MaskedSym.col_inj (hu.2.2.1.symm.trans hv.2.2.1)
-  have hvcA : ∀ {u v : Fin q} {pu pv : Nat}, pu < pv → A2SlotA X Y dstar u pu → A2SlotA X Y dstar v pv →
+  have hvcA : ∀ {u v : Fin q} {pu pv : Nat}, pu < pv → A2PosA X Y dstar u pu → A2PosA X Y dstar v pv →
       VcoreTwoClose Y dstar u v (pv - pu) := fun hlt hu hv =>
-    vcore_two_close_symm (Or.inl (a2_slotA_vcore hmY hlt hu hv))
-  have hinjB : ∀ {u v : Fin q} {p : Nat}, A2SlotB X Y dstar delta₀ u p → A2SlotB X Y dstar delta₀ v p → u = v :=
+    vcore_two_close_symm (Or.inl (a2_posA_vcore hmY hlt hu hv))
+  have hinjB : ∀ {u v : Fin q} {p : Nat}, A2PosB X Y dstar delta₀ u p → A2PosB X Y dstar delta₀ v p → u = v :=
     fun hu hv => MaskedSym.col_inj (hu.2.2.2.1.symm.trans hv.2.2.2.1)
-  have hvcB : ∀ {u v : Fin q} {pu pv : Nat}, pu < pv → A2SlotB X Y dstar delta₀ u pu →
-      A2SlotB X Y dstar delta₀ v pv → VcoreTwoClose Y dstar u v (pv - pu) := fun hlt hu hv =>
-    Or.inr (Or.inr (Or.inl (a2_slotB_vcore hmY hlt hu hv)))
-  have hinjC : ∀ {u v : Fin q} {p : Nat}, A2SlotC Y dstar u p → A2SlotC Y dstar v p → u = v :=
+  have hvcB : ∀ {u v : Fin q} {pu pv : Nat}, pu < pv → A2PosB X Y dstar delta₀ u pu →
+      A2PosB X Y dstar delta₀ v pv → VcoreTwoClose Y dstar u v (pv - pu) := fun hlt hu hv =>
+    Or.inr (Or.inr (Or.inl (a2_posB_vcore hmY hlt hu hv)))
+  have hinjC : ∀ {u v : Fin q} {p : Nat}, A2PosC Y dstar u p → A2PosC Y dstar v p → u = v :=
     fun hu hv => MaskedSym.col_inj (hu.2.2.1.symm.trans hv.2.2.1)
-  have hvcC : ∀ {u v : Fin q} {pu pv : Nat}, pu < pv → A2SlotC Y dstar u pu → A2SlotC Y dstar v pv →
+  have hvcC : ∀ {u v : Fin q} {pu pv : Nat}, pu < pv → A2PosC Y dstar u pu → A2PosC Y dstar v pv →
       VcoreTwoClose Y dstar u v (pv - pu) := fun hlt hu hv =>
-    Or.inr (Or.inr (Or.inl (a2_slotC_vcore hmY hlt hu hv)))
+    Or.inr (Or.inr (Or.inl (a2_posC_vcore hmY hlt hu hv)))
   by_cases hlen1 : 3 ≤ l₁.length
-  · exact abc_kill3_bucket (A2SlotA X Y dstar) hinjA hvcA l₁ hp1 hw1 hlen1
+  · exact abc_kill3_bucket (A2PosA X Y dstar) hinjA hvcA l₁ hp1 hw1 hlen1
   by_cases hlen2 : 3 ≤ l₂.length
-  · exact abc_kill3_bucket (A2SlotB X Y dstar delta₀) hinjB hvcB l₂ hp2 hw2 hlen2
+  · exact abc_kill3_bucket (A2PosB X Y dstar delta₀) hinjB hvcB l₂ hp2 hw2 hlen2
   by_cases hlen3 : 3 ≤ l₃.length
-  · exact abc_kill3_bucket (A2SlotC Y dstar) hinjC hvcC l₃ hp3 hw3 hlen3
+  · exact abc_kill3_bucket (A2PosC Y dstar) hinjC hvcC l₃ hp3 hw3 hlen3
   match l₁, l₂, l₃ with
   | [a₁, a₂], [b₁, b₂], _ =>
-    exact abc_kill22_lists (A2SlotA X Y dstar) (A2SlotB X Y dstar delta₀) hinjA hvcA hinjB hvcB hp1 hp2 hw1 hw2 h12
+    exact abc_kill22_lists (A2PosA X Y dstar) (A2PosB X Y dstar delta₀) hinjA hvcA hinjB hvcB hp1 hp2 hw1 hw2 h12
   | [a₁, a₂], _, [c₁, c₂] =>
-    exact abc_kill22_lists (A2SlotA X Y dstar) (A2SlotC Y dstar) hinjA hvcA hinjC hvcC hp1 hp3 hw1 hw3 h13
+    exact abc_kill22_lists (A2PosA X Y dstar) (A2PosC Y dstar) hinjA hvcA hinjC hvcC hp1 hp3 hw1 hw3 h13
   | _, [b₁, b₂], [c₁, c₂] =>
-    exact abc_kill22_lists (A2SlotB X Y dstar delta₀) (A2SlotC Y dstar) hinjB hvcB hinjC hvcC hp2 hp3 hw2 hw3 h23
+    exact abc_kill22_lists (A2PosB X Y dstar delta₀) (A2PosC Y dstar) hinjB hvcB hinjC hvcC hp2 hp3 hw2 hw3 h23
   | [a₁, a₂], [b], [c] =>
     have hw1' := (List.pairwise_cons.mp hw1).1 a₂ List.mem_cons_self
     exact hkill_211 hw1'
@@ -2478,20 +2478,20 @@ private theorem abc_noshort_false
 
 private theorem abc_dispatch_false
     (hn : Pair11Norm X Y dstar delta₀ D)
-    (hlong_slot : ∀ (c : Fin q),
+    (hlong_pos : ∀ (c : Fin q),
       D.mem c →
       Blocks X Y c →
       (∀ t, 1 ≤ t → t ≤ dstar → ¬ BlocksDisp11 X Y delta₀ c t) →
-      (∃ i, A2SlotA X Y dstar c i) ∨
-      (∃ i, A2SlotB X Y dstar delta₀ c i) ∨
-      (∃ j, A2SlotC Y dstar c j))
+      (∃ i, A2PosA X Y dstar c i) ∨
+      (∃ i, A2PosB X Y dstar delta₀ c i) ∨
+      (∃ j, A2PosC Y dstar c j))
     (hkill211 : ∀ {x₁ x₂ y z : Fin q},
       x₁ ≠ x₂ → x₁ ≠ y → x₁ ≠ z → x₂ ≠ y → x₂ ≠ z → y ≠ z →
-      ThreeSlotDisp X Y dstar delta₀ D x₁ x₂ y z → False) : False := by
+      ThreePosDisp X Y dstar delta₀ D x₁ x₂ y z → False) : False := by
   by_cases hshort : ∃ s₀ t₀, D.mem s₀ ∧
       1 ≤ t₀ ∧ t₀ ≤ dstar ∧ BlocksDisp11 X Y delta₀ s₀ t₀
   · rcases hshort with ⟨s₀, t₀, hs_mem, ht01, ht0d, hs0⟩
-    exact abc_short_false hn ht01 ht0d hs_mem hs0 hlong_slot
+    exact abc_short_false hn ht01 ht0d hs_mem hs0 hlong_pos
   · have hnoshort : ∀ (c : Fin q), D.mem c →
         ∀ t, 1 ≤ t → t ≤ dstar → ¬ BlocksDisp11 X Y delta₀ c t := fun c hc t ht1 htd hd =>
       hshort ⟨c, t, hc, ht1, htd, hd⟩
@@ -2502,11 +2502,11 @@ private theorem abc_dispatch_false
       · exact hn.hblk.hb2
       · exact hn.hblk.hb3
     exact abc_noshort_false hn
-      (fun c hc => hlong_slot c hc (hmem_blocks c hc) (hnoshort c hc)) hkill211
+      (fun c hc => hlong_pos c hc (hmem_blocks c hc) (hnoshort c hc)) hkill211
 
 private theorem abc_min_col4_reach {x₁ x₂ y z : Fin q}
     (hn : Pair11Norm X Y dstar delta₀ D)
-    (h12 : x₁ ≠ x₂) (hcfg : ThreeSlotDisp X Y dstar delta₀ D x₁ x₂ y z) :
+    (h12 : x₁ ≠ x₂) (hcfg : ThreePosDisp X Y dstar delta₀ D x₁ x₂ y z) :
     ∃ m₀ : Nat, 1 ≤ m₀ ∧ m₀ ≤ dstar ∧ ∃ hm0_ltY : dstar + m₀ < mY,
       (∀ m : Nat, 1 ≤ m → m < m₀ → ∀ hm : dstar + m < mY, ∀ c : Fin q,
         D.mem c → Y ⟨dstar + m, hm⟩ ≠ .col c) ∧
@@ -2527,7 +2527,7 @@ private theorem abc_min_col4_reach {x₁ x₂ y z : Fin q}
 
 end AbcDispatch
 
-private def RectReachSlot (mX mY dstar delta₀ pMin jLo : Nat) : PairPos mX mY → Prop
+private def ReachPos11 (mX mY dstar delta₀ pMin jLo : Nat) : PairPos mX mY → Prop
   | .inl i =>
       i.val ≤ dstar ∨ mX - 1 - dstar ≤ i.val ∨
       (delta₀ ≤ i.val ∧ i.val ≤ delta₀ + dstar) ∨
@@ -2546,55 +2546,55 @@ private theorem shellReach2_core {mX mY q dstar delta₀ pMin jLo : Nat}
     (hp_min : ∀ p, 0 < p → SelfOverlap X p → pMin ≤ p)
     (hj_b2 : mY - (dstar + delta₀) ≤ jLo)
     (hj_r0 : ∀ {r : Nat}, 0 < r → r < mY - 1 - dstar → CrossOverlap X Y (-(r : Int)) → jLo ≤ r) :
-    ∀ u : PairPos mX mY, ShellReach2 X Y dstar u → RectReachSlot mX mY dstar delta₀ pMin jLo u := by
+    ∀ u : PairPos mX mY, ShellReach2 X Y dstar u → ReachPos11 mX mY dstar delta₀ pMin jLo u := by
   have hmX := hn.hmX; have hmY := hn.hmY; have hdelta_le := hn.hdelta_le
   intro u hreach
   induction hreach with
   | shell u _ hd =>
     cases u with
-    | inl i => dsimp [RectReachSlot, pairPosDist, posDist] at hd ⊢; omega
-    | inr j => dsimp [RectReachSlot, pairPosDist, posDist] at hd ⊢; omega
+    | inl i => dsimp [ReachPos11, pairPosDist, posDist] at hd ⊢; omega
+    | inr j => dsimp [ReachPos11, pairPosDist, posDist] at hd ⊢; omega
   | step u v _ hedge _ ih =>
     rcases hedge with ⟨i₁, i₂, p, hp0, hfmX, hi2, ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩⟩ |
         ⟨j₁, j₂, p, hp0, hfmY, hj2, ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩⟩ |
         ⟨i, j, delta, hfmC, hrel, ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩⟩
-    · have := hp_min p hp0 hfmX; dsimp [RectReachSlot]; omega
-    · have := hp_min p hp0 hfmX; have := i₂.isLt; dsimp [RectReachSlot]; omega
-    · have := no_wide_yy hn hp0 hfmY; dsimp [RectReachSlot]; omega
-    · have := no_wide_yy hn hp0 hfmY; have := j₂.isLt; dsimp [RectReachSlot]; omega
+    · have := hp_min p hp0 hfmX; dsimp [ReachPos11]; omega
+    · have := hp_min p hp0 hfmX; have := i₂.isLt; dsimp [ReachPos11]; omega
+    · have := no_wide_yy hn hp0 hfmY; dsimp [ReachPos11]; omega
+    · have := no_wide_yy hn hp0 hfmY; have := j₂.isLt; dsimp [ReachPos11]; omega
     · by_cases hlt0 : delta < 0
       · let r := (-delta).toNat
         have hr_pos : 0 < r := by omega
         have hr_eq : delta = -(r : Int) := by omega
         rw [hr_eq] at hfmC hrel
         by_cases hlt_r : r < mY - 1 - dstar
-        · have := hj_r0 hr_pos hlt_r hfmC; dsimp [RectReachSlot]; omega
-        · dsimp [RectReachSlot]; omega
+        · have := hj_r0 hr_pos hlt_r hfmC; dsimp [ReachPos11]; omega
+        · dsimp [ReachPos11]; omega
       · by_cases hlt_d : delta < (delta₀ : Int)
         · exact absurd (cross_lt_delta0_neg hn hfmC hlt_d) hlt0
         · by_cases heq : delta = (delta₀ : Int)
-          · dsimp [RectReachSlot] at ih ⊢
+          · dsimp [ReachPos11] at ih ⊢
             rcases hp_le with rfl | hp_le
             · have := hn.hdelta0_lt rfl
               rcases ih with h | h | h | h | h | h | h | h <;> omega
             · rcases ih with h | h | h | h | h | h | h | h <;> omega
           · have := no_wide_xy_pos hn (by omega) hfmC
-            have := i.isLt; dsimp [RectReachSlot]; omega
+            have := i.isLt; dsimp [ReachPos11]; omega
     · by_cases hlt0 : delta < 0
       · let r := (-delta).toNat
         have hr_pos : 0 < r := by omega
         have hr_eq : delta = -(r : Int) := by omega
         rw [hr_eq] at hfmC hrel
         by_cases hlt_r : r < mY - 1 - dstar
-        · have := hj_r0 hr_pos hlt_r hfmC; have := j.isLt; dsimp [RectReachSlot]; omega
-        · have := j.isLt; dsimp [RectReachSlot]; omega
+        · have := hj_r0 hr_pos hlt_r hfmC; have := j.isLt; dsimp [ReachPos11]; omega
+        · have := j.isLt; dsimp [ReachPos11]; omega
       · by_cases hlt_d : delta < (delta₀ : Int)
         · exact absurd (cross_lt_delta0_neg hn hfmC hlt_d) hlt0
         · by_cases heq : delta = (delta₀ : Int)
-          · dsimp [RectReachSlot] at ih ⊢
+          · dsimp [ReachPos11] at ih ⊢
             rcases ih with h | h | h | h | h <;> (have := j.isLt; omega)
           · have := no_wide_xy_pos hn (by omega) hfmC
-            have := i.isLt; dsimp [RectReachSlot]; omega
+            have := i.isLt; dsimp [ReachPos11]; omega
 
 private theorem delta_pos_false {mX mY q dstar delta₀ pMin jLo : Nat}
     {X : MaskedWord mX q} {Y : MaskedWord mY q} {D : Distinct4 q}
@@ -2610,19 +2610,19 @@ private theorem delta_pos_false {mX mY q dstar delta₀ pMin jLo : Nat}
     False := by
   have hd1 := hn.hd1; have hmX := hn.hmX; have hmY := hn.hmY; have hdelta_le := hn.hdelta_le
   refine abc_dispatch_false hn
-    (fun c hc hb hlong => long_slotABC_core hn (pMin := pMin) (jLo := jLo)
+    (fun c hc hb hlong => long_posABC_core hn (pMin := pMin) (jLo := jLo)
       hp_delta hp_b2 (fun _ _ _ _ _ _ _ => by
         by_cases hlt : pMin < mX - 1 - dstar
         · have := (xx_bounds hn (by omega) (hp_match hlt)).1; omega
         · omega) hp_min hj_r0 hj_c hc hb hlong) ?_
   intro x₁ x₂ y z h12 h1y _h1z h2y _h2z _hyz hcfg
   rcases abc_min_col4_reach hn h12 hcfg with ⟨m₀, hm0_1, hm0_d, hm0_ltY, hmin_m0, hreach_m0⟩
-  have hslot_m0 := shellReach2_core hn hp_le hp_min hj_b2 hj_r0
+  have hpos_m0 := shellReach2_core hn hp_le hp_min hj_b2 hj_r0
     (.inr ⟨dstar + m₀, hm0_ltY⟩) hreach_m0
   have hbranch : mY - 1 - dstar ≤ dstar + m₀ ∨ pMin ≤ delta₀ + (dstar + m₀) ∨ jLo ≤ dstar + m₀ := by
     clear hcfg
-    dsimp [RectReachSlot] at hslot_m0
-    rcases hslot_m0 with h | h | h | h | h
+    dsimp [ReachPos11] at hpos_m0
+    rcases hpos_m0 with h | h | h | h | h
     · exact False.elim (by omega)
     · exact Or.inl h
     · exact Or.inr (Or.inl h)

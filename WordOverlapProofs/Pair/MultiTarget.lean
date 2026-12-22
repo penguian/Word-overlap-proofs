@@ -1090,7 +1090,7 @@ private theorem simPeriod_edge_to_softPath
   · exact (simPeriod_edge_XY_to_softPath hmy d₀ hd0_int hd0N_M hpY_le hfc0 huniq hpY_pos hpY_fm hpY_min hj_st hYj_st hfc hrel hb ha).symm
 
 /-- Exhibit a non-gap preimage under `r4Pi` preserving `pairAt`. -/
-private theorem simPeriod_slot_src
+private theorem simPeriod_pos_src
     (d₀ : Int) (hd0_int : (d0N : Int) = d₀) (hd0N_M : d0N + mY ≤ mX) (hpY_le : pY ≤ mY)
     (hfc0 : CrossOverlap X Y d₀) (hpY_fm : SelfOverlap Y pY)
     (w : PairPos (mX - pY) (mY - pY)) :
@@ -1146,7 +1146,7 @@ private theorem simPeriod_shellReach2_transfer
       exact (simPeriod_edge_to_softPath hinv hnoXX hmy d₀ hd0_int hd0N_M hpY_le hfc0 huniq hpY_pos hpY_fm hpY_min
         hj_st hYj_st hmY' ha hb hedge).elim (softReach2_step_of_softEdge hnq_new) (ih ha)
   intro u hu
-  rcases simPeriod_slot_src d₀ hd0_int hd0N_M hpY_le hfc0 hpY_fm u with ⟨a, ha, hpa, hpeq⟩
+  rcases simPeriod_pos_src d₀ hd0_int hd0N_M hpY_le hfc0 hpY_fm u with ⟨a, ha, hpa, hpeq⟩
   rw [← hpa]
   exact haux (hinv.hreach a (by rwa [hpeq])) ha
 
@@ -1178,8 +1178,8 @@ private theorem simPeriod_targetConn_transfer
       exact (simPeriod_edge_to_softPath hinv hnoXX hmy d₀ hd0_int hd0N_M hpY_le hfc0 huniq hpY_pos hpY_fm hpY_min
         hj_st hYj_st hmY' hx hy hedge).elim softStarConn_step_of_softEdge (ih hx)
   intro u v hu hv
-  rcases simPeriod_slot_src d₀ hd0_int hd0N_M hpY_le hfc0 hpY_fm u with ⟨a, ha, hpa, hpa_eq⟩
-  rcases simPeriod_slot_src d₀ hd0_int hd0N_M hpY_le hfc0 hpY_fm v with ⟨b, hb, hpb, hpb_eq⟩
+  rcases simPeriod_pos_src d₀ hd0_int hd0N_M hpY_le hfc0 hpY_fm u with ⟨a, ha, hpa, hpa_eq⟩
+  rcases simPeriod_pos_src d₀ hd0_int hd0N_M hpY_le hfc0 hpY_fm v with ⟨b, hb, hpb, hpb_eq⟩
   rw [← hpb]
   exact haux u hu ha hpa (hinv.hsconn a b (hpa_eq.trans hu) (hpb_eq.trans hv)) hb
 

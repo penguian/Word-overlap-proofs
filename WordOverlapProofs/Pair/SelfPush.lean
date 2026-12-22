@@ -19,7 +19,7 @@ namespace WordOverlapProofs.Pair
 /-! ### Universal Same-Word `XX`-Push Lemma -/
 
 /-- Any blocking self-shift `XX(s)` satisfies `s ≤ m - 1 - d*`, since its window
-    must reach at least one `.target` slot (which lies at `posDist ≥ d*`). -/
+    must reach at least one `.target` position (which lies at `posDist ≥ d*`). -/
 theorem selfBlocks_le_sub_dstar {m q dstar s : Nat} {X : MaskedWord m q} {c : Fin q}
     (hb : SelfBlocks X c s) (hmin : ∀ u : Fin m, X u = .target → dstar ≤ posDist m u) :
     s ≤ m - 1 - dstar := by
