@@ -6,13 +6,11 @@
   contraction rules such as `R2_EmbSplice` and `R5_StraddlePref`:
   - `dropSeg` and local equality lemmas (`dropSeg_eq_lt`, `dropSeg_eq_ge`,
     `dropSeg_eq_left_of_fmc`),
-  - gap unreachability / no-star lemmas (`no_cross_between_of_no_starCross`,
-    `gap_unreachable_X`, `gap_nostar_X`),
-  - reachability and `Blocks1`/`BlocksCross` helper lemmas, and
+  - gap no-star lemma (`no_cross_between_of_no_starCross`, `gap_nostar_X`),
   - the embedded `X`-splice transfer suite (`dropSegX_min_new`,
     `dropSegX_fmX_transfer`, `dropSegX_fmc_L`, `dropSegX_fmc_R`,
-    `dropSegX_reach2_transfer`, `dropSegX_starConn_transfer`,
-    `dropSegX_blocksCross_reduce`).
+    `dropSegX_reach2_transfer`, `dropSegX_starConn_transfer`), and
+  - `starCrossShift_swap`.
 
   Zero external dependencies (Lean 4 core only), zero `sorry`, zero `axiom`.
 -/
@@ -124,45 +122,6 @@ theorem no_cross_between_of_no_starCross {mX mY q : Nat} {X : PWord mX q} {Y : P
   have heq := hfc.2 i₀ hi0_lt j₀.val j₀.isLt (by dsimp [i₀]; omega)
   exact hno_bet d hd_gt hd_lt ⟨hfc, ⟨i₀, hi0_lt⟩, j₀, by dsimp [i₀]; omega, heq.trans hj₀, hj₀⟩
 
-theorem gap_unreachable_X {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
-    {c₀ c₁ c₂ c₃ : Fin q}
-    (hinv : RectTwoSidedInv X Y dstar c₀ c₁ c₂ c₃)
-    {d1N q0 : Nat} (hd2_shell : d1N + q0 + dstar < mX)
-    (hno_fmc_bet : ∀ d : Int, (d1N : Int) < d → d < ((d1N + q0 : Nat) : Int) →
-      ¬ FullMatchCross X Y d)
-    (hp_bnd : ∀ p : Nat, 0 < p → FullMatch1 X p → d1N + q0 < p ∧ mX - p < d1N + mY)
-    {i : Fin mX} (hg1 : d1N + mY ≤ i.val) (hg2 : i.val < d1N + q0) :
-    ¬ Reach2 X Y dstar (.inl i) := by
-  have hmY := hinv.hmY
-  intro hr
-  have hwalk : ∀ {w : VSlot mX mY}, Reach2 X Y dstar w →
-      match w with
-      | .inl x => ¬ (d1N + mY ≤ x.val ∧ x.val < d1N + q0)
-      | .inr _ => True := by
-    intro w hrw
-    induction hrw with
-    | shell u _ hud =>
-      cases u with
-      | inr _ => trivial
-      | inl x =>
-        intro ⟨hx1, hx2⟩
-        dsimp [vslotDist2, slotDist] at hud
-        omega
-    | step a b _ hedge _ ih =>
-      rcases hedge with ⟨i₁, i₂, p, hp0, hfm, hib, hpair⟩ |
-          ⟨_, _, _, _, _, _, hpair⟩ | ⟨i', j', d, hfc, hrel, hpair⟩
-      · have hpb := hp_bnd p hp0 hfm
-        rcases hpair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-        · intro ⟨h1, _⟩; have := i₂.isLt; omega
-        · intro ⟨_, h2⟩; omega
-      · rcases hpair with ⟨_, rfl⟩ | ⟨_, rfl⟩ <;> trivial
-      · rcases hpair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-        · trivial
-        · intro ⟨h1, h2⟩
-          have hj_lt := j'.isLt
-          exact hno_fmc_bet d (by omega) (by omega) hfc
-  exact hwalk hr ⟨hg1, hg2⟩
-
 theorem gap_nostar_X {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
     {c₀ c₁ c₂ c₃ : Fin q}
     (hinv : RectTwoSidedInv X Y dstar c₀ c₁ c₂ c₃)
@@ -200,99 +159,6 @@ theorem gap_nostar_X {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
   rcases hwalk (hinv.hsconn (.inl i) (.inr j₀) hi_st hj₀) with hcon | ⟨d, hd1, hd2, hfc⟩
   · exact absurd hcon (by simp)
   · exact hno_fmc_bet d hd1 hd2 hfc
-
-theorem reach2_of_star {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
-    {c₀ c₁ c₂ c₃ : Fin q}
-    (hinv : RectTwoSidedInv X Y dstar c₀ c₁ c₂ c₃)
-    {u : VSlot mX mY} (hu : pairAt X Y u = .star) :
-    Reach2 X Y dstar u := by
-  rcases hinv.hmin.1 with ⟨u₀, hu₀_st, hu₀_d⟩
-  have h0 : Reach2 X Y dstar u₀ := Reach2.shell u₀ (hinv.hnq u₀) (by omega)
-  have hwalk : ∀ {v : VSlot mX mY}, StarConn X Y u₀ v → Reach2 X Y dstar v := by
-    intro v hsc
-    induction hsc with
-    | refl _ => exact h0
-    | step _ hedge _ ih => exact Reach2.step _ _ ih hedge (hinv.hnq _)
-  exact hwalk (hinv.hsconn u₀ u hu₀_st hu)
-
-theorem reach2_of_witness_endpoint_X {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
-    {c₀ c₁ c₂ c₃ c : Fin q}
-    (hinv : RectTwoSidedInv X Y dstar c₀ c₁ c₂ c₃)
-    (hc : c = c₀ ∨ c = c₁ ∨ c = c₂ ∨ c = c₃)
-    {i : Fin mX} (hi : X i = .star ∨ X i = .col c) :
-    Reach2 X Y dstar (.inl i) := by
-  rcases hi with hst | hcol
-  · exact reach2_of_star hinv (u := .inl i) hst
-  · apply hinv.hreach (.inl i)
-    dsimp [pairAt]
-    rcases hc with rfl | rfl | rfl | rfl
-    · exact Or.inl hcol
-    · exact Or.inr (Or.inl hcol)
-    · exact Or.inr (Or.inr (Or.inl hcol))
-    · exact Or.inr (Or.inr (Or.inr hcol))
-
-theorem blocksCross_of_blocks1_X_hit_ge0 {mX mY q s : Nat} {X : PWord mX q} {Y : PWord mY q}
-    {c : Fin q} (hbx : Blocks1 X c s)
-    {delta : Int} (hd0 : 0 ≤ delta) (hfc : FullMatchCross X Y delta)
-    {u : Nat} (hu : u + s < mX)
-    (hu_hit : delta ≤ (u : Int) ∧ (u : Int) - delta < (mY : Int))
-    (huw : (X ⟨u, by omega⟩ = .star ∧ X ⟨u + s, hu⟩ = .col c) ∨
-           (X ⟨u, by omega⟩ = .col c ∧ X ⟨u + s, hu⟩ = .star)) :
-    BlocksCross X Y c (delta + (s : Int)) := by
-  refine ⟨fun x hx y hy hrel => ?_, ?_⟩
-  · have hxs_lt : x - s < mX := by omega
-    have hxs_add : (x - s) + s < mX := by omega
-    have heq := hfc.2 (x - s) hxs_lt y hy (by omega)
-    have hbp := hbx.2.2.1 (x - s) hxs_add
-    have hidx : (⟨(x - s) + s, hxs_add⟩ : Fin mX) = ⟨x, hx⟩ := Fin.ext (by dsimp; omega)
-    rw [hidx] at hbp
-    exact r4y_blockPair_eqR heq.symm (r4y_blockPair hbp)
-  · have hyu_lt : (u - delta).toNat < mY := by omega
-    refine ⟨u + s, hu, (u - delta).toNat, hyu_lt, by omega, ?_⟩
-    have heq := hfc.2 u (by omega) (u - delta).toNat hyu_lt (by omega)
-    rw [← heq]
-    rcases huw with ⟨h1, h2⟩ | ⟨h1, h2⟩
-    · exact Or.inr ⟨h2, h1⟩
-    · exact Or.inl ⟨h2, h1⟩
-
-theorem blocksCross_of_blocks1_X_hit_leM {mX mY q s : Nat} {X : PWord mX q} {Y : PWord mY q}
-    {c : Fin q} (hbx : Blocks1 X c s)
-    {delta : Int} (hdM : delta ≤ (mX : Int) - mY) (hfc : FullMatchCross X Y delta)
-    {u : Nat} (hu : u + s < mX)
-    (hu_hit : delta ≤ ((u + s : Nat) : Int) ∧ ((u + s : Nat) : Int) - delta < (mY : Int))
-    (huw : (X ⟨u, by omega⟩ = .star ∧ X ⟨u + s, hu⟩ = .col c) ∨
-           (X ⟨u, by omega⟩ = .col c ∧ X ⟨u + s, hu⟩ = .star)) :
-    BlocksCross X Y c (delta - (s : Int)) := by
-  refine ⟨fun x hx y hy hrel => ?_, ?_⟩
-  · have hxs_lt : x + s < mX := by omega
-    have heq := hfc.2 (x + s) hxs_lt y hy (by omega)
-    exact r4y_blockPair_eqR heq.symm (hbx.2.2.1 x hxs_lt)
-  · have hyu_lt : ((u + s : Nat) - delta).toNat < mY := by omega
-    refine ⟨u, by omega, ((u + s : Nat) - delta).toNat, hyu_lt, by omega, ?_⟩
-    have heq := hfc.2 (u + s) hu ((u + s : Nat) - delta).toNat hyu_lt (by omega)
-    rw [← heq]
-    exact huw
-
-theorem blocks1_X_add_p {mX q : Nat} {X : PWord mX q} {c : Fin q} {s p : Nat}
-    (hbx : Blocks1 X c s) (hp0 : 0 < p) (hfm : FullMatch1 X p)
-    {u : Nat} (hu : u + p + s < mX)
-    (huw : (X ⟨u, by omega⟩ = .star ∧ X ⟨u + s, by omega⟩ = .col c) ∨
-           (X ⟨u, by omega⟩ = .col c ∧ X ⟨u + s, by omega⟩ = .star)) :
-    Blocks1 X c (p + s) := by
-  refine ⟨by omega, by omega, fun i hi => ?_, u, by omega, ?_⟩
-  · have h1 := hfm i (by omega)
-    have h2 := hbx.2.2.1 (i + p) (by omega)
-    have hidx : (⟨(i + p) + s, by omega⟩ : Fin mX) = ⟨i + (p + s), hi⟩ :=
-      Fin.ext (by dsimp; omega)
-    rw [hidx] at h2
-    rw [h1]
-    exact h2
-  · have h1 := hfm (u + s) (by omega)
-    have hidx : (⟨(u + s) + p, by omega⟩ : Fin mX) = ⟨u + (p + s), by omega⟩ :=
-      Fin.ext (by dsimp; omega)
-    rw [hidx] at h1
-    rw [← h1]
-    exact huw
 
 /-! ### General `X`-Splice Transfer Suite (`dropSeg d1N q0 _ X`, `d1N + q0 ≤ mX`) -/
 
@@ -935,87 +801,6 @@ theorem dropSegX_starConn_transfer {mX mY q dstar : Nat} {X : PWord mX q} {Y : P
           have hidx : (⟨i'.val + q0 - q0, by omega⟩ : Fin (mX - q0)) = i' := Fin.ext (by dsimp; omega)
           rwa [← hidx]
 
-theorem dropSegX_blocksCross_reduce {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
-    {c₀ c₁ c₂ c₃ c : Fin q}
-    (hinv : RectTwoSidedInv X Y dstar c₀ c₁ c₂ c₃)
-    {d1N q0 : Nat} (hbnd : d1N + q0 + mY ≤ mX)
-    (hfc1 : FullMatchCross X Y (d1N : Int))
-    (hfc2 : FullMatchCross X Y ((d1N + q0 : Nat) : Int))
-    (hgap_unreach : ∀ i : Fin mX, d1N + mY ≤ i.val → i.val < d1N + q0 → ¬ Reach2 X Y dstar (.inl i))
-    (hgap_nostar : ∀ i : Fin mX, d1N + mY ≤ i.val → i.val < d1N + q0 → X i ≠ .star)
-    (hc : c = c₀ ∨ c = c₁ ∨ c = c₂ ∨ c = c₃)
-    {delta : Int} (hbc : BlocksCross X Y c delta) :
-    Blocks2 (dropSeg d1N q0 (by omega) X) Y c := by
-  by_cases hdL : delta ≤ (d1N : Int)
-  · refine Or.inr (Or.inr ⟨delta, ?_, ?_⟩)
-    · intro x hx y hy hrel
-      have hx1 : x < d1N + mY := by omega
-      rw [dropSeg_eq_left_of_fmc (by omega) hfc1 hfc2 hx hx1]
-      exact hbc.1 x (by omega) y hy hrel
-    · rcases hbc.2 with ⟨x, hx, y, hy, hrel, hw⟩
-      have hx1 : x < d1N + mY := by omega
-      refine ⟨x, by omega, y, hy, hrel, ?_⟩
-      rw [dropSeg_eq_left_of_fmc (by omega) hfc1 hfc2 (by omega) hx1]
-      exact hw
-  · by_cases hdR : ((d1N + q0 : Nat) : Int) ≤ delta
-    · refine Or.inr (Or.inr ⟨delta - (q0 : Int), ?_, ?_⟩)
-      · intro x hx y hy hrel
-        have hx_ge : d1N ≤ x := by omega
-        rw [dropSeg_eq_ge X (by omega) hx hx_ge]
-        exact hbc.1 (x + q0) (by omega) y hy (by omega)
-      · rcases hbc.2 with ⟨x, hx, y, hy, hrel, hw⟩
-        have hx_ge : d1N + q0 ≤ x := by omega
-        refine ⟨x - q0, by omega, y, hy, by omega, ?_⟩
-        rw [dropSeg_eq_ge X (by omega) (by omega) (by omega)]
-        have hidx : (⟨x - q0 + q0, by omega⟩ : Fin mX) = ⟨x, hx⟩ :=
-          Fin.ext (by dsimp; omega)
-        rw [hidx]; exact hw
-    · rcases hbc.2 with ⟨x, hx, y, hy, hrel, hw⟩
-      have hnot_gap : ¬ (d1N + mY ≤ x ∧ x < d1N + q0) := by
-        intro ⟨hg1, hg2⟩
-        rcases hw with ⟨hst, _⟩ | ⟨hcol, _⟩
-        · exact hgap_nostar ⟨x, hx⟩ hg1 hg2 hst
-        · refine hgap_unreach ⟨x, hx⟩ hg1 hg2 ?_
-          apply hinv.hreach (.inl ⟨x, hx⟩)
-          dsimp [pairAt]
-          rcases hc with rfl | rfl | rfl | rfl
-          · exact Or.inl hcol
-          · exact Or.inr (Or.inl hcol)
-          · exact Or.inr (Or.inr (Or.inl hcol))
-          · exact Or.inr (Or.inr (Or.inr hcol))
-      by_cases hx1 : x < d1N + mY
-      · let s : Nat := (delta - (d1N : Int)).toNat
-        have hs0 : 0 < s := by dsimp [s]; omega
-        have hsmY : s < mY := by dsimp [s]; omega
-        refine Or.inr (Or.inl ⟨s, hs0, hsmY, fun j hj => ?_, ?_⟩)
-        · let i : Nat := j + d1N + s
-          have hi_lt : i < mX := by dsimp [i, s]; omega
-          have h1 := hfc1.2 i hi_lt (j + s) hj (by dsimp [i]; omega)
-          have h2 := hbc.1 i hi_lt j (by omega) (by dsimp [i, s]; omega)
-          exact r4y_blockPair_eqR h1.symm (r4y_blockPair h2)
-        · refine ⟨y, by dsimp [s]; omega, ?_⟩
-          have h1 := hfc1.2 x hx (y + s) (by dsimp [s]; omega) (by dsimp [s]; omega)
-          rw [← h1]
-          rcases hw with ⟨h1', h2'⟩ | ⟨h1', h2'⟩
-          · exact Or.inr ⟨h2', h1'⟩
-          · exact Or.inl ⟨h2', h1'⟩
-      · have hx2 : d1N + q0 ≤ x := by omega
-        let s : Nat := (((d1N + q0 : Nat) : Int) - delta).toNat
-        have hs0 : 0 < s := by dsimp [s]; omega
-        have hsmY : s < mY := by dsimp [s]; omega
-        refine Or.inr (Or.inl ⟨s, hs0, hsmY, fun j hj => ?_, ?_⟩)
-        · let i : Nat := j + (d1N + q0)
-          have hi_lt : i < mX := by dsimp [i]; omega
-          have h1 := hfc2.2 i hi_lt j (by omega) (by dsimp [i]; omega)
-          have h2 := hbc.1 i hi_lt (j + s) hj (by dsimp [i, s]; omega)
-          exact r4y_blockPair_eqL h1.symm h2
-        · refine ⟨x - (d1N + q0), by dsimp [s]; omega, ?_⟩
-          have h1 := hfc2.2 x hx (x - (d1N + q0)) (by omega) (by omega)
-          have hidx : (⟨(x - (d1N + q0)) + s, by dsimp [s]; omega⟩ : Fin mY) = ⟨y, hy⟩ :=
-            Fin.ext (by dsimp [s]; omega)
-          rw [← h1, hidx]
-          exact hw
-
 /-! ### Universal Graph, Symmetry, and Well-Ordering Helpers -/
 
 theorem starCrossShift_swap {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
@@ -1024,108 +809,5 @@ theorem starCrossShift_swap {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
   · exact (hsc.1.2 x hx y hy (by omega)).symm
   · rcases hsc.2 with ⟨i, j, hrel, hxi, hyj⟩
     exact ⟨j, i, by omega, hyj, hxi⟩
-
-theorem starYYShift_rem_ge {mX mY q dstar pY : Nat}
-    {X : PWord mX q} {Y : PWord mY q}
-    (hmin : HasMinStarDist2 X Y dstar) (hSY : StarYYShift Y dstar pY) :
-    2 * dstar + 1 ≤ mY - pY ∧ dstar + 1 ≤ pY ∧ pY < mY := by
-  rcases hSY with ⟨hp1, hp2, hfm, j, hj, hst⟩
-  have h1 := hmin.2 (.inr ⟨j, by omega⟩) hst
-  have hst2 : Y ⟨j + pY, hj⟩ = .star := by
-    have he := hfm j hj
-    rw [← he]; exact hst
-  have h2 := hmin.2 (.inr ⟨j + pY, hj⟩) hst2
-  dsimp [vslotDist2, slotDist] at h1 h2
-  omega
-
-theorem exists_min_nat_le (P : Nat → Prop) :
-    ∀ bound : Nat, (∃ n : Nat, n ≤ bound ∧ P n) →
-      ∃ n : Nat, n ≤ bound ∧ P n ∧ ∀ k : Nat, k < n → ¬ P k := by
-  intro bound hex
-  induction bound with
-  | zero =>
-    rcases hex with ⟨n, hn, hp⟩
-    have hn0 : n = 0 := Nat.le_zero.mp hn
-    subst hn0
-    exact ⟨0, Nat.le_refl 0, hp, fun k hk => by omega⟩
-  | succ b ih =>
-    by_cases hle : ∃ n : Nat, n ≤ b ∧ P n
-    · obtain ⟨n, hn, hp, hmin⟩ := ih hle
-      exact ⟨n, Nat.le_succ_of_le hn, hp, hmin⟩
-    · rcases hex with ⟨n, hn, hp⟩
-      have hnb : n = b + 1 := by
-        cases Nat.lt_or_eq_of_le hn with
-        | inl hlt => exact False.elim (hle ⟨n, Nat.lt_succ_iff.mp hlt, hp⟩)
-        | inr heq => exact heq
-      subst hnb
-      exact ⟨b + 1, Nat.le_refl _, hp, fun k hk => fun hpk => hle ⟨k, Nat.lt_succ_iff.mp hk, hpk⟩⟩
-
-theorem min_step_back {x r l : Nat} (_hr : 0 < r) (hx : l ≤ x)
-    (hex : ∃ k : Nat, 1 ≤ k ∧ k * r ≤ x ∧ x - k * r < l) :
-    ∃ k : Nat, 1 ≤ k ∧ k * r ≤ x ∧ x - k * r < l ∧ l ≤ x - (k - 1) * r ∧
-      (k - 1) * r + r = k * r := by
-  obtain ⟨k0, hk0_1, hk0_le, hk0_lt⟩ := hex
-  obtain ⟨k, _, ⟨hk1, hk_le, hk_lt⟩, hmin⟩ :=
-    exists_min_nat_le (fun m => 1 ≤ m ∧ m * r ≤ x ∧ x - m * r < l) k0
-      ⟨k0, Nat.le_refl _, hk0_1, hk0_le, hk0_lt⟩
-  have hk_mul : (k - 1) * r + r = k * r := by
-    have h1 : (k - 1).succ * r = (k - 1) * r + r := Nat.succ_mul (k - 1) r
-    have heq : (k - 1).succ = k := by omega
-    rw [heq] at h1
-    exact h1.symm
-  have hprev : l ≤ x - (k - 1) * r := by
-    by_cases hk_eq : k = 1
-    · subst hk_eq; simp; exact hx
-    · have hk1_ge : 1 ≤ k - 1 := by omega
-      have hk1_le : (k - 1) * r ≤ x := by omega
-      by_cases hlt : x - (k - 1) * r < l
-      · exact False.elim (hmin (k - 1) (by omega) ⟨hk1_ge, hk1_le, hlt⟩)
-      · omega
-  exact ⟨k, hk1, hk_le, hk_lt, hprev, hk_mul⟩
-
-theorem fullMatchEdge_symm {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
-    {u v : VSlot mX mY} (he : FullMatchEdge X Y u v) : FullMatchEdge X Y v u := by
-  rcases he with ⟨ia, ib, p, hp, hfm, hid, hpair⟩ |
-      ⟨ja, jb, p, hp, hfm, hj, hpair⟩ |
-      ⟨i, j, delta, hfc, hrel, hpair⟩
-  · refine Or.inl ⟨ia, ib, p, hp, hfm, hid, ?_⟩
-    rcases hpair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-    · exact Or.inr ⟨rfl, rfl⟩
-    · exact Or.inl ⟨rfl, rfl⟩
-  · refine Or.inr (Or.inl ⟨ja, jb, p, hp, hfm, hj, ?_⟩)
-    rcases hpair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-    · exact Or.inr ⟨rfl, rfl⟩
-    · exact Or.inl ⟨rfl, rfl⟩
-  · refine Or.inr (Or.inr ⟨i, j, delta, hfc, hrel, ?_⟩)
-    rcases hpair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-    · exact Or.inr ⟨rfl, rfl⟩
-    · exact Or.inl ⟨rfl, rfl⟩
-
-theorem reach2_escape_from_S {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
-    (S : VSlot mX mY → Prop) {u0 : VSlot mX mY} (hu0 : S u0)
-    (hr : Reach2 X Y dstar u0)
-    (hno_shell : ∀ u, S u → ¬ vslotDist2 mX mY u ≤ dstar) :
-    ∃ u v, S u ∧ FullMatchEdge X Y u v ∧ ¬ S v := by
-  revert hu0
-  induction hr with
-  | shell u _ hle => intro hu0; exact absurd hle (hno_shell u hu0)
-  | @step u v _ he _ ih =>
-    intro hv
-    by_cases hu : S u
-    · exact ih hu
-    · exact ⟨v, u, hv, fullMatchEdge_symm he, hu⟩
-
-theorem starConn_escape_from_S {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
-    (S : VSlot mX mY → Prop) {u0 v0 : VSlot mX mY} (hu0 : S u0) (hv0 : ¬ S v0)
-    (hs : StarConn X Y u0 v0) :
-    ∃ u v, S u ∧ FullMatchEdge X Y u v ∧ ¬ S v := by
-  revert hu0 hv0
-  induction hs with
-  | refl _ => intro hu0 hv0; exact absurd hu0 hv0
-  | @step v w _ he _ ih =>
-    intro ha hc
-    by_cases hv : S v
-    · exact ⟨v, w, hv, he, hc⟩
-    · exact ih ha hv
 
 end WordOverlapProofs.Pair
