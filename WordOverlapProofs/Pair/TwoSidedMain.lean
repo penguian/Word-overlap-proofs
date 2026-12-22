@@ -11,7 +11,6 @@ import WordOverlapProofs.Pair.TwoSidedMulti
 import WordOverlapProofs.Pair.TwoSidedMultiR1
 import WordOverlapProofs.Pair.TwoSidedMultiR2
 import WordOverlapProofs.Pair.TwoSidedMultiR3
-import WordOverlapProofs.Pair.TwoSidedMultiR3Case2
 import WordOverlapProofs.Pair.TwoSidedMultiR5
 import WordOverlapProofs.Pair.TwoSidedPair11Rect
 import WordOverlapProofs.Pair.OneSidedMain
@@ -160,10 +159,16 @@ theorem pair_saturation_q4_of_r1_r3
     (fun dstar => square_regime2_bound_of_r1_r3 hR1 hR3 m dstar)
 
 private theorem r1Contract_proved : R1Contract :=
-  fun hinv hmy htrig => rect_r1_cx_contract hinv hmy htrig
+  fun hinv _ htrig => rect_r1_cx_contract hinv htrig
 
-private theorem r3Contract_proved : R3Contract :=
-  fun hinv hmy htrig => rect_r3_c2_contract_of_r1 (@rect_r1_cx_contract) hinv hmy htrig
+private theorem r3Contract_proved : R3Contract := fun hinv hmy htrig => by
+  rcases r3_case_split hinv hmy htrig with hc1 | hr1yx | hc1_rev
+  · exact rect_r3_case1_contract hinv hmy hc1
+  · rcases rect_r1_cx_contract (rectTwoSidedInv_swap hinv) hr1yx with
+        hfalse | ⟨mY', mX', Y', X', hlt, hinv'⟩
+    · exact Or.inl hfalse
+    · exact Or.inr ⟨mY', mX', Y', X', by omega, hinv'⟩
+  · exact rect_r3_case1_contract (rectTwoSidedInv_reverse hinv) hmy hc1_rev
 
 /-- Unconditional Phase 1/2 closure: no rectangular two-sided configuration satisfies `RectTwoSidedInv`. -/
 theorem rect_two_sided_false

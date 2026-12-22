@@ -301,7 +301,7 @@ theorem softRectInv_to_inv_or_false {mX mY q dstar : Nat} {X : PWord mX q} {Y : 
       hs.h01 hs.h02 hs.h03 hs.h12 hs.h13 hs.h23 hs.hreach hs.hb0 hs.hb1 hs.hb2 hs.hb3
 
 theorem fullMatchCross_diff_region_makes_fmY {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
-    (hmy : mY ≤ mX) {d₁ d₂ : Int} (hd12 : d₁ < d₂)
+    {d₁ d₂ : Int} (hd12 : d₁ < d₂)
     (hc1 : FullMatchCross X Y d₁) (hc2 : FullMatchCross X Y d₂)
     (hdiff : ¬ SameRegion mX mY d₁ d₂) :
     FullMatch1 Y (d₂ - d₁).toNat := by
@@ -1183,14 +1183,14 @@ private theorem r4_hsfc_L {mX mY q d0N pY : Nat} {X : PWord mX q} {Y : PWord mY 
   · omega
 
 private theorem r4_hsfc_L_add {mX mY q d0N pY : Nat} {X : PWord mX q} {Y : PWord mY q}
-    (hmy : mY ≤ mX) (d₀ : Int) (hd0_int : (d0N : Int) = d₀) (hd0N_M : d0N + mY ≤ mX) (hpY_le : pY ≤ mY)
+    (_hmy : mY ≤ mX) (d₀ : Int) (hd0_int : (d0N : Int) = d₀) (hd0N_M : d0N + mY ≤ mX) (hpY_le : pY ≤ mY)
     (hfc0 : FullMatchCross X Y d₀) (_hpY_pos : 0 < pY) (hpY_fm : FullMatch1 Y pY)
     (hpY_min : ∀ p : Nat, 0 < p → p < pY → ¬ FullMatch1 Y p)
     {d : Int} (hd_neg : d < 0) (hfc : FullMatchCross X Y d) :
     SoftFullMatchCross (r4X' d0N pY hd0N_M hpY_le X) (r4Y' pY Y) (d + pY) := by
   intro x hx y hy hrel
   have hfm_diff : FullMatch1 Y (d₀ - d).toNat :=
-    fullMatchCross_diff_region_makes_fmY hmy (by omega) hfc hfc0 (fun hsr => by
+    fullMatchCross_diff_region_makes_fmY (by omega) hfc hfc0 (fun hsr => by
       rcases hsr with ⟨_, h2⟩ | ⟨h1, _⟩ | ⟨h1, _⟩ <;> omega)
   have hpY_ge : pY ≤ (d₀ - d).toNat := Classical.byContradiction fun hlt => hpY_min _ (by omega) (by omega) hfm_diff
   have hx_lt : x < d0N + (mY - pY) := by omega
@@ -1200,14 +1200,14 @@ private theorem r4_hsfc_L_add {mX mY q d0N pY : Nat} {X : PWord mX q} {Y : PWord
   · omega
 
 private theorem r4_hsfc_R_sub {mX mY q d0N pY : Nat} {X : PWord mX q} {Y : PWord mY q}
-    (hmy : mY ≤ mX) (d₀ : Int) (hd0_int : (d0N : Int) = d₀) (hd0N_M : d0N + mY ≤ mX) (hpY_le : pY ≤ mY)
+    (_hmy : mY ≤ mX) (d₀ : Int) (hd0_int : (d0N : Int) = d₀) (hd0N_M : d0N + mY ≤ mX) (hpY_le : pY ≤ mY)
     (hfc0 : FullMatchCross X Y d₀) (hpY_pos : 0 < pY) (hpY_fm : FullMatch1 Y pY)
     (hpY_min : ∀ p : Nat, 0 < p → p < pY → ¬ FullMatch1 Y p)
     {d : Int} (hd_R : (mX : Int) - mY < d) (hfc : FullMatchCross X Y d) :
     SoftFullMatchCross (r4X' d0N pY hd0N_M hpY_le X) (r4Y' pY Y) (d - pY) := by
   intro x hx y hy hrel
   have hfm_diff : FullMatch1 Y (d - d₀).toNat :=
-    fullMatchCross_diff_region_makes_fmY hmy (by omega) hfc0 hfc (fun hsr => by
+    fullMatchCross_diff_region_makes_fmY (by omega) hfc0 hfc (fun hsr => by
       rcases hsr with ⟨_, h2⟩ | ⟨_, _, _, h4⟩ | ⟨h1, _⟩ <;> omega)
   have hpY_ge : pY ≤ (d - d₀).toNat := Classical.byContradiction fun hlt => hpY_min _ (by omega) (by omega) hfm_diff
   have hx_ge : d0N ≤ x := by omega
@@ -1399,7 +1399,7 @@ private theorem r4_step_reach {mX mY q dstar d0N pY : Nat} {X : PWord mX q} {Y :
         by_cases hi_lt : i.val < d0N + (mY - pY)
         · have hk_ex : ∃ k : Nat, 1 ≤ k ∧ (d - d₀).toNat = k * pY := by
             have hfm_diff : FullMatch1 Y (d - d₀).toNat :=
-              fullMatchCross_diff_region_makes_fmY hmy (by omega) hfc0 hfc (fun hsr => by
+              fullMatchCross_diff_region_makes_fmY (by omega) hfc0 hfc (fun hsr => by
                 rcases hsr with ⟨_, h2⟩ | ⟨_, _, _, h4⟩ | ⟨h1, _⟩ <;> omega)
             have hs_lt : (d - d₀).toNat < mY - pY := by omega
             rcases r4_Y_to_Yp_fm hpY_pos hpY_fm hpY_min (by omega) (by omega) hfm_diff with
@@ -2039,7 +2039,7 @@ private theorem r4y_lr_makes_fmX {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY 
 
 private theorem r4y_gap_nostar {mX mY q dstar pY : Nat} {X : PWord mX q} {Y : PWord mY q}
     {c₀ c₁ c₂ c₃ : Fin q}
-    (hinv : RectTwoSidedInv X Y dstar c₀ c₁ c₂ c₃) (hmy : mY ≤ mX)
+    (hinv : RectTwoSidedInv X Y dstar c₀ c₁ c₂ c₃) (_hmy : mY ≤ mX)
     (hnoXX : ¬ ∃ p : Nat, StarXXShift X dstar p)
     (hnoM : ∀ d : Int, 0 ≤ d → d ≤ (mX : Int) - mY → ¬ StarCrossShift X Y d)
     (huniqL : ∀ d₁ d₂ : Int, d₁ < 0 → d₂ < 0 → StarCrossShift X Y d₁ → StarCrossShift X Y d₂ → d₁ = d₂)
@@ -2098,7 +2098,7 @@ private theorem r4y_gap_nostar {mX mY q dstar pY : Nat} {X : PWord mX q} {Y : PW
                 · exact hnoM d₁ hm11 hm12 hsc1
                 · exact hd12 (huniqR d₁ d₂ hr1 hr2 hsc1 hsc2)
               by_cases hlt : d₁ < d₂
-              · have hfmY := fullMatchCross_diff_region_makes_fmY hmy hlt hfc1 hfc2 hnsame
+              · have hfmY := fullMatchCross_diff_region_makes_fmY hlt hfc1 hfc2 hnsame
                 exact hpY_min (d₂ - d₁).toNat (by omega) (by have := j.isLt; omega) hfmY
               · have hgt : d₂ < d₁ := by omega
                 have hnsame' : ¬ SameRegion mX mY d₂ d₁ := fun h => hnsame (by
@@ -2106,7 +2106,7 @@ private theorem r4y_gap_nostar {mX mY q dstar pY : Nat} {X : PWord mX q} {Y : PW
                   · exact Or.inl ⟨a2, a1⟩
                   · exact Or.inr (Or.inl ⟨a3, a4, a1, a2⟩)
                   · exact Or.inr (Or.inr ⟨a2, a1⟩))
-                have hfmY := fullMatchCross_diff_region_makes_fmY hmy hgt hfc2 hfc1 hnsame'
+                have hfmY := fullMatchCross_diff_region_makes_fmY hgt hfc2 hfc1 hnsame'
                 exact hpY_min (d₁ - d₂).toNat (by omega) (by have := j.isLt; omega) hfmY
           · exact absurd h1 (by simp)
   rcases hwalk (hinv.hsconn (.inr g) (.inr ⟨j_st, by omega⟩) hg_st hYj_st) with heq | ⟨_, _, hcon, _, _⟩
