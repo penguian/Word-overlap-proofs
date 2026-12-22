@@ -14,12 +14,12 @@ def slotIndex {m : Nat} : Slot m → Fin m
   | .inr i => i
 
 /-- Boundary distance of a slot in `Fin m ⊕ Fin m`. -/
-def slotDist2 (m : Nat) (p : Slot m) : Nat :=
+def slotPosDist (m : Nat) (p : Slot m) : Nat :=
   min (slotIndex p).val (m - 1 - (slotIndex p).val)
 
 /-- Total preorder comparing component minimum boundary distance: `minDist N ≤ minDist C`. -/
 def minDistLeComp {m : Nat} (M : CorrMatrix m) (N C : Component M) : Prop :=
-  ∀ p : Slot m, compOf M p = C → ∃ q : Slot m, compOf M q = N ∧ slotDist2 m q ≤ slotDist2 m p
+  ∀ p : Slot m, compOf M p = C → ∃ q : Slot m, compOf M q = N ∧ slotPosDist m q ≤ slotPosDist m p
 
 theorem minDistLeComp_refl {m : Nat} {M : CorrMatrix m} (C : Component M) :
     minDistLeComp M C C :=
@@ -42,7 +42,7 @@ theorem minDistLeComp_total {m : Nat} {M : CorrMatrix m} (A B : Component M) :
     intro hno
     apply h
     intro p hp
-    cases Nat.lt_or_ge (slotDist2 m q) (slotDist2 m p) with
+    cases Nat.lt_or_ge (slotPosDist m q) (slotPosDist m p) with
     | inl hlt => exact ⟨q, hq, Nat.le_of_lt hlt⟩
     | inr hge => exact False.elim (hno ⟨p, hp, hge⟩)
 

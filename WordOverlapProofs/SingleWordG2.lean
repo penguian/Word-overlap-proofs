@@ -1,7 +1,7 @@
 /-
   Single-word G_2(v) Rosetta Stone:
   Proves `single_word_g2_m2_strong` (`deg_{<= minDist(C)}(C) <= 1`) and its
-  corollary `single_word_g2_one_degenerate` (every single-word 2-edge graph
+  corollary `single_word_g2_one_degenerate` (every single-word forced conflict graph
   `G_2(v)` is 1-degenerate, i.e., a forest).
 
   Zero external dependencies (Lean 4 core only), zero `sorry`.
@@ -64,12 +64,12 @@ theorem quotWord_eq_iff {m : Nat} {v : BoolVec m} {i j : Fin m} :
    fun h => congrArg compRep h⟩
 
 /-- Boundary distance of position `i : Fin m`. -/
-def slotDist (m : Nat) (i : Fin m) : Nat :=
+def posDist (m : Nat) (i : Fin m) : Nat :=
   min i.val (m - 1 - i.val)
 
 /-- Total preorder comparing minimum boundary distance: `minDist N ≤ minDist C`. -/
 def minDistLeComp1 {m : Nat} (v : BoolVec m) (N C : Comp1 v) : Prop :=
-  ∀ i : Fin m, compOf1 v i = C → ∃ j : Fin m, compOf1 v j = N ∧ slotDist m j ≤ slotDist m i
+  ∀ i : Fin m, compOf1 v i = C → ∃ j : Fin m, compOf1 v j = N ∧ posDist m j ≤ posDist m i
 
 theorem minDistLeComp1_refl {m : Nat} {v : BoolVec m} (C : Comp1 v) :
     minDistLeComp1 v C C :=
@@ -92,7 +92,7 @@ theorem minDistLeComp1_total {m : Nat} {v : BoolVec m} (A B : Comp1 v) :
     intro hno
     apply h
     intro i hi
-    cases Nat.lt_or_ge (slotDist m j) (slotDist m i) with
+    cases Nat.lt_or_ge (posDist m j) (posDist m i) with
     | inl hlt => exact ⟨j, hj, Nat.le_of_lt hlt⟩
     | inr hge => exact False.elim (hno ⟨i, hi, hge⟩)
 
@@ -362,8 +362,8 @@ private theorem single_word_g2_bordered {m q p : Nat} (w : Word m q)
     intro A B iA iB hiA hiB hcA hcB hmd i' hi'
     have hi'_comp : compOf1 v (emb i') = B :=
       hmapB_inj (Or.inl i'.isLt) hiB rfl hcB (by rw [hmapB_emb, hi'])
-    have finish_bdr : ∀ j : Fin m, compOf1 v j = A → slotDist m j ≤ slotDist L i' →
-        ∃ j' : Fin L, compOf1 v' j' = mapB A ∧ slotDist L j' ≤ slotDist L i' := by
+    have finish_bdr : ∀ j : Fin m, compOf1 v j = A → posDist m j ≤ posDist L i' →
+        ∃ j' : Fin L, compOf1 v' j' = mapB A ∧ posDist L j' ≤ posDist L i' := by
       intro j hj hle
       have hj_bdr : isBorder j := by
         by_cases hjL : j.val < L
@@ -375,19 +375,19 @@ private theorem single_word_g2_bordered {m q p : Nat} (w : Word m q)
             rcases hiA with h1 | h2 <;> omega
       refine ⟨projB j, by change mapB (compOf1 v j) = mapB A; rw [hj], ?_⟩
       by_cases hjL : j.val < L
-      · simp only [slotDist, projB, hjL, ↓reduceDIte] at hle ⊢; omega
+      · simp only [posDist, projB, hjL, ↓reduceDIte] at hle ⊢; omega
       · have hjp : p ≤ j.val := by rcases hj_bdr with h1 | h2 <;> omega
-        simp only [slotDist, projB, hjL, hjp, ↓reduceDIte] at hle ⊢; omega
+        simp only [posDist, projB, hjL, hjp, ↓reduceDIte] at hle ⊢; omega
     by_cases hleft : i'.val ≤ L - 1 - i'.val
     · rcases hmd (emb i') hi'_comp with ⟨j, hj, hle⟩
-      exact finish_bdr j hj (by simp only [slotDist, emb] at hle ⊢; omega)
+      exact finish_bdr j hj (by simp only [posDist, emb] at hle ⊢; omega)
     · let i_r : Fin m := ⟨i'.val + p, by omega⟩
       have hi_r_comp : compOf1 v i_r = B := by
         rw [← hi'_comp]
         exact compOf1_eq_iff.mpr (compOf1_add_p hp1 hpm hwp _ _ (by
           dsimp [i_r, emb]; rw [Nat.add_mod, Nat.mod_self, Nat.add_zero, Nat.mod_mod]))
       rcases hmd i_r hi_r_comp with ⟨j, hj, hle⟩
-      exact finish_bdr j hj (by simp only [slotDist, i_r] at hle ⊢; omega)
+      exact finish_bdr j hj (by simp only [posDist, i_r] at hle ⊢; omega)
   have h_shift_ge_p_to_v' : ∀ {A B : Comp1 v} {iA iB : Fin m},
       isBorder iA → isBorder iB → compOf1 v iA = A → compOf1 v iB = B →
       ∀ (s : Fin m), v s = false →
@@ -616,9 +616,9 @@ private theorem single_word_g2_bordered {m q p : Nat} (w : Word m q)
           rw [hN, ← hcC] at hmd
           rcases hmd (emb (projB iC)) (h_emb_projB iC hiC) with ⟨j, hj, hle⟩
           have hjL : j.val = L := hmid_eq hj
-          have : L ≤ slotDist m j := by simp only [slotDist]; omega
-          have : slotDist m (emb (projB iC)) < L := by
-            simp only [slotDist, emb]; exact Nat.lt_of_le_of_lt (Nat.min_le_left _ _) (projB iC).isLt
+          have : L ≤ posDist m j := by simp only [posDist]; omega
+          have : posDist m (emb (projB iC)) < L := by
+            simp only [posDist, emb]; exact Nat.lt_of_le_of_lt (Nat.min_le_left _ _) (projB iC).isLt
           omega
         have hC_ne_mid : C ≠ cMid := fun h => by
           have := hmid_eq (hcC.trans h)

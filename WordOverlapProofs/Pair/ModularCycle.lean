@@ -1,13 +1,13 @@
 /-
   Shared pigeonhole, modular-cycle, rotation, and window-exclusion helpers for
-  the one-sided Square Regime 2 proofs (`1 ≤ d*`, `2*d* + 3 ≤ m`).
+  the one-sided the equal-length blocked-colour bound proofs (`1 ≤ d*`, `2*d* + 3 ≤ m`).
 
   Also provides `contractX_ss` and `fullMatch1_V_min_exists`, reused by
   `OneSidedClose.lean` and `OneSidedMain.lean`.
 
   Zero external dependencies (Lean 4 core only), zero `sorry`, zero `axiom`.
 -/
-import WordOverlapProofs.Pair.NoCrossF
+import WordOverlapProofs.Pair.NoWideCross
 
 namespace WordOverlapProofs.Pair
 
@@ -752,18 +752,18 @@ theorem cycle_eq_three_colors {pV t : Nat} {α : Type}
 /-! ### Part 2: Shared Contraction & Pair-Relation Helpers -/
 
 /-- Contracted first word `X' = X[:m - pV]`. -/
-def contractX_ss {m q : Nat} (X : PWord m q) (pV : Nat) : PWord (m - pV) q :=
+def contractX_ss {m q : Nat} (X : MaskedWord m q) (pV : Nat) : MaskedWord (m - pV) q :=
   fun i => X ⟨i.val, by omega⟩
 
-theorem fullMatch1_V_min_exists {L q : Nat} {V : PWord L q}
-    (h : ∃ p, 0 < p ∧ p < L ∧ FullMatch1 V p) :
-    ∃ p₀, 0 < p₀ ∧ p₀ < L ∧ FullMatch1 V p₀ ∧ ∀ p, 0 < p → p < L → FullMatch1 V p → p₀ ≤ p := by
+theorem fullMatch1_V_min_exists {L q : Nat} {V : MaskedWord L q}
+    (h : ∃ p, 0 < p ∧ p < L ∧ SelfOverlap V p) :
+    ∃ p₀, 0 < p₀ ∧ p₀ < L ∧ SelfOverlap V p₀ ∧ ∀ p, 0 < p → p < L → SelfOverlap V p → p₀ ≤ p := by
   rcases exists_min_nat h with ⟨p₀, ⟨hp0, hpm, hfm⟩, hmin⟩
   exact ⟨p₀, hp0, hpm, hfm, fun p hp0' hpm' hfm' => hmin p ⟨hp0', hpm', hfm'⟩⟩
 
-theorem pairRel_eq_of_nonstar {q : Nat} {c : Fin q} {x y : Sym q}
-    (hx : x ≠ .star) (hy : y ≠ .star)
-    (h : x = y ∨ (x = .star ∧ y = .col c) ∨ (x = .col c ∧ y = .star)) :
+theorem pairRel_eq_of_nonstar {q : Nat} {c : Fin q} {x y : MaskedSym q}
+    (hx : x ≠ .target) (hy : y ≠ .target)
+    (h : x = y ∨ (x = .target ∧ y = .col c) ∨ (x = .col c ∧ y = .target)) :
     x = y := by
   rcases h with heq | ⟨hst, _⟩ | ⟨_, hst⟩
   · exact heq
@@ -772,13 +772,13 @@ theorem pairRel_eq_of_nonstar {q : Nat} {c : Fin q} {x y : Sym q}
 
 
 theorem cross_neg_window_at_most_two {mX mY q dstar lo hi : Nat}
-    {X : PWord mX q} {Y : PWord mY q}
+    {X : MaskedWord mX q} {Y : MaskedWord mY q}
     (hYle : mY ≤ mX)
-    (hmin : ∀ u : VSlot mX mY, pairAt X Y u = .star → dstar ≤ vslotDist2 mX mY u)
+    (hmin : ∀ u : PairPos mX mY, pairAt X Y u = .target → dstar ≤ pairPosDist mX mY u)
     {ca cb cc : Fin q}
-    (ha : ∃ r, lo ≤ r ∧ r ≤ hi ∧ BlocksCross X Y ca (-(r : Int)))
-    (hb : ∃ r, lo ≤ r ∧ r ≤ hi ∧ BlocksCross X Y cb (-(r : Int)))
-    (hc : ∃ r, lo ≤ r ∧ r ≤ hi ∧ BlocksCross X Y cc (-(r : Int)))
+    (ha : ∃ r, lo ≤ r ∧ r ≤ hi ∧ CrossBlocks X Y ca (-(r : Int)))
+    (hb : ∃ r, lo ≤ r ∧ r ≤ hi ∧ CrossBlocks X Y cb (-(r : Int)))
+    (hc : ∃ r, lo ≤ r ∧ r ≤ hi ∧ CrossBlocks X Y cc (-(r : Int)))
     (hspan : hi ≤ lo + dstar) :
     ca = cb ∨ ca = cc ∨ cb = cc := by
   rcases ha with ⟨ra, hra1, hra2, hba⟩
@@ -796,9 +796,9 @@ theorem cross_neg_window_at_most_two {mX mY q dstar lo hi : Nat}
         suffices h3 : ∀ {xa xb xc : Fin q} {s1 s2 s3 : Nat},
             lo ≤ s1 → s1 < s2 → s2 < s3 → s3 ≤ hi →
             xa ≠ xb → xa ≠ xc → xb ≠ xc →
-            BlocksCross X Y xa (-(s1 : Int)) →
-            BlocksCross X Y xb (-(s2 : Int)) →
-            BlocksCross X Y xc (-(s3 : Int)) → False by
+            CrossBlocks X Y xa (-(s1 : Int)) →
+            CrossBlocks X Y xb (-(s2 : Int)) →
+            CrossBlocks X Y xc (-(s3 : Int)) → False by
           rcases Nat.lt_trichotomy ra rb with hab_l | heq | hab_g
           · rcases Nat.lt_trichotomy rb rc with hbc_l | heq2 | hbc_g
             · exact absurd (h3 hra1 hab_l hbc_l hrc2 hab hac hbc_eq hba hbb hbc) id

@@ -1,59 +1,59 @@
 /-
-  Cross-width bounds and staggered three-cross push lemma for Two-Word Regime 2:
-    1. `crossWidth` & `crossWidth_swap`: signed overlap width between `X` and `Y`.
+  Cross-width bounds and staggered three-cross push lemma for the two-word blocked-colour bound:
+    1. `overlapWidth` & `overlapWidth_swap`: signed overlap width between `X` and `Y`.
     2. `blocksCross_bound_hi`, `blocks1_exists_star`, `blocksCross_other_col`: basic
-       star-witness and blocking-shift separation bounds.
+       target-witness and blocking-shift separation bounds.
     3. `three_cross_push_staggered`: `S(d1)[c1] + S(d2)[c2] + S(d3)[c3]` with
        `1 ≤ d2 - d1, d3 - d2 ≤ d*` and `S(d2)` staggered is impossible.
   Zero external dependencies (Lean 4 core only), zero `sorry`.
 -/
-import WordOverlapProofs.Pair.VisibilityHorizon
+import WordOverlapProofs.Pair.ShellClosure
 
 namespace WordOverlapProofs.Pair
 
 /-! ### Overlap Width, End Bounds, and Cyclic Propagation -/
 
-/-- Exact number of aligned pairs in cross-shift `S(delta)` between `PWord mX q` and `PWord mY q`. -/
-def crossWidth (mX mY : Nat) (delta : Int) : Nat :=
+/-- Exact number of aligned pairs in cross-shift `S(delta)` between `MaskedWord mX q` and `MaskedWord mY q`. -/
+def overlapWidth (mX mY : Nat) (delta : Int) : Nat :=
   (min (mX : Int) ((mY : Int) + delta) - max 0 delta).toNat
 
-theorem crossWidth_swap (mX mY : Nat) (delta : Int) :
-    crossWidth mY mX (-delta) = crossWidth mX mY delta := by
-  dsimp [crossWidth]
+theorem overlapWidth_swap (mX mY : Nat) (delta : Int) :
+    overlapWidth mY mX (-delta) = overlapWidth mX mY delta := by
+  dsimp [overlapWidth]
   omega
 
-theorem blocksCross_bound_hi {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
+theorem blocksCross_bound_hi {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     {c : Fin q} {delta : Int}
-    (hmin : ∀ u : VSlot mX mY, pairAt X Y u = .star → dstar ≤ vslotDist2 mX mY u)
-    (hbc : BlocksCross X Y c delta) :
+    (hmin : ∀ u : PairPos mX mY, pairAt X Y u = .target → dstar ≤ pairPosDist mX mY u)
+    (hbc : CrossBlocks X Y c delta) :
     (dstar : Int) + 1 ≤ (mX : Int) - delta := by
   rcases hbc.2 with ⟨x, hx, y, hy, hrel, ⟨hst, _⟩ | ⟨_, hst⟩⟩
   · have hd := hmin (.inl ⟨x, hx⟩) hst
-    dsimp [vslotDist2, slotDist] at hd
+    dsimp [pairPosDist, posDist] at hd
     omega
   · have hd := hmin (.inr ⟨y, hy⟩) hst
-    dsimp [vslotDist2, slotDist] at hd
+    dsimp [pairPosDist, posDist] at hd
     omega
 
-theorem blocks1_exists_star {m q s : Nat} {X : PWord m q} {c : Fin q}
-    (hb : Blocks1 X c s) : ∃ u : Fin m, X u = .star := by
+theorem blocks1_exists_star {m q s : Nat} {X : MaskedWord m q} {c : Fin q}
+    (hb : SelfBlocks X c s) : ∃ u : Fin m, X u = .target := by
   rcases hb.2.2.2 with ⟨j, hj, ⟨hst, _⟩ | ⟨_, hst⟩⟩
   · exact ⟨⟨j, by omega⟩, hst⟩
   · exact ⟨⟨j + s, hj⟩, hst⟩
 
-theorem blocksCross_other_col {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
+theorem blocksCross_other_col {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     {c₀ c : Fin q} {delta : Int}
-    (hb : BlocksCross X Y c₀ delta) (hne : c ≠ c₀)
+    (hb : CrossBlocks X Y c₀ delta) (hne : c ≠ c₀)
     {x : Nat} (hx : x < mX) {y : Nat} (hy : y < mY) (hrel : (x : Int) - delta = (y : Int)) :
     X ⟨x, hx⟩ = .col c ↔ Y ⟨y, hy⟩ = .col c := by
   rcases (hb.1 x hx y hy hrel).2.2 with heq | ⟨hst, hcol⟩ | ⟨hcol, hst⟩
   · rw [heq]
   · constructor
-    · intro h; rw [hst] at h; exact absurd h Sym.star_ne_col
-    · intro h; exact absurd (Sym.col_inj (h.symm.trans hcol)) hne
+    · intro h; rw [hst] at h; exact absurd h MaskedSym.target_ne_col
+    · intro h; exact absurd (MaskedSym.col_inj (h.symm.trans hcol)) hne
   · constructor
-    · intro h; exact absurd (Sym.col_inj (h.symm.trans hcol)) hne
-    · intro h; rw [hst] at h; exact absurd h Sym.star_ne_col
+    · intro h; exact absurd (MaskedSym.col_inj (h.symm.trans hcol)) hne
+    · intro h; rw [hst] at h; exact absurd h MaskedSym.target_ne_col
 
 /-- If a predicate on `{0, ..., t - 1}` is closed under `(i + r) % t ↦ i`, then it is
     also closed forward under `i ↦ (i + r) % t` (by iterating `t - 1` steps). -/
@@ -81,11 +81,11 @@ private theorem cyclic_sub_to_add {t r : Nat} (ht : 0 < t)
 /-! ### Part 3: Universal `3`-Cross Push Lemma (Staggered & Equal-Length) -/
 
 private theorem three_cross_staggered_right {mX mY q dstar : Nat}
-    {X : PWord mX q} {Y : PWord mY q}
+    {X : MaskedWord mX q} {Y : MaskedWord mY q}
     {c₁ c₂ c₃ : Fin q} {d₁ d₂ d₃ : Int}
-    (hmin : ∀ u : VSlot mX mY, pairAt X Y u = .star → dstar ≤ vslotDist2 mX mY u)
+    (hmin : ∀ u : PairPos mX mY, pairAt X Y u = .target → dstar ≤ pairPosDist mX mY u)
     (h13_c : c₁ ≠ c₃) (h23_c : c₂ ≠ c₃)
-    (hb1 : BlocksCross X Y c₁ d₁) (hb2 : BlocksCross X Y c₂ d₂) (hb3 : BlocksCross X Y c₃ d₃)
+    (hb1 : CrossBlocks X Y c₁ d₁) (hb2 : CrossBlocks X Y c₂ d₂) (hb3 : CrossBlocks X Y c₃ d₃)
     (h12 : d₁ < d₂) (h23 : d₂ < d₃)
     (hp : d₂ - d₁ ≤ (dstar : Int)) (hr : d₃ - d₂ ≤ (dstar : Int))
     (hd2_ge : 0 ≤ d₂) (hstag : (mX : Int) ≤ (mY : Int) + d₂) : False := by
@@ -152,10 +152,10 @@ private theorem three_cross_staggered_right {mX mY q dstar : Nat}
       (hY_mod (i + r) hir_lt).mpr (hY_next (by have := Nat.mod_lt (i + r) hp_pos; omega))
     have hX_dir : X ⟨d2n + (i + r), by dsimp [L, d2n] at hir_lt ⊢; omega⟩ = .col c₃ :=
       (hXY_c3 (i + r) hir_lt).mpr hY_ir
-    have hY_nq : Y ⟨i, by omega⟩ ≠ .star := by
+    have hY_nq : Y ⟨i, by omega⟩ ≠ .target := by
       intro hst
       have hd := hmin (.inr ⟨i, by omega⟩) hst
-      dsimp [vslotDist2, slotDist] at hd
+      dsimp [pairPosDist, posDist] at hd
       omega
     refine ⟨hip, fun hiY => ?_⟩
     rcases (hb3.1 (d2n + (i + r)) (by dsimp [L, d2n] at hir_lt ⊢; omega) i hiY
@@ -182,7 +182,7 @@ private theorem three_cross_staggered_right {mX mY q dstar : Nat}
     have hidx_x : (⟨d2n + (yw + r), by dsimp [L, d2n] at hyr_lt ⊢; omega⟩ : Fin mX) = ⟨xw, hxw⟩ :=
       Fin.ext (by dsimp [d2n, r]; omega)
     rw [hidx_x, hx_st] at hX_xw
-    exact Sym.star_ne_col hX_xw
+    exact MaskedSym.target_ne_col hX_xw
   · have hyr_lt : yw + r < L := by dsimp [L, d2n, r]; omega
     have hidx_x : (⟨d2n + (yw + r), by dsimp [L, d2n] at hyr_lt ⊢; omega⟩ : Fin mX) = ⟨xw, hxw⟩ :=
       Fin.ext (by dsimp [d2n, r]; omega)
@@ -199,24 +199,24 @@ private theorem three_cross_staggered_right {mX mY q dstar : Nat}
     have hYw_c3 : Y ⟨yw, hyw⟩ = .col c₃ :=
       (hY_mod yw (by omega)).mpr (hCy.2 (by have := Nat.mod_lt yw hp_pos; omega))
     rw [hy_st] at hYw_c3
-    exact Sym.star_ne_col hYw_c3
+    exact MaskedSym.target_ne_col hYw_c3
 
 /-- **Universal Staggered `3`-Cross Push Lemma**:
     If `S(d1)[c1]`, `S(d2)[c2]`, `S(d3)[c3]` (`d1 < d2 < d3`) block three distinct colours
     with `d2 - d1 ≤ d*`, `d3 - d2 ≤ d*`, and middle shift `S(d2)` staggered
     (`0 ≤ d2 ∧ mX ≤ mY + d2`, or `d2 ≤ 0 ∧ mY + d2 ≤ mX`), then `False`. -/
-theorem three_cross_push_staggered {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
+theorem three_cross_push_staggered {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     {c₁ c₂ c₃ : Fin q} {d₁ d₂ d₃ : Int}
-    (hmin : ∀ u : VSlot mX mY, pairAt X Y u = .star → dstar ≤ vslotDist2 mX mY u)
+    (hmin : ∀ u : PairPos mX mY, pairAt X Y u = .target → dstar ≤ pairPosDist mX mY u)
     (_h12_c : c₁ ≠ c₂) (h13_c : c₁ ≠ c₃) (h23_c : c₂ ≠ c₃)
-    (hb1 : BlocksCross X Y c₁ d₁) (hb2 : BlocksCross X Y c₂ d₂) (hb3 : BlocksCross X Y c₃ d₃)
+    (hb1 : CrossBlocks X Y c₁ d₁) (hb2 : CrossBlocks X Y c₂ d₂) (hb3 : CrossBlocks X Y c₃ d₃)
     (h12 : d₁ < d₂) (h23 : d₂ < d₃)
     (hp : d₂ - d₁ ≤ (dstar : Int)) (hr : d₃ - d₂ ≤ (dstar : Int))
     (hstag : (0 ≤ d₂ ∧ (mX : Int) ≤ (mY : Int) + d₂) ∨
              (d₂ ≤ 0 ∧ (mY : Int) + d₂ ≤ (mX : Int))) : False := by
   rcases hstag with ⟨hd2_ge, hst⟩ | ⟨hd2_le, hst⟩
   · exact three_cross_staggered_right hmin h13_c h23_c hb1 hb2 hb3 h12 h23 hp hr hd2_ge hst
-  · have hmin_sw : ∀ u : VSlot mY mX, pairAt Y X u = .star → dstar ≤ vslotDist2 mY mX u := by
+  · have hmin_sw : ∀ u : PairPos mY mX, pairAt Y X u = .target → dstar ≤ pairPosDist mY mX u := by
       intro u hu
       cases u with
       | inl j => exact hmin (.inr j) hu

@@ -1,6 +1,6 @@
 /-
-  Final closure of the `?`-free one-sided multi-star (`S ⊆ X ∨ S ⊆ Y`) case of
-  Square Regime 2 (`1 ≤ d*`, `2*d* + 3 ≤ m`, `HasMinStarDist2 X Y d*`).
+  Final closure of the `?`-free one-sided multi-target (`S ⊆ X ∨ S ⊆ Y`) case of
+  the equal-length blocked-colour bound (`1 ≤ d*`, `2*d* + 3 ≤ m`, `HasMinTargetDist X Y d*`).
 
   Zero external dependencies (Lean 4 core only), zero `sorry`.
 -/
@@ -26,85 +26,85 @@ private theorem exists_max_nat {P : Nat → Prop} (B : Nat)
   rcases hne with ⟨n₀, hn₀⟩
   exact haux B (Nat.le_refl _) ⟨n₀, hn₀, by omega⟩
 
-private theorem fullMatch1_rectV_prefX_mono {mX q dstar L_lo L_hi p : Nat} {X : PWord mX q}
+private theorem fullMatch1_rectV_prefX_mono {mX q dstar L_lo L_hi p : Nat} {X : MaskedWord mX q}
     (hL_lo : dstar + 1 + L_lo ≤ mX) (hL_hi : dstar + 1 + L_hi ≤ mX) (hle : L_lo ≤ L_hi)
-    (hfm : FullMatch1 (rectV (prefX X dstar L_hi hL_hi) dstar (by omega)) p) :
-    FullMatch1 (rectV (prefX X dstar L_lo hL_lo) dstar (by omega)) p := fun k hk =>
+    (hfm : SelfOverlap (rectV (prefX X dstar L_hi hL_hi) dstar (by omega)) p) :
+    SelfOverlap (rectV (prefX X dstar L_lo hL_lo) dstar (by omega)) p := fun k hk =>
   hfm k (by omega)
 
 
 /-! ### Part A: Two-Prefix Contraction Framework for State 3 -/
 
-inductive ReachTwo {mX q : Nat} (X : PWord mX q) (dstar L₁ L₂ : Nat)
+inductive TwoPrefixReach {mX q : Nat} (X : MaskedWord mX q) (dstar L₁ L₂ : Nat)
     (hL₁ : dstar + 1 + L₁ ≤ mX) (hL₂ : L₂ ≤ L₁) : Nat → Prop where
   | shell (k : Nat) (hk : k < L₁)
       (hsh : k ≤ dstar ∨ L₁ - dstar - 1 ≤ k ∨ (L₂ - dstar - 1 ≤ k ∧ k < L₂)) :
-      ReachTwo X dstar L₁ L₂ hL₁ hL₂ k
+      TwoPrefixReach X dstar L₁ L₂ hL₁ hL₂ k
   | step (a b p L : Nat) (hL : L = L₁ ∨ L = L₂) (hLm : dstar + 1 + L ≤ mX) (hp0 : 0 < p)
-      (hfm : FullMatch1 (rectV (prefX X dstar L hLm) dstar (by omega)) p)
+      (hfm : SelfOverlap (rectV (prefX X dstar L hLm) dstar (by omega)) p)
       (ha : a < L) (hb : b < L) (hdist : a + p = b ∨ b + p = a)
-      (hreach : ReachTwo X dstar L₁ L₂ hL₁ hL₂ a) :
-      ReachTwo X dstar L₁ L₂ hL₁ hL₂ b
+      (hreach : TwoPrefixReach X dstar L₁ L₂ hL₁ hL₂ a) :
+      TwoPrefixReach X dstar L₁ L₂ hL₁ hL₂ b
 
-structure TwoPrefixInv {mX q : Nat} (X : PWord mX q) (dstar L₁ L₂ : Nat)
+structure TwoPrefixInv {mX q : Nat} (X : MaskedWord mX q) (dstar L₁ L₂ : Nat)
     (hL₁ : dstar + 1 + L₁ ≤ mX) (hL₂ : L₂ ≤ L₁) (c₀ c₁ c₂ c₃ : Fin q) : Prop where
   hd1 : 1 ≤ dstar
   hL2_ge : dstar + 1 ≤ L₂
-  hstar : ∀ i : Fin (dstar + 1 + L₁), X ⟨i.val, by omega⟩ = .star ↔ i.val = dstar
-  hnq : ∀ i : Fin (dstar + 1 + L₁), X ⟨i.val, by omega⟩ ≠ .qmark
+  hstar : ∀ i : Fin (dstar + 1 + L₁), X ⟨i.val, by omega⟩ = .target ↔ i.val = dstar
+  hnq : ∀ i : Fin (dstar + 1 + L₁), X ⟨i.val, by omega⟩ ≠ .hole
   hreach : ∀ k (hk : k < L₁),
     (X ⟨dstar + 1 + k, by omega⟩ = .col c₀ ∨
      X ⟨dstar + 1 + k, by omega⟩ = .col c₁ ∨
      X ⟨dstar + 1 + k, by omega⟩ = .col c₂ ∨
      X ⟨dstar + 1 + k, by omega⟩ = .col c₃) →
-    ReachTwo X dstar L₁ L₂ hL₁ hL₂ k
+    TwoPrefixReach X dstar L₁ L₂ hL₁ hL₂ k
 
-structure TwoPrefixInv2 {mX q : Nat} (X : PWord mX q) (dstar L₁ L₂ : Nat)
+structure TwoPrefixInv2 {mX q : Nat} (X : MaskedWord mX q) (dstar L₁ L₂ : Nat)
     (hL₁ : dstar + 1 + L₁ ≤ mX) (hL₂ : L₂ ≤ L₁) (c₀ c₁ c₂ c₃ : Fin q) : Prop where
   hd1 : 1 ≤ dstar
   hL2_ge : dstar + 1 ≤ L₂
-  hstar : ∀ i : Fin (dstar + 1 + L₁), X ⟨i.val, by omega⟩ = .star ↔ i.val = dstar
-  hnq : ∀ i : Fin (dstar + 1 + L₁), X ⟨i.val, by omega⟩ ≠ .qmark
+  hstar : ∀ i : Fin (dstar + 1 + L₁), X ⟨i.val, by omega⟩ = .target ↔ i.val = dstar
+  hnq : ∀ i : Fin (dstar + 1 + L₁), X ⟨i.val, by omega⟩ ≠ .hole
   hreach2 : ∀ k (hk : k < L₂),
     (X ⟨dstar + 1 + k, by omega⟩ = .col c₀ ∨
      X ⟨dstar + 1 + k, by omega⟩ = .col c₁ ∨
      X ⟨dstar + 1 + k, by omega⟩ = .col c₂ ∨
      X ⟨dstar + 1 + k, by omega⟩ = .col c₃) →
-    ReachTwo X dstar L₁ L₂ hL₁ hL₂ k
+    TwoPrefixReach X dstar L₁ L₂ hL₁ hL₂ k
 
-private theorem TwoPrefixInv.toInv2 {mX q dstar L₁ L₂ : Nat} {X : PWord mX q}
+private theorem TwoPrefixInv.toInv2 {mX q dstar L₁ L₂ : Nat} {X : MaskedWord mX q}
     {hL₁ : dstar + 1 + L₁ ≤ mX} {hL₂ : L₂ ≤ L₁} {c₀ c₁ c₂ c₃ : Fin q}
     (h : TwoPrefixInv X dstar L₁ L₂ hL₁ hL₂ c₀ c₁ c₂ c₃) :
     TwoPrefixInv2 X dstar L₁ L₂ hL₁ hL₂ c₀ c₁ c₂ c₃ :=
   ⟨h.hd1, h.hL2_ge, h.hstar, h.hnq, fun k hk hc => h.hreach k (by omega) hc⟩
 
-def BlkTwo {mX q : Nat} (X : PWord mX q) (dstar L₁ L₂ : Nat)
+def BlkTwo {mX q : Nat} (X : MaskedWord mX q) (dstar L₁ L₂ : Nat)
     (hL₁ : dstar + 1 + L₁ ≤ mX) (hL₂ : L₂ ≤ L₁)
     (_hd1 : 1 ≤ dstar) (_hL2_ge : dstar + 1 ≤ L₂) (c : Fin q) : Prop :=
-  (∃ s, Blocks1 (prefX X dstar L₁ hL₁) c s) ∨
-  (∃ s, dstar + 1 ≤ s ∧ s ≤ L₂ ∧ Blocks1 (prefX X dstar L₂ (by omega)) c s) ∨
+  (∃ s, SelfBlocks (prefX X dstar L₁ hL₁) c s) ∨
+  (∃ s, dstar + 1 ≤ s ∧ s ≤ L₂ ∧ SelfBlocks (prefX X dstar L₂ (by omega)) c s) ∨
   (∃ q₁, PseudoXYPos X L₂ dstar c q₁)
 
 private theorem state3_gap_isolated {mX mY q dstar pY : Nat}
-    {X : PWord mX q} {Y : PWord mY q} {c₀ c₁ c₂ c₃ : Fin q}
-    (hinv : RectSingleStarInv X Y dstar c₀ c₁ c₂ c₃)
+    {X : MaskedWord mX q} {Y : MaskedWord mY q} {c₀ c₁ c₂ c₃ : Fin q}
+    (hinv : OneSidedInv X Y dstar c₀ c₁ c₂ c₃)
     (hmXY : mX < mY)
-    (hno_contract : ∀ p : Nat, 0 < p → p ≤ mY - (mX - dstar - 1) → ¬ FullMatch1 Y p)
-    (hpY_pos : 0 < pY) (hpY_le : pY ≤ mY - dstar - 2) (hfmY : FullMatch1 Y pY)
-    (hminY : ∀ p : Nat, 0 < p → p ≤ mY - dstar - 2 → FullMatch1 Y p → pY ≤ p)
+    (hno_contract : ∀ p : Nat, 0 < p → p ≤ mY - (mX - dstar - 1) → ¬ SelfOverlap Y p)
+    (hpY_pos : 0 < pY) (hpY_le : pY ≤ mY - dstar - 2) (hfmY : SelfOverlap Y pY)
+    (hminY : ∀ p : Nat, 0 < p → p ≤ mY - dstar - 2 → SelfOverlap Y p → pY ≤ p)
     {j : Nat} (hj : j < mY) (hj_ge : mX - dstar - 1 ≤ j) (hj_lt : j < pY) :
-    ¬ (vslotDist2 mX mY (.inr ⟨j, hj⟩) ≤ dstar) ∧
-    (∀ v : VSlot mX mY, ¬ FullMatchEdge X Y (.inr ⟨j, hj⟩) v) ∧
-    ¬ Reach2 X Y dstar (.inr ⟨j, hj⟩) := by
+    ¬ (pairPosDist mX mY (.inr ⟨j, hj⟩) ≤ dstar) ∧
+    (∀ v : PairPos mX mY, ¬ OverlapEdge X Y (.inr ⟨j, hj⟩) v) ∧
+    ¬ ShellReach2 X Y dstar (.inr ⟨j, hj⟩) := by
   have hd1 := hinv.hd1
   have hmX := hinv.hmX
   have hpY_gt : mY - (mX - dstar - 1) < pY :=
     Classical.byContradiction fun hle => hno_contract pY hpY_pos (by omega) hfmY
-  have hsh : ¬ (vslotDist2 mX mY (.inr ⟨j, hj⟩) ≤ dstar) := by
+  have hsh : ¬ (pairPosDist mX mY (.inr ⟨j, hj⟩) ≤ dstar) := by
     intro hdis
-    dsimp [vslotDist2, slotDist] at hdis
+    dsimp [pairPosDist, posDist] at hdis
     omega
-  have hdeg : ∀ v : VSlot mX mY, ¬ FullMatchEdge X Y (.inr ⟨j, hj⟩) v := by
+  have hdeg : ∀ v : PairPos mX mY, ¬ OverlapEdge X Y (.inr ⟨j, hj⟩) v := by
     intro v he
     rcases he with ⟨_, _, _, _, _, _, ⟨h1, _⟩ | ⟨h1, _⟩⟩ |
         ⟨j₁, j₂, p, hp0, hfm, hj12, hpair⟩ |
@@ -124,7 +124,7 @@ private theorem state3_gap_isolated {mX mY q dstar pY : Nat}
     · rcases hpair with ⟨h1, _⟩ | ⟨h1, _⟩
       · cases h1
       · have hjy : jy.val = j := (congrArg Fin.val (Sum.inr.inj h1)).symm
-        have hnoY : ∀ w : Fin mY, Y w ≠ .star := fun w hw => by
+        have hnoY : ∀ w : Fin mY, Y w ≠ .target := fun w hw => by
           have := (hinv.hstar (.inr w)).mp hw; cases this
         have hcr : delta ≤ -((mY - dstar : Nat) : Int) ∨ (dstar : Int) + 1 ≤ delta := by
           apply Classical.byContradiction
@@ -132,26 +132,26 @@ private theorem state3_gap_isolated {mX mY q dstar pY : Nat}
           let y : Nat := ((dstar : Int) - delta).toNat
           have hy : y < mY := by dsimp [y]; omega
           have heq := hfc.2 dstar (by omega) y hy (by dsimp [y]; omega)
-          have hst : X ⟨dstar, by omega⟩ = .star := (hinv.hstar (.inl ⟨dstar, by omega⟩)).mpr rfl
+          have hst : X ⟨dstar, by omega⟩ = .target := (hinv.hstar (.inl ⟨dstar, by omega⟩)).mpr rfl
           rw [hst] at heq
           exact hnoY ⟨y, hy⟩ heq.symm
         rcases hcr with hlo | hhi
         · have := ix.isLt; omega
         · have := ix.isLt; omega
-  have hnr : ¬ Reach2 X Y dstar (.inr ⟨j, hj⟩) := by
+  have hnr : ¬ ShellReach2 X Y dstar (.inr ⟨j, hj⟩) := by
     intro hr
     cases hr with
     | shell _ _ hdis => exact hsh hdis
-    | step a _ _ he _ => exact hdeg a (FullMatchEdge.symm he)
+    | step a _ _ he _ => exact hdeg a (OverlapEdge.symm he)
   exact ⟨hsh, hdeg, hnr⟩
 
 private theorem state3_gap_not_blocked_cols {mX mY q dstar pY : Nat}
-    {X : PWord mX q} {Y : PWord mY q} {c₀ c₁ c₂ c₃ : Fin q}
-    (hinv : RectSingleStarInv X Y dstar c₀ c₁ c₂ c₃)
+    {X : MaskedWord mX q} {Y : MaskedWord mY q} {c₀ c₁ c₂ c₃ : Fin q}
+    (hinv : OneSidedInv X Y dstar c₀ c₁ c₂ c₃)
     (hmXY : mX < mY)
-    (hno_contract : ∀ p : Nat, 0 < p → p ≤ mY - (mX - dstar - 1) → ¬ FullMatch1 Y p)
-    (hpY_pos : 0 < pY) (hpY_le : pY ≤ mY - dstar - 2) (hfmY : FullMatch1 Y pY)
-    (hminY : ∀ p : Nat, 0 < p → p ≤ mY - dstar - 2 → FullMatch1 Y p → pY ≤ p)
+    (hno_contract : ∀ p : Nat, 0 < p → p ≤ mY - (mX - dstar - 1) → ¬ SelfOverlap Y p)
+    (hpY_pos : 0 < pY) (hpY_le : pY ≤ mY - dstar - 2) (hfmY : SelfOverlap Y pY)
+    (hminY : ∀ p : Nat, 0 < p → p ≤ mY - dstar - 2 → SelfOverlap Y p → pY ≤ p)
     {j₁ : Nat} (hj1 : j₁ < mY) (hj1_ge : mX - dstar - 1 ≤ j₁) (hj1_lt : j₁ < pY) :
     ∀ c : Fin q, (c = c₀ ∨ c = c₁ ∨ c = c₂ ∨ c = c₃) → Y ⟨j₁, hj1⟩ ≠ .col c := by
   have iso := state3_gap_isolated hinv hmXY hno_contract hpY_pos hpY_le hfmY hminY hj1 hj1_ge hj1_lt
@@ -168,12 +168,12 @@ private theorem state3_gap_not_blocked_cols {mX mY q dstar pY : Nat}
     · exact Or.inr (Or.inr (Or.inr rfl)))
 
 private theorem state3_fullMatchCross_pos_fmV {mX mY q dstar : Nat}
-    {X : PWord mX q} {Y : PWord mY q} {delta : Int}
+    {X : MaskedWord mX q} {Y : MaskedWord mY q} {delta : Int}
     (hmX : 2 * dstar + 3 ≤ mX) (hmY : mX - dstar - 1 ≤ mY)
-    (huvz : FullMatchCross X Y ((dstar : Int) + 1))
+    (huvz : CrossOverlap X Y ((dstar : Int) + 1))
     (hd_ge : (dstar : Int) + 2 ≤ delta)
-    (hfc : FullMatchCross X Y delta) :
-    FullMatch1 (rectV X dstar (by omega)) (delta - ((dstar : Int) + 1)).toNat := by
+    (hfc : CrossOverlap X Y delta) :
+    SelfOverlap (rectV X dstar (by omega)) (delta - ((dstar : Int) + 1)).toNat := by
   intro k hk
   dsimp [rectV]
   have h1 := huvz.2 (dstar + 1 + k) (by omega) k (by omega) (by omega)
@@ -181,15 +181,15 @@ private theorem state3_fullMatchCross_pos_fmV {mX mY q dstar : Nat}
   exact h1.trans h2.symm
 
 private theorem state3_blocks2_descend {mX mY q dstar pY : Nat}
-    {X : PWord mX q} {Y : PWord mY q} {c₀ c₁ c₂ c₃ c : Fin q}
-    (hinv : RectSingleStarInv X Y dstar c₀ c₁ c₂ c₃)
+    {X : MaskedWord mX q} {Y : MaskedWord mY q} {c₀ c₁ c₂ c₃ c : Fin q}
+    (hinv : OneSidedInv X Y dstar c₀ c₁ c₂ c₃)
     (hmXY : mX < mY)
-    (hno_contract : ∀ p : Nat, 0 < p → p ≤ mY - (mX - dstar - 1) → ¬ FullMatch1 Y p)
-    (hpY_pos : 0 < pY) (hpY_le : pY ≤ mY - dstar - 2) (hfmY : FullMatch1 Y pY)
-    (hminY : ∀ p : Nat, 0 < p → p ≤ mY - dstar - 2 → FullMatch1 Y p → pY ≤ p)
+    (hno_contract : ∀ p : Nat, 0 < p → p ≤ mY - (mX - dstar - 1) → ¬ SelfOverlap Y p)
+    (hpY_pos : 0 < pY) (hpY_le : pY ≤ mY - dstar - 2) (hfmY : SelfOverlap Y pY)
+    (hminY : ∀ p : Nat, 0 < p → p ≤ mY - dstar - 2 → SelfOverlap Y p → pY ≤ p)
     (hL2_lt : mY - pY < mX - dstar - 1) (hL2_ge : dstar + 2 ≤ mY - pY)
     (hc_mem : c = c₀ ∨ c = c₁ ∨ c = c₂ ∨ c = c₃)
-    (hb : Blocks2 X Y c) :
+    (hb : Blocks X Y c) :
     BlkTwo X dstar (mX - dstar - 1) (mY - pY) (by have := hinv.hmX; omega) (by omega) hinv.hd1 (by omega) c := by
   have hd1 := hinv.hd1
   have hmX := hinv.hmX
@@ -198,7 +198,7 @@ private theorem state3_blocks2_descend {mX mY q dstar pY : Nat}
   let L₂ := mY - pY
   have hL1_def : L₁ = mX - dstar - 1 := rfl
   have hL2_def : L₂ = mY - pY := rfl
-  have hstar_X : ∀ i : Fin mX, X i = .star ↔ i.val = dstar := fun i => by
+  have hstar_X : ∀ i : Fin mX, X i = .target ↔ i.val = dstar := fun i => by
     have h := hinv.hstar (.inl i)
     simp only [pairAt, Sum.inl.injEq] at h
     exact ⟨fun hst => congrArg Fin.val (h.mp hst), fun hv => h.mpr (Fin.ext hv)⟩
@@ -217,7 +217,7 @@ private theorem state3_blocks2_descend {mX mY q dstar pY : Nat}
     · let r := (-delta).toNat
       have hr_eq : -(r : Int) = delta := by dsimp [r]; omega
       have hr_le : r ≤ mY - 1 - dstar := by dsimp [r]; omega
-      have hbC' : BlocksCross X Y c (-(r : Int)) := by rw [hr_eq]; exact hbC
+      have hbC' : CrossBlocks X Y c (-(r : Int)) := by rw [hr_eq]; exact hbC
       by_cases hrl : dstar + 1 + r ≤ L₁
       · left
         have hbX := blocks1_X_of_cross_nonpos_lt_L (by omega) hmY hinv.hstar hinv.huvz hrl hbC'
@@ -243,11 +243,11 @@ private theorem state3_blocks2_descend {mX mY q dstar pY : Nat}
           have hs2_ge : dstar + 1 ≤ dstar + 1 + (r - pY) := by omega
           have hs2_le : dstar + 1 + (r - pY) ≤ L₂ := by omega
           have hstar_X2 : ∀ i : Fin (dstar + 1 + L₂),
-              prefX X dstar L₂ (by omega) i = .star ↔ i.val = dstar :=
+              prefX X dstar L₂ (by omega) i = .target ↔ i.val = dstar :=
             prefX_star (by omega) hstar_X
-          have hY_ns : ∀ (y : Nat) (hy : y < mY), Y ⟨y, hy⟩ ≠ .star := fun y hy hst => by
+          have hY_ns : ∀ (y : Nat) (hy : y < mY), Y ⟨y, hy⟩ ≠ .target := fun y hy hst => by
             cases (hinv.hstar (.inr ⟨y, hy⟩)).mp hst
-          have hX_ns : ∀ (x : Nat) (hx : x ≠ dstar) (hxm : x < mX), X ⟨x, hxm⟩ ≠ .star :=
+          have hX_ns : ∀ (x : Nat) (hx : x ≠ dstar) (hxm : x < mX), X ⟨x, hxm⟩ ≠ .target :=
             fun x hx hxm hst => hx ((hstar_X ⟨x, hxm⟩).mp hst)
           have hXcol : X ⟨dstar + (dstar + 1 + (r - pY)), by omega⟩ = .col c := by
             have h1 := hinv.huvz.2 (dstar + 1 + (dstar + r - pY)) (by omega)
@@ -266,7 +266,7 @@ private theorem state3_blocks2_descend {mX mY q dstar pY : Nat}
             dsimp [prefX]
             by_cases hjd : j = dstar
             · subst j
-              have hdst : X ⟨dstar, by omega⟩ = .star := (hstar_X ⟨dstar, by omega⟩).mpr rfl
+              have hdst : X ⟨dstar, by omega⟩ = .target := (hstar_X ⟨dstar, by omega⟩).mpr rfl
               rw [hdst]
               refine ⟨(fun h => by cases h), hinv.hnq (.inl ⟨dstar + (dstar + 1 + (r - pY)), by omega⟩),
                 Or.inr (Or.inl ⟨rfl, hXcol⟩)⟩
@@ -286,27 +286,27 @@ private theorem state3_blocks2_descend {mX mY q dstar pY : Nat}
               exact ⟨hinv.hnq (.inl ⟨j + (dstar + 1 + (r - pY)), by omega⟩),
                 hinv.hnq (.inl ⟨j + (dstar + 1 + (r - pY)), by omega⟩), Or.inl rfl⟩
           · refine ⟨dstar, by omega, Or.inl ?_⟩
-            have hdst : prefX X dstar L₂ (by omega) ⟨dstar, by omega⟩ = .star :=
+            have hdst : prefX X dstar L₂ (by omega) ⟨dstar, by omega⟩ = .target :=
               (hstar_X2 ⟨dstar, by omega⟩).mpr rfl
             exact ⟨hdst, hXcol⟩
 
 private theorem state3_reach_proj {mX mY q dstar pY : Nat}
-    {X : PWord mX q} {Y : PWord mY q} {c₀ c₁ c₂ c₃ : Fin q}
-    (hinv : RectSingleStarInv X Y dstar c₀ c₁ c₂ c₃)
+    {X : MaskedWord mX q} {Y : MaskedWord mY q} {c₀ c₁ c₂ c₃ : Fin q}
+    (hinv : OneSidedInv X Y dstar c₀ c₁ c₂ c₃)
     (hmXY : mX < mY)
-    (hno_contract : ∀ p : Nat, 0 < p → p ≤ mY - (mX - dstar - 1) → ¬ FullMatch1 Y p)
-    (hpY_pos : 0 < pY) (hpY_le : pY ≤ mY - dstar - 2) (hfmY : FullMatch1 Y pY)
-    (hminY : ∀ p : Nat, 0 < p → p ≤ mY - dstar - 2 → FullMatch1 Y p → pY ≤ p)
+    (hno_contract : ∀ p : Nat, 0 < p → p ≤ mY - (mX - dstar - 1) → ¬ SelfOverlap Y p)
+    (hpY_pos : 0 < pY) (hpY_le : pY ≤ mY - dstar - 2) (hfmY : SelfOverlap Y pY)
+    (hminY : ∀ p : Nat, 0 < p → p ≤ mY - dstar - 2 → SelfOverlap Y p → pY ≤ p)
     (hL2_lt : mY - pY < mX - dstar - 1)
-    {u : VSlot mX mY} (hr : Reach2 X Y dstar u) :
+    {u : PairPos mX mY} (hr : ShellReach2 X Y dstar u) :
     (match u with
      | .inl i => dstar + 1 ≤ i.val →
-         ReachTwo X dstar (mX - dstar - 1) (mY - pY) (by have := hinv.hmX; omega) (by omega) (i.val - dstar - 1)
+         TwoPrefixReach X dstar (mX - dstar - 1) (mY - pY) (by have := hinv.hmX; omega) (by omega) (i.val - dstar - 1)
      | .inr j =>
          (j.val < mX - dstar - 1 →
-           ReachTwo X dstar (mX - dstar - 1) (mY - pY) (by have := hinv.hmX; omega) (by omega) j.val) ∧
+           TwoPrefixReach X dstar (mX - dstar - 1) (mY - pY) (by have := hinv.hmX; omega) (by omega) j.val) ∧
          (pY ≤ j.val →
-           ReachTwo X dstar (mX - dstar - 1) (mY - pY) (by have := hinv.hmX; omega) (by omega) (j.val - pY))) := by
+           TwoPrefixReach X dstar (mX - dstar - 1) (mY - pY) (by have := hinv.hmX; omega) (by omega) (j.val - pY))) := by
   have hd1 := hinv.hd1
   have hmX := hinv.hmX
   have hmY := hinv.hmY
@@ -314,20 +314,20 @@ private theorem state3_reach_proj {mX mY q dstar pY : Nat}
   let L₂ := mY - pY
   have hL1_def : L₁ = mX - dstar - 1 := rfl
   have hL2_def : L₂ = mY - pY := rfl
-  have hstar_X : ∀ i : Fin mX, X i = .star ↔ i.val = dstar := fun i => by
+  have hstar_X : ∀ i : Fin mX, X i = .target ↔ i.val = dstar := fun i => by
     have h := hinv.hstar (.inl i)
     simp only [pairAt, Sum.inl.injEq] at h
     exact ⟨fun hst => congrArg Fin.val (h.mp hst), fun hv => h.mpr (Fin.ext hv)⟩
   have hpY_gt : mY - L₁ < pY :=
     Classical.byContradiction fun hle => hno_contract pY hpY_pos (by omega) hfmY
-  have hY_to_V : ∀ {L p : Nat} (hLm : dstar + 1 + L ≤ mX), L ≤ mY → FullMatch1 Y p →
-      FullMatch1 (rectV (prefX X dstar L hLm) dstar (by omega)) p := fun {L p} hLm hLY hfm k hk => by
+  have hY_to_V : ∀ {L p : Nat} (hLm : dstar + 1 + L ≤ mX), L ≤ mY → SelfOverlap Y p →
+      SelfOverlap (rectV (prefX X dstar L hLm) dstar (by omega)) p := fun {L p} hLm hLY hfm k hk => by
     dsimp [rectV, prefX]
     have h1 := hinv.huvz.2 (dstar + 1 + k) (by omega) k (by omega) (by omega)
     have h2 := hinv.huvz.2 (dstar + 1 + (k + p)) (by omega) (k + p) (by omega) (by omega)
     exact h1.trans ((hfm k (by omega)).trans h2.symm)
-  have hY_sub_V2 : ∀ {p : Nat}, pY < p → FullMatch1 Y p →
-      FullMatch1 (rectV (prefX X dstar L₂ (by omega)) dstar (by omega)) (p - pY) := fun {p} hp_gt hfm k hk => by
+  have hY_sub_V2 : ∀ {p : Nat}, pY < p → SelfOverlap Y p →
+      SelfOverlap (rectV (prefX X dstar L₂ (by omega)) dstar (by omega)) (p - pY) := fun {p} hp_gt hfm k hk => by
     dsimp [rectV, prefX]
     have h1 := hinv.huvz.2 (dstar + 1 + k) (by omega) k (by omega) (by omega)
     have h2 := hfm k (by omega)
@@ -339,88 +339,88 @@ private theorem state3_reach_proj {mX mY q dstar pY : Nat}
     rw [hidx] at h3
     exact h1.trans (h2.trans (h3.trans h4))
   have hstep_pY : ∀ {j : Nat}, pY ≤ j → j < L₁ →
-      (ReachTwo X dstar L₁ L₂ (by omega) (by omega) j ↔
-       ReachTwo X dstar L₁ L₂ (by omega) (by omega) (j - pY)) := fun {j} hpj hjL1 => by
+      (TwoPrefixReach X dstar L₁ L₂ (by omega) (by omega) j ↔
+       TwoPrefixReach X dstar L₁ L₂ (by omega) (by omega) (j - pY)) := fun {j} hpj hjL1 => by
     have hV1p := hY_to_V (L := L₁) (by omega) (by omega) hfmY
-    exact ⟨fun hrj => ReachTwo.step j (j - pY) pY L₁ (Or.inl rfl) (by omega) hpY_pos hV1p hjL1 (by omega) (Or.inr (by omega)) hrj,
-      fun hrsub => ReachTwo.step (j - pY) j pY L₁ (Or.inl rfl) (by omega) hpY_pos hV1p (by omega) hjL1 (Or.inl (by omega)) hrsub⟩
-  have hnoY : ∀ w : Fin mY, Y w ≠ .star := fun w hw => by cases (hinv.hstar (.inr w)).mp hw
-  have hXd : X ⟨dstar, by omega⟩ = .star := (hinv.hstar (.inl ⟨dstar, by omega⟩)).mpr rfl
-  have hYY_edge : ∀ {ja jb : Fin mY} {p : Nat}, 0 < p → FullMatch1 Y p → ja.val + p = jb.val →
-      (ja.val < L₁ → ReachTwo X dstar L₁ L₂ (by omega) (by omega) ja.val) →
-      (pY ≤ ja.val → ReachTwo X dstar L₁ L₂ (by omega) (by omega) (ja.val - pY)) →
-      (jb.val < L₁ → ReachTwo X dstar L₁ L₂ (by omega) (by omega) jb.val) ∧
-      (pY ≤ jb.val → ReachTwo X dstar L₁ L₂ (by omega) (by omega) (jb.val - pY)) := by
+    exact ⟨fun hrj => TwoPrefixReach.step j (j - pY) pY L₁ (Or.inl rfl) (by omega) hpY_pos hV1p hjL1 (by omega) (Or.inr (by omega)) hrj,
+      fun hrsub => TwoPrefixReach.step (j - pY) j pY L₁ (Or.inl rfl) (by omega) hpY_pos hV1p (by omega) hjL1 (Or.inl (by omega)) hrsub⟩
+  have hnoY : ∀ w : Fin mY, Y w ≠ .target := fun w hw => by cases (hinv.hstar (.inr w)).mp hw
+  have hXd : X ⟨dstar, by omega⟩ = .target := (hinv.hstar (.inl ⟨dstar, by omega⟩)).mpr rfl
+  have hYY_edge : ∀ {ja jb : Fin mY} {p : Nat}, 0 < p → SelfOverlap Y p → ja.val + p = jb.val →
+      (ja.val < L₁ → TwoPrefixReach X dstar L₁ L₂ (by omega) (by omega) ja.val) →
+      (pY ≤ ja.val → TwoPrefixReach X dstar L₁ L₂ (by omega) (by omega) (ja.val - pY)) →
+      (jb.val < L₁ → TwoPrefixReach X dstar L₁ L₂ (by omega) (by omega) jb.val) ∧
+      (pY ≤ jb.val → TwoPrefixReach X dstar L₁ L₂ (by omega) (by omega) (jb.val - pY)) := by
     intro ja jb p hp0 hfmY' hj iha1 iha2
     have hp_ge : pY ≤ p := by by_cases hp_le : p ≤ mY - dstar - 2; exact hminY p hp0 hp_le hfmY'; omega
     constructor
     · intro hjb_L1
-      exact ReachTwo.step ja.val jb.val p L₁ (Or.inl rfl) (by omega) hp0 (hY_to_V _ (by omega) hfmY')
+      exact TwoPrefixReach.step ja.val jb.val p L₁ (Or.inl rfl) (by omega) hp0 (hY_to_V _ (by omega) hfmY')
         (by omega) hjb_L1 (Or.inl hj) (iha1 (by omega))
     · intro hjb_pY
       by_cases hja_pY : pY ≤ ja.val
-      · exact ReachTwo.step (ja.val - pY) (jb.val - pY) p L₂ (Or.inr rfl) (by omega) hp0
+      · exact TwoPrefixReach.step (ja.val - pY) (jb.val - pY) p L₂ (Or.inr rfl) (by omega) hp0
           (hY_to_V _ (by omega) hfmY') (by omega) (by omega) (Or.inl (by omega)) (iha2 hja_pY)
       · by_cases hja_L1 : ja.val < L₁
         · by_cases hp_eq : p = pY
           · exact (by omega : jb.val - pY = ja.val) ▸ iha1 hja_L1
-          · exact ReachTwo.step ja.val (jb.val - pY) (p - pY) L₂ (Or.inr rfl) (by omega) (by omega)
+          · exact TwoPrefixReach.step ja.val (jb.val - pY) (p - pY) L₂ (Or.inr rfl) (by omega) (by omega)
               (hY_sub_V2 (by omega) hfmY') (by omega) (by omega) (Or.inl (by omega)) (iha1 hja_L1)
         · exact False.elim ((state3_gap_isolated hinv hmXY hno_contract hpY_pos hpY_le hfmY hminY
             ja.isLt (by omega) (by omega)).2.1 (.inr jb)
             (Or.inr (Or.inl ⟨ja, jb, p, hp0, hfmY', hj.symm, Or.inl ⟨rfl, rfl⟩⟩)))
-  have hYY_edge_bwd : ∀ {ja jb : Fin mY} {p : Nat}, 0 < p → FullMatch1 Y p → ja.val + p = jb.val →
-      (jb.val < L₁ → ReachTwo X dstar L₁ L₂ (by omega) (by omega) jb.val) →
-      (pY ≤ jb.val → ReachTwo X dstar L₁ L₂ (by omega) (by omega) (jb.val - pY)) →
-      (ja.val < L₁ → ReachTwo X dstar L₁ L₂ (by omega) (by omega) ja.val) ∧
-      (pY ≤ ja.val → ReachTwo X dstar L₁ L₂ (by omega) (by omega) (ja.val - pY)) := by
+  have hYY_edge_bwd : ∀ {ja jb : Fin mY} {p : Nat}, 0 < p → SelfOverlap Y p → ja.val + p = jb.val →
+      (jb.val < L₁ → TwoPrefixReach X dstar L₁ L₂ (by omega) (by omega) jb.val) →
+      (pY ≤ jb.val → TwoPrefixReach X dstar L₁ L₂ (by omega) (by omega) (jb.val - pY)) →
+      (ja.val < L₁ → TwoPrefixReach X dstar L₁ L₂ (by omega) (by omega) ja.val) ∧
+      (pY ≤ ja.val → TwoPrefixReach X dstar L₁ L₂ (by omega) (by omega) (ja.val - pY)) := by
     intro ja jb p hp0 hfmY' hj ihb1 ihb2
     have hp_ge : pY ≤ p := by by_cases hp_le : p ≤ mY - dstar - 2; exact hminY p hp0 hp_le hfmY'; omega
     constructor
     · intro hja_L1
       by_cases hjb_L1 : jb.val < L₁
-      · exact ReachTwo.step jb.val ja.val p L₁ (Or.inl rfl) (by omega) hp0
+      · exact TwoPrefixReach.step jb.val ja.val p L₁ (Or.inl rfl) (by omega) hp0
           (hY_to_V _ (by omega) hfmY') hjb_L1 hja_L1 (Or.inr hj) (ihb1 hjb_L1)
       · by_cases hjb_pY : pY ≤ jb.val
         · by_cases hp_eq : p = pY
           · exact (by omega : ja.val = jb.val - pY) ▸ ihb2 hjb_pY
-          · exact ReachTwo.step (jb.val - pY) ja.val (p - pY) L₂ (Or.inr rfl) (by omega) (by omega)
+          · exact TwoPrefixReach.step (jb.val - pY) ja.val (p - pY) L₂ (Or.inr rfl) (by omega) (by omega)
               (hY_sub_V2 (by omega) hfmY') (by omega) (by omega) (Or.inr (by omega)) (ihb2 hjb_pY)
         · exact False.elim ((state3_gap_isolated hinv hmXY hno_contract hpY_pos hpY_le hfmY hminY
             jb.isLt (by omega) (by omega)).2.1 (.inr ja)
             (Or.inr (Or.inl ⟨ja, jb, p, hp0, hfmY', hj.symm, Or.inr ⟨rfl, rfl⟩⟩)))
     · intro hja_pY
-      exact ReachTwo.step (jb.val - pY) (ja.val - pY) p L₂ (Or.inr rfl) (by omega) hp0
+      exact TwoPrefixReach.step (jb.val - pY) (ja.val - pY) p L₂ (Or.inr rfl) (by omega) hp0
         (hY_to_V _ (by omega) hfmY') (by omega) (by omega) (Or.inr (by omega)) (ihb2 (by omega))
   induction hr with
   | shell a _ hdis =>
     cases a with
     | inl i =>
-      intro hi_ge; dsimp [vslotDist2, slotDist] at hdis
-      exact ReachTwo.shell (i.val - dstar - 1) (by omega) (by omega)
+      intro hi_ge; dsimp [pairPosDist, posDist] at hdis
+      exact TwoPrefixReach.shell (i.val - dstar - 1) (by omega) (by omega)
     | inr j =>
-      dsimp [vslotDist2, slotDist] at hdis
-      exact ⟨fun hjL1 => ReachTwo.shell j.val hjL1 (by omega),
-        fun hpj => ReachTwo.shell (j.val - pY) (by omega) (by omega)⟩
+      dsimp [pairPosDist, posDist] at hdis
+      exact ⟨fun hjL1 => TwoPrefixReach.shell j.val hjL1 (by omega),
+        fun hpj => TwoPrefixReach.shell (j.val - pY) (by omega) (by omega)⟩
   | step a b _ he _ ih =>
     rcases he with ⟨ia, ib, p, hp0, hfmX, hi, ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩⟩ |
         ⟨ja, jb, p, hp0, hfmY', hj, ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩⟩ |
         ⟨ix, jy, delta, hfc, hrel, ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩⟩
     · have := single_star_no_xx_short_oc (by omega) hstar_X hp0 (by omega) hfmX
-      intro _; exact ReachTwo.shell (ib.val - dstar - 1) (by omega) (by omega)
+      intro _; exact TwoPrefixReach.shell (ib.val - dstar - 1) (by omega) (by omega)
     · have := single_star_no_xx_short_oc (by omega) hstar_X hp0 (by omega) hfmX
-      intro _; exact ReachTwo.shell (ia.val - dstar - 1) (by omega) (by omega)
+      intro _; exact TwoPrefixReach.shell (ia.val - dstar - 1) (by omega) (by omega)
     · exact hYY_edge hp0 hfmY' hj.symm ih.1 ih.2
     · exact hYY_edge_bwd hp0 hfmY' hj.symm ih.1 ih.2
     · rcases rect_single_star_cross_range (by omega) (by omega) (by omega) (by omega) hnoY hXd hXd hfc with hlo | hhi
-      · exact ⟨fun _ => absurd ix.isLt (by omega), fun hpj => ReachTwo.shell (jy.val - pY) (by omega) (by omega)⟩
+      · exact ⟨fun _ => absurd ix.isLt (by omega), fun hpj => TwoPrefixReach.shell (jy.val - pY) (by omega) (by omega)⟩
       · have ihx := ih (by omega)
-        have hr_jy : ReachTwo X dstar L₁ L₂ (by omega) (by omega) jy.val := by
+        have hr_jy : TwoPrefixReach X dstar L₁ L₂ (by omega) (by omega) jy.val := by
           by_cases hd_eq : delta = (dstar : Int) + 1
           · exact (by omega : ix.val - dstar - 1 = jy.val) ▸ ihx
           · let q0 := (delta - ((dstar : Int) + 1)).toNat
             have hVq := state3_fullMatchCross_pos_fmV hmX hmY hinv.huvz (by omega) hfc
-            exact ReachTwo.step (ix.val - dstar - 1) jy.val q0 L₁ (Or.inl rfl) (by omega)
+            exact TwoPrefixReach.step (ix.val - dstar - 1) jy.val q0 L₁ (Or.inl rfl) (by omega)
               (by dsimp [q0]; omega) (fun k hk => hVq k (by omega)) (by omega) (by omega)
               (Or.inr (by dsimp [q0]; omega)) ihx
         exact ⟨fun _ => hr_jy, fun hpj => (hstep_pY hpj (by omega)).mp hr_jy⟩
@@ -432,19 +432,19 @@ private theorem state3_reach_proj {mX mY q dstar pY : Nat}
         · exact (by omega : ix.val - dstar - 1 = jy.val).symm ▸ ihr
         · let q0 := (delta - ((dstar : Int) + 1)).toNat
           have hVq := state3_fullMatchCross_pos_fmV hmX hmY hinv.huvz (by omega) hfc
-          exact ReachTwo.step jy.val (ix.val - dstar - 1) q0 L₁ (Or.inl rfl) (by omega)
+          exact TwoPrefixReach.step jy.val (ix.val - dstar - 1) q0 L₁ (Or.inl rfl) (by omega)
             (by dsimp [q0]; omega) (fun k hk => hVq k (by omega)) (by omega) (by omega)
             (Or.inl (by dsimp [q0]; omega)) ihr
 
 private theorem two_prefix_of_rect_state3 {mX mY q dstar pY : Nat}
-    {X : PWord mX q} {Y : PWord mY q} {c₀ c₁ c₂ c₃ : Fin q}
-    (hinv : RectSingleStarInv X Y dstar c₀ c₁ c₂ c₃)
+    {X : MaskedWord mX q} {Y : MaskedWord mY q} {c₀ c₁ c₂ c₃ : Fin q}
+    (hinv : OneSidedInv X Y dstar c₀ c₁ c₂ c₃)
     (hmXY : mX < mY)
-    (hno_contract : ∀ p : Nat, 0 < p → p ≤ mY - (mX - dstar - 1) → ¬ FullMatch1 Y p)
-    (hpY_pos : 0 < pY) (hpY_le : pY ≤ mY - dstar - 2) (hfmY : FullMatch1 Y pY)
-    (hminY : ∀ p : Nat, 0 < p → p ≤ mY - dstar - 2 → FullMatch1 Y p → pY ≤ p)
-    (hb0 : Blocks2 X Y c₀) (hb1 : Blocks2 X Y c₁)
-    (hb2 : Blocks2 X Y c₂) (hb3 : Blocks2 X Y c₃) :
+    (hno_contract : ∀ p : Nat, 0 < p → p ≤ mY - (mX - dstar - 1) → ¬ SelfOverlap Y p)
+    (hpY_pos : 0 < pY) (hpY_le : pY ≤ mY - dstar - 2) (hfmY : SelfOverlap Y pY)
+    (hminY : ∀ p : Nat, 0 < p → p ≤ mY - dstar - 2 → SelfOverlap Y p → pY ≤ p)
+    (hb0 : Blocks X Y c₀) (hb1 : Blocks X Y c₁)
+    (hb2 : Blocks X Y c₂) (hb3 : Blocks X Y c₃) :
     ∃ (L₁ L₂ : Nat) (hL₁ : dstar + 1 + L₁ ≤ mX) (hL₂ : L₂ ≤ L₁)
       (hL2_ge : dstar + 1 ≤ L₂),
       TwoPrefixInv X dstar L₁ L₂ hL₁ hL₂ c₀ c₁ c₂ c₃ ∧
@@ -481,16 +481,16 @@ private theorem two_prefix_of_rect_state3 {mX mY q dstar pY : Nat}
 
 /-! #### Contraction Lemmas for `TwoPrefixInv` -/
 
-private theorem prefX_blocks1_descend {mX q dstar L p s : Nat} {X : PWord mX q}
+private theorem prefX_blocks1_descend {mX q dstar L p s : Nat} {X : MaskedWord mX q}
     {c : Fin q}
     (hL : dstar + 1 + L ≤ mX)
-    (hstar : ∀ i : Fin (dstar + 1 + L), X ⟨i.val, by omega⟩ = .star ↔ i.val = dstar)
+    (hstar : ∀ i : Fin (dstar + 1 + L), X ⟨i.val, by omega⟩ = .target ↔ i.val = dstar)
     (hp_pos : 0 < p) (hLp : dstar + 1 ≤ L - p)
-    (hV : FullMatch1 (rectV (prefX X dstar L hL) dstar (by omega)) p)
+    (hV : SelfOverlap (rectV (prefX X dstar L hL) dstar (by omega)) p)
     (hs_ge : p + dstar + 1 ≤ s) (hs_le : s ≤ L)
-    (hb : Blocks1 (prefX X dstar L hL) c s) :
-    Blocks1 (prefX X dstar (L - p) (by omega)) c (s - p) := by
-  have hstar_1 : ∀ i : Fin (dstar + 1 + L), prefX X dstar L hL i = .star ↔ i.val = dstar := hstar
+    (hb : SelfBlocks (prefX X dstar L hL) c s) :
+    SelfBlocks (prefX X dstar (L - p) (by omega)) c (s - p) := by
+  have hstar_1 : ∀ i : Fin (dstar + 1 + L), prefX X dstar L hL i = .target ↔ i.val = dstar := hstar
   rcases rect_blocks1_info (by omega) hstar_1 hb with ⟨_, _, _, hXc⟩
   refine ⟨by omega, by omega, ?_, ?_⟩
   · intro j hj
@@ -508,7 +508,7 @@ private theorem prefX_blocks1_descend {mX q dstar L p s : Nat} {X : PWord mX q}
     rw [← hV_eq]
     exact hrel
   · refine ⟨dstar, by omega, Or.inl ?_⟩
-    have hdst : prefX X dstar (L - p) (by omega) ⟨dstar, by omega⟩ = .star :=
+    have hdst : prefX X dstar (L - p) (by omega) ⟨dstar, by omega⟩ = .target :=
       (hstar ⟨dstar, by omega⟩).mpr rfl
     have hv := hV (s - 1 - p) (by omega)
     dsimp [rectV, prefX] at hv
@@ -520,24 +520,24 @@ private theorem prefX_blocks1_descend {mX q dstar L p s : Nat} {X : PWord mX q}
     have hXc' : X ⟨dstar + s, by omega⟩ = .col c := hXc
     exact ⟨hdst, hv.trans hXc'⟩
 
-private theorem prefX_blocks1_restrict {mX q dstar L L' s : Nat} {X : PWord mX q}
+private theorem prefX_blocks1_restrict {mX q dstar L L' s : Nat} {X : MaskedWord mX q}
     {c : Fin q}
     (hL : dstar + 1 + L ≤ mX)
-    (hstar : ∀ i : Fin (dstar + 1 + L), X ⟨i.val, by omega⟩ = .star ↔ i.val = dstar)
+    (hstar : ∀ i : Fin (dstar + 1 + L), X ⟨i.val, by omega⟩ = .target ↔ i.val = dstar)
     (hL'_ge : dstar + 1 ≤ L') (hLL' : L' ≤ L) (hs : s ≤ L')
-    (hb : Blocks1 (prefX X dstar L hL) c s) :
-    Blocks1 (prefX X dstar L' (by omega)) c s := by
-  have hstar_1 : ∀ i : Fin (dstar + 1 + L), prefX X dstar L hL i = .star ↔ i.val = dstar := hstar
+    (hb : SelfBlocks (prefX X dstar L hL) c s) :
+    SelfBlocks (prefX X dstar L' (by omega)) c s := by
+  have hstar_1 : ∀ i : Fin (dstar + 1 + L), prefX X dstar L hL i = .target ↔ i.val = dstar := hstar
   rcases rect_blocks1_info (by omega) hstar_1 hb with ⟨_, _, _, hXc⟩
   refine ⟨hb.1, by omega, fun j hj => hb.2.2.1 j (by omega), ⟨dstar, by omega, Or.inl ?_⟩⟩
   exact ⟨(hstar ⟨dstar, by omega⟩).mpr rfl, hXc⟩
 
-private theorem fullMatch1_V_contract_add {mX q dstar L₁ L₂ p₂ q0 : Nat} {X : PWord mX q}
+private theorem fullMatch1_V_contract_add {mX q dstar L₁ L₂ p₂ q0 : Nat} {X : MaskedWord mX q}
     (hL₁ : dstar + 1 + L₁ ≤ mX) (hL₂ : L₂ ≤ L₁) (hp2 : p₂ ≤ L₂)
     (hq0_min : L₁ - (L₂ - p₂) < q0)
-    (hV₂ : FullMatch1 (rectV (prefX X dstar L₂ (by omega)) dstar (by omega)) p₂)
-    (hV₁ : FullMatch1 (rectV (prefX X dstar L₁ hL₁) dstar (by omega)) q0) :
-    FullMatch1 (rectV (prefX X dstar L₁ hL₁) dstar (by omega)) (q0 + p₂) := by
+    (hV₂ : SelfOverlap (rectV (prefX X dstar L₂ (by omega)) dstar (by omega)) p₂)
+    (hV₁ : SelfOverlap (rectV (prefX X dstar L₁ hL₁) dstar (by omega)) q0) :
+    SelfOverlap (rectV (prefX X dstar L₁ hL₁) dstar (by omega)) (q0 + p₂) := by
   intro k hk
   dsimp [rectV, prefX]
   have h1 := hV₂ k (by omega)
@@ -547,15 +547,15 @@ private theorem fullMatch1_V_contract_add {mX q dstar L₁ L₂ p₂ q0 : Nat} {
       ⟨dstar + 1 + (k + (q0 + p₂)), by omega⟩ := Fin.ext (by dsimp; omega)
   rw [h1, h2, hidx1]
 
-private theorem two_prefix_no_gap_reach {mX q dstar L₁ L₂ : Nat} {X : PWord mX q}
+private theorem two_prefix_no_gap_reach {mX q dstar L₁ L₂ : Nat} {X : MaskedWord mX q}
     {hL₁ : dstar + 1 + L₁ ≤ mX} {hL₂ : L₂ ≤ L₁} {x lo hi : Nat}
     (_hd1 : 1 ≤ dstar) (hL2_ge : dstar + 1 ≤ L₂) (hd_le_lo : dstar + 1 ≤ lo) (hhi_le1 : hi ≤ L₁ - dstar - 1)
     (hstep1 : ∀ q₀, 0 < q₀ → q₀ < L₁ →
-      FullMatch1 (rectV (prefX X dstar L₁ hL₁) dstar (by omega)) q₀ → hi ≤ q₀ ∧ L₁ - lo ≤ q₀)
+      SelfOverlap (rectV (prefX X dstar L₁ hL₁) dstar (by omega)) q₀ → hi ≤ q₀ ∧ L₁ - lo ≤ q₀)
     (hstep2 : hi ≤ L₂ - dstar - 1 → ∀ q₀, 0 < q₀ → q₀ < L₂ →
-      FullMatch1 (rectV (prefX X dstar L₂ (by omega)) dstar (by omega)) q₀ → hi ≤ q₀ ∧ L₂ - lo ≤ q₀)
+      SelfOverlap (rectV (prefX X dstar L₂ (by omega)) dstar (by omega)) q₀ → hi ≤ q₀ ∧ L₂ - lo ≤ q₀)
     (hlo : lo ≤ x) (hhi : x < hi) (hno2 : L₂ ≤ lo ∨ hi ≤ L₂ - dstar - 1) :
-    ¬ ReachTwo X dstar L₁ L₂ hL₁ hL₂ x := by
+    ¬ TwoPrefixReach X dstar L₁ L₂ hL₁ hL₂ x := by
   intro hrx
   cases hrx with
   | shell _ _ hsh => rcases hno2 with h | h <;> omega
@@ -566,17 +566,17 @@ private theorem two_prefix_no_gap_reach {mX q dstar L₁ L₂ : Nat} {X : PWord 
       · omega
       · have := hstep2 h q₀ hq0 (by omega) hfq; rcases hdist with h1 | h1 <;> omega
 
-private theorem two_prefix_reach_descend1 {mX q dstar L₁ L₂ p₁ : Nat} {X : PWord mX q}
+private theorem two_prefix_reach_descend1 {mX q dstar L₁ L₂ p₁ : Nat} {X : MaskedWord mX q}
     {hL₁ : dstar + 1 + L₁ ≤ mX} {hL₂ : L₂ ≤ L₁} {c₀ c₁ c₂ c₃ : Fin q}
     (hinv : TwoPrefixInv X dstar L₁ L₂ hL₁ hL₂ c₀ c₁ c₂ c₃)
     (hp1_ge : dstar + 1 ≤ p₁) (hp1_le : p₁ ≤ L₁ - dstar - 1)
-    (hV₁ : FullMatch1 (rectV (prefX X dstar L₁ hL₁) dstar (by omega)) p₁)
-    (hmin₁ : ∀ r, 0 < r → r < L₁ → FullMatch1 (rectV (prefX X dstar L₁ hL₁) dstar (by omega)) r → p₁ ≤ r)
-    {k : Nat} (hr : ReachTwo X dstar L₁ L₂ hL₁ hL₂ k) :
+    (hV₁ : SelfOverlap (rectV (prefX X dstar L₁ hL₁) dstar (by omega)) p₁)
+    (hmin₁ : ∀ r, 0 < r → r < L₁ → SelfOverlap (rectV (prefX X dstar L₁ hL₁) dstar (by omega)) r → p₁ ≤ r)
+    {k : Nat} (hr : TwoPrefixReach X dstar L₁ L₂ hL₁ hL₂ k) :
     let M := max (L₁ - p₁) L₂
     let N := min (L₁ - p₁) L₂
     (if k < M then k else k - p₁) < M ∧
-    ReachTwo X dstar M N (by omega) (Nat.le_trans (Nat.min_le_left _ _) (Nat.le_max_left _ _)) (if k < M then k else k - p₁) := by
+    TwoPrefixReach X dstar M N (by omega) (Nat.le_trans (Nat.min_le_left _ _) (Nat.le_max_left _ _)) (if k < M then k else k - p₁) := by
   intro M N
   have hd1 := hinv.hd1
   have hL2_ge := hinv.hL2_ge
@@ -584,7 +584,7 @@ private theorem two_prefix_reach_descend1 {mX q dstar L₁ L₂ p₁ : Nat} {X :
   let V₁ := rectV (prefX X dstar L₁ hL₁) dstar (by omega)
   have hπ_lt : ∀ {x}, x < M → (if x < M then x else x - p₁) = x := fun hx => ite_eq_left hx
   have hπ_ge : ∀ {x}, M ≤ x → (if x < M then x else x - p₁) = x - p₁ := fun hx => ite_eq_right (by omega)
-  have hno_gap : ∀ x, M ≤ x → x < p₁ → ¬ ReachTwo X dstar L₁ L₂ hL₁ hL₂ x := by
+  have hno_gap : ∀ x, M ≤ x → x < p₁ → ¬ TwoPrefixReach X dstar L₁ L₂ hL₁ hL₂ x := by
     intro x hge hlt hrx
     exact two_prefix_no_gap_reach (lo := M) (hi := p₁) hd1 hL2_ge (by omega) (by omega)
       (fun q0 hq0 hql hfq => have := hmin₁ q0 hq0 hql hfq; ⟨this, by omega⟩)
@@ -595,23 +595,23 @@ private theorem two_prefix_reach_descend1 {mX q dstar L₁ L₂ p₁ : Nat} {X :
   | shell a ha hsh =>
     by_cases ha' : a < M
     · rw [hπ_lt ha']
-      exact ⟨ha', ReachTwo.shell a ha' (by dsimp [M, N] at *; omega)⟩
+      exact ⟨ha', TwoPrefixReach.shell a ha' (by dsimp [M, N] at *; omega)⟩
     · have ha_p1 : p₁ ≤ a := Classical.byContradiction fun hlt =>
-        hno_gap a (by omega) (by omega) (ReachTwo.shell a ha hsh)
+        hno_gap a (by omega) (by omega) (TwoPrefixReach.shell a ha hsh)
       rw [hπ_ge (by omega : M ≤ a)]
-      exact ⟨by dsimp [M] at *; omega, ReachTwo.shell (a - p₁) (by dsimp [M] at *; omega) (by dsimp [M, N] at *; omega)⟩
+      exact ⟨by dsimp [M] at *; omega, TwoPrefixReach.shell (a - p₁) (by dsimp [M] at *; omega) (by dsimp [M, N] at *; omega)⟩
   | step a b q₀ L hL hLm hq0 hfq ha hb hdist hprev ih =>
     have hstep_dir : ∀ {u v : Nat} (hu : u < L) (hv : v < L) (huv : u + q₀ = v)
-        (hr_u : ReachTwo X dstar L₁ L₂ hL₁ hL₂ u) (hr_v : ReachTwo X dstar L₁ L₂ hL₁ hL₂ v)
-        (ihu : ReachTwo X dstar M N (by omega) (Nat.le_trans (Nat.min_le_left _ _) (Nat.le_max_left _ _)) (if u < M then u else u - p₁)),
+        (hr_u : TwoPrefixReach X dstar L₁ L₂ hL₁ hL₂ u) (hr_v : TwoPrefixReach X dstar L₁ L₂ hL₁ hL₂ v)
+        (ihu : TwoPrefixReach X dstar M N (by omega) (Nat.le_trans (Nat.min_le_left _ _) (Nat.le_max_left _ _)) (if u < M then u else u - p₁)),
         (if v < M then v else v - p₁) < M ∧
-        ReachTwo X dstar M N (by omega) (Nat.le_trans (Nat.min_le_left _ _) (Nat.le_max_left _ _)) (if v < M then v else v - p₁) := by
+        TwoPrefixReach X dstar M N (by omega) (Nat.le_trans (Nat.min_le_left _ _) (Nat.le_max_left _ _)) (if v < M then v else v - p₁) := by
       intro u v hu hv huv hr_u hr_v ihu
       rcases hL with rfl | rfl
       · have hq0_ge := hmin₁ q₀ hq0 (by omega) hfq
         by_cases hu' : u < M <;> by_cases hv' : v < M
         · rw [hπ_lt hu'] at ihu; rw [hπ_lt hv']
-          exact ⟨hv', ReachTwo.step u v q₀ M (Or.inl rfl) (by omega) hq0
+          exact ⟨hv', TwoPrefixReach.step u v q₀ M (Or.inl rfl) (by omega) hq0
             (fullMatch1_rectV_prefX_mono (by omega) hL₁ (by omega) hfq) hu' hv'
             (by rcases hdist with h | h; exact Or.inl huv; exact Or.inl huv) ihu⟩
         · have hvp : p₁ ≤ v := Classical.byContradiction fun hlt =>
@@ -620,28 +620,28 @@ private theorem two_prefix_reach_descend1 {mX q dstar L₁ L₂ p₁ : Nat} {X :
           refine ⟨by dsimp [M] at *; omega, ?_⟩
           by_cases hqp : q₀ = p₁
           · exact (by omega : v - p₁ = u) ▸ ihu
-          · exact ReachTwo.step u (v - p₁) (q₀ - p₁) L₁' hL1'_MN (by omega) (by omega)
+          · exact TwoPrefixReach.step u (v - p₁) (q₀ - p₁) L₁' hL1'_MN (by omega) (by omega)
               (fullMatch1_rectV_contract_sub hL₁ (by omega) hV₁ (by omega) (by omega) hfq)
               (by omega) (by omega) (Or.inl (by omega)) ihu
         · omega
         · have hup : p₁ ≤ u := Classical.byContradiction fun hlt =>
             hno_gap u (by omega) (by omega) hr_u
           rw [hπ_ge (by omega : M ≤ u)] at ihu; rw [hπ_ge (by omega : M ≤ v)]
-          exact ⟨by dsimp [M] at *; omega, ReachTwo.step (u - p₁) (v - p₁) q₀ L₁' hL1'_MN (by omega) hq0
+          exact ⟨by dsimp [M] at *; omega, TwoPrefixReach.step (u - p₁) (v - p₁) q₀ L₁' hL1'_MN (by omega) hq0
             (fullMatch1_rectV_prefX_mono (by omega) hL₁ (by omega) hfq)
             (by omega) (by omega) (Or.inl (by omega)) ihu⟩
       · have huM : u < M := by omega
         have hvM : v < M := by omega
         rw [hπ_lt huM] at ihu; rw [hπ_lt hvM]
-        exact ⟨hvM, ReachTwo.step u v q₀ L hL2_MN (by omega) hq0 hfq hu hv (Or.inl huv) ihu⟩
+        exact ⟨hvM, TwoPrefixReach.step u v q₀ L hL2_MN (by omega) hq0 hfq hu hv (Or.inl huv) ihu⟩
     rcases hdist with hfwd | hbwd
-    · exact hstep_dir ha hb hfwd hprev (ReachTwo.step a b q₀ L hL hLm hq0 hfq ha hb (Or.inl hfwd) hprev) ih.2
-    · have ha_back := ReachTwo.step a b q₀ L hL hLm hq0 hfq ha hb (Or.inr hbwd) hprev
+    · exact hstep_dir ha hb hfwd hprev (TwoPrefixReach.step a b q₀ L hL hLm hq0 hfq ha hb (Or.inl hfwd) hprev) ih.2
+    · have ha_back := TwoPrefixReach.step a b q₀ L hL hLm hq0 hfq ha hb (Or.inr hbwd) hprev
       rcases hL with rfl | rfl
       · have hq0_ge := hmin₁ q₀ hq0 (by omega) hfq
         by_cases ha' : a < M <;> by_cases hb' : b < M
         · rw [hπ_lt ha'] at ih; rw [hπ_lt hb']
-          exact ⟨hb', ReachTwo.step a b q₀ M (Or.inl rfl) (by omega) hq0
+          exact ⟨hb', TwoPrefixReach.step a b q₀ M (Or.inl rfl) (by omega) hq0
             (fullMatch1_rectV_prefX_mono (by omega) hL₁ (by omega) hfq) ha' hb' (Or.inr hbwd) ih.2⟩
         · omega
         · have hap : p₁ ≤ a := Classical.byContradiction fun hlt =>
@@ -650,33 +650,33 @@ private theorem two_prefix_reach_descend1 {mX q dstar L₁ L₂ p₁ : Nat} {X :
           refine ⟨hb', ?_⟩
           by_cases hqp : q₀ = p₁
           · exact (by omega : b = a - p₁) ▸ ih.2
-          · exact ReachTwo.step (a - p₁) b (q₀ - p₁) L₁' hL1'_MN (by omega) (by omega)
+          · exact TwoPrefixReach.step (a - p₁) b (q₀ - p₁) L₁' hL1'_MN (by omega) (by omega)
               (fullMatch1_rectV_contract_sub hL₁ (by omega) hV₁ (by omega) (by omega) hfq)
               (by omega) (by omega) (Or.inr (by omega)) ih.2
         · have hbp : p₁ ≤ b := Classical.byContradiction fun hlt =>
             hno_gap b (by omega) (by omega) ha_back
           rw [hπ_ge (by omega : M ≤ a)] at ih; rw [hπ_ge (by omega : M ≤ b)]
-          exact ⟨by dsimp [M] at *; omega, ReachTwo.step (a - p₁) (b - p₁) q₀ L₁' hL1'_MN (by omega) hq0
+          exact ⟨by dsimp [M] at *; omega, TwoPrefixReach.step (a - p₁) (b - p₁) q₀ L₁' hL1'_MN (by omega) hq0
             (fullMatch1_rectV_prefX_mono (by omega) hL₁ (by omega) hfq)
             (by omega) (by omega) (Or.inr (by omega)) ih.2⟩
       · have haM : a < M := by omega
         have hbM : b < M := by omega
         rw [hπ_lt haM] at ih; rw [hπ_lt hbM]
-        exact ⟨hbM, ReachTwo.step a b q₀ L hL2_MN (by omega) hq0 hfq ha hb (Or.inr hbwd) ih.2⟩
+        exact ⟨hbM, TwoPrefixReach.step a b q₀ L hL2_MN (by omega) hq0 hfq ha hb (Or.inr hbwd) ih.2⟩
 
-private theorem prefX_blocks1_contract_step {mX q dstar L L_out p s : Nat} {X : PWord mX q} {c : Fin q}
+private theorem prefX_blocks1_contract_step {mX q dstar L L_out p s : Nat} {X : MaskedWord mX q} {c : Fin q}
     (hL : dstar + 1 + L ≤ mX) (hd1 : 1 ≤ dstar) (hL_ge : dstar + 1 ≤ L)
     (hL_out_ge : dstar + 1 ≤ L_out) (hL_out_le : L_out ≤ L)
-    (hstar : ∀ i : Fin (dstar + 1 + L), prefX X dstar L hL i = .star ↔ i.val = dstar)
+    (hstar : ∀ i : Fin (dstar + 1 + L), prefX X dstar L hL i = .target ↔ i.val = dstar)
     (hp_ge : dstar + 1 ≤ p) (hp_le : p ≤ L - dstar - 1)
-    (hV : FullMatch1 (rectV (prefX X dstar L hL) dstar (by omega)) p)
-    (hmin : ∀ r, 0 < r → r < L → FullMatch1 (rectV (prefX X dstar L hL) dstar (by omega)) r → p ≤ r)
+    (hV : SelfOverlap (rectV (prefX X dstar L hL) dstar (by omega)) p)
+    (hmin : ∀ r, 0 < r → r < L → SelfOverlap (rectV (prefX X dstar L hL) dstar (by omega)) r → p ≤ r)
     (hno_short : ∀ q0, 1 ≤ q0 → q0 ≤ dstar →
-      ¬ FullMatch1 (rectV (prefX X dstar (L - p) (by omega)) dstar (by omega)) q0)
+      ¬ SelfOverlap (rectV (prefX X dstar (L - p) (by omega)) dstar (by omega)) q0)
     (hgap_ok : X ⟨dstar + 1 + (p - 1), by omega⟩ = .col c → p ≤ L_out)
-    (hbs : Blocks1 (prefX X dstar L hL) c s) :
-    (p ≤ L_out ∧ Blocks1 (prefX X dstar L_out (by omega)) c p) ∨
-    (p + dstar + 1 ≤ s ∧ s ≤ L ∧ Blocks1 (prefX X dstar (L - p) (by omega)) c (s - p)) := by
+    (hbs : SelfBlocks (prefX X dstar L hL) c s) :
+    (p ≤ L_out ∧ SelfBlocks (prefX X dstar L_out (by omega)) c p) ∨
+    (p + dstar + 1 ≤ s ∧ s ≤ L ∧ SelfBlocks (prefX X dstar (L - p) (by omega)) c (s - p)) := by
   rcases rect_blocks1_info (by omega) hstar hbs with ⟨hs_le, hVs, _, hXc⟩
   have hs_ge_p : p ≤ s := by by_cases hlt : s < L; exact hmin s hbs.1 hlt hVs; omega
   by_cases hsmall : s ≤ p + dstar
@@ -691,14 +691,14 @@ private theorem prefX_blocks1_contract_step {mX q dstar L L_out p s : Nat} {X : 
   · exact Or.inr ⟨by omega, by omega,
       prefX_blocks1_descend hL hstar (by omega) (by omega) hV (by omega) (by omega) hbs⟩
 
-private theorem two_prefix_contract1 {mX q dstar L₁ L₂ p₁ : Nat} {X : PWord mX q}
+private theorem two_prefix_contract1 {mX q dstar L₁ L₂ p₁ : Nat} {X : MaskedWord mX q}
     {hL₁ : dstar + 1 + L₁ ≤ mX} {hL₂ : L₂ ≤ L₁} {c₀ c₁ c₂ c₃ : Fin q}
     (hinv : TwoPrefixInv X dstar L₁ L₂ hL₁ hL₂ c₀ c₁ c₂ c₃)
     (hp1_ge : dstar + 1 ≤ p₁) (hp1_le : p₁ ≤ L₁ - dstar - 1)
-    (hV₁ : FullMatch1 (rectV (prefX X dstar L₁ hL₁) dstar (by omega)) p₁)
-    (hmin₁ : ∀ r, 0 < r → r < L₁ → FullMatch1 (rectV (prefX X dstar L₁ hL₁) dstar (by omega)) r → p₁ ≤ r)
+    (hV₁ : SelfOverlap (rectV (prefX X dstar L₁ hL₁) dstar (by omega)) p₁)
+    (hmin₁ : ∀ r, 0 < r → r < L₁ → SelfOverlap (rectV (prefX X dstar L₁ hL₁) dstar (by omega)) r → p₁ ≤ r)
     (hno_short1' : ∀ q0, 1 ≤ q0 → q0 ≤ dstar →
-      ¬ FullMatch1 (rectV (prefX X dstar (L₁ - p₁) (by omega)) dstar (by omega)) q0)
+      ¬ SelfOverlap (rectV (prefX X dstar (L₁ - p₁) (by omega)) dstar (by omega)) q0)
     (hb0 : BlkTwo X dstar L₁ L₂ hL₁ hL₂ hinv.hd1 hinv.hL2_ge c₀)
     (hb1 : BlkTwo X dstar L₁ L₂ hL₁ hL₂ hinv.hd1 hinv.hL2_ge c₁)
     (hb2 : BlkTwo X dstar L₁ L₂ hL₁ hL₂ hinv.hd1 hinv.hL2_ge c₂)
@@ -717,7 +717,7 @@ private theorem two_prefix_contract1 {mX q dstar L₁ L₂ p₁ : Nat} {X : PWor
   let N := min (L₁ - p₁) L₂
   have hNM : N ≤ M := Nat.le_trans (Nat.min_le_left _ _) (Nat.le_max_left _ _)
   have hcastB : ∀ {a b : Nat} (heq : a = b) (ha : dstar + 1 + a ≤ mX) (hb : dstar + 1 + b ≤ mX) {c : Fin q} {s : Nat},
-      Blocks1 (prefX X dstar a ha) c s → Blocks1 (prefX X dstar b hb) c s := by
+      SelfBlocks (prefX X dstar a ha) c s → SelfBlocks (prefX X dstar b hb) c s := by
     intro a b heq ha hb c s h; subst heq; exact h
   have hcastP : ∀ {a b : Nat}, a = b → ∀ {c : Fin q} {q₁ : Nat},
       PseudoXYPos X a dstar c q₁ → PseudoXYPos X b dstar c q₁ := by
@@ -756,7 +756,7 @@ private theorem two_prefix_contract1 {mX q dstar L₁ L₂ p₁ : Nat} {X : PWor
     · by_cases hle : L₂ ≤ L₁ - p₁
       · exact Or.inr (Or.inr ⟨q₁, hcastP (Nat.min_eq_right hle).symm hpos⟩)
       · exfalso
-        have hfm1' : FullMatch1 (rectV (prefX X dstar (L₁ - p₁) (by omega)) dstar (by omega)) q₁ := fun k hk => by
+        have hfm1' : SelfOverlap (rectV (prefX X dstar (L₁ - p₁) (by omega)) dstar (by omega)) q₁ := fun k hk => by
           dsimp [rectV, prefX]
           have h := hpos.hVfm k (by omega)
           have hidx : (⟨dstar + 1 + (k + q₁), by omega⟩ : Fin mX) = ⟨dstar + 1 + k + q₁, by omega⟩ :=
@@ -769,18 +769,18 @@ private theorem two_prefix_contract1 {mX q dstar L₁ L₂ p₁ : Nat} {X : PWor
 
 /-! #### Contraction 2: Contract `L₂ → L₂' = L₂ - p₂` (when `L₂ < L₁`) -/
 
-private theorem two_prefix_reach_descend2 {mX q dstar L₁ L₂ p₂ : Nat} {X : PWord mX q}
+private theorem two_prefix_reach_descend2 {mX q dstar L₁ L₂ p₂ : Nat} {X : MaskedWord mX q}
     {hL₁ : dstar + 1 + L₁ ≤ mX} {hL₂ : L₂ ≤ L₁} {c₀ c₁ c₂ c₃ : Fin q}
     (hinv : TwoPrefixInv2 X dstar L₁ L₂ hL₁ hL₂ c₀ c₁ c₂ c₃)
     (hL2_lt : L₂ < L₁)
     (hp2_ge : dstar + 1 ≤ p₂) (hp2_le : p₂ ≤ L₂ - dstar - 1)
-    (hV₂ : FullMatch1 (rectV (prefX X dstar L₂ (by omega)) dstar (by omega)) p₂)
-    (hmin₂ : ∀ r, 0 < r → r < L₂ → FullMatch1 (rectV (prefX X dstar L₂ (by omega)) dstar (by omega)) r → p₂ ≤ r)
+    (hV₂ : SelfOverlap (rectV (prefX X dstar L₂ (by omega)) dstar (by omega)) p₂)
+    (hmin₂ : ∀ r, 0 < r → r < L₂ → SelfOverlap (rectV (prefX X dstar L₂ (by omega)) dstar (by omega)) r → p₂ ≤ r)
     (hstep1_min : ∀ q0, 0 < q0 → q0 < L₁ →
-      FullMatch1 (rectV (prefX X dstar L₁ hL₁) dstar (by omega)) q0 → L₁ - (L₂ - p₂) < q0)
-    {k : Nat} (hr : ReachTwo X dstar L₁ L₂ hL₁ hL₂ k) :
+      SelfOverlap (rectV (prefX X dstar L₁ hL₁) dstar (by omega)) q0 → L₁ - (L₂ - p₂) < q0)
+    {k : Nat} (hr : TwoPrefixReach X dstar L₁ L₂ hL₁ hL₂ k) :
     (if k < L₂ - p₂ then k else if k < L₂ then k - p₂ else k) < L₁ ∧
-    ReachTwo X dstar L₁ (L₂ - p₂) hL₁ (by omega)
+    TwoPrefixReach X dstar L₁ (L₂ - p₂) hL₁ (by omega)
       (if k < L₂ - p₂ then k else if k < L₂ then k - p₂ else k) := by
   have hd1 := hinv.hd1
   have hL2_ge := hinv.hL2_ge
@@ -794,16 +794,16 @@ private theorem two_prefix_reach_descend2 {mX q dstar L₁ L₂ p₂ : Nat} {X :
     dsimp [π]; rw [ite_eq_right (by omega : ¬ x < L₂'), ite_eq_left h2]
   have hπ_hi : ∀ {x}, L₂ ≤ x → π x = x := fun {x} hx => by
     dsimp [π]; rw [ite_eq_right (by omega : ¬ x < L₂'), ite_eq_right (by omega : ¬ x < L₂)]
-  have hno_gap : ∀ x, L₂' ≤ x → x < p₂ → ¬ ReachTwo X dstar L₁ L₂ hL₁ hL₂ x := fun x hge hlt =>
+  have hno_gap : ∀ x, L₂' ≤ x → x < p₂ → ¬ TwoPrefixReach X dstar L₁ L₂ hL₁ hL₂ x := fun x hge hlt =>
     two_prefix_no_gap_reach (lo := L₂') (hi := p₂) hd1 hL2_ge (by omega) (by omega)
       (fun q0 hq0 hql hfq => have := hstep1_min q0 hq0 hql hfq; ⟨by omega, by omega⟩)
       (fun _ q0 hq0 hql hfq => have := hmin₂ q0 hq0 hql hfq; ⟨this, by omega⟩)
       hge hlt (Or.inr (by omega))
-  have hV₂_res : ∀ {q0}, FullMatch1 V₂ q0 → FullMatch1 V₂' q0 := fun hfq =>
+  have hV₂_res : ∀ {q0}, SelfOverlap V₂ q0 → SelfOverlap V₂' q0 := fun hfq =>
     fullMatch1_rectV_prefX_mono (by omega) (by omega) (by omega) hfq
-  have hV₁_to_V2' : ∀ {q0}, FullMatch1 V₁ q0 → FullMatch1 V₂' q0 := fun hfq =>
+  have hV₁_to_V2' : ∀ {q0}, SelfOverlap V₁ q0 → SelfOverlap V₂' q0 := fun hfq =>
     fullMatch1_rectV_prefX_mono (by omega) hL₁ (by omega) hfq
-  have hV₁_sub_V2' : ∀ {q0}, L₁ - L₂' < q0 → q0 < L₁ → FullMatch1 V₁ q0 → FullMatch1 V₂' (q0 - p₂) := by
+  have hV₁_sub_V2' : ∀ {q0}, L₁ - L₂' < q0 → q0 < L₁ → SelfOverlap V₁ q0 → SelfOverlap V₂' (q0 - p₂) := by
     intro q0 hqmin hqlt hfq r hr
     dsimp [V₂', rectV, prefX]
     have h1 := hfq r (by omega)
@@ -813,11 +813,11 @@ private theorem two_prefix_reach_descend2 {mX q dstar L₁ L₂ p₂ : Nat} {X :
         ⟨dstar + 1 + (r + q0), by omega⟩ := Fin.ext (by dsimp; omega)
     rw [hidx1] at h2; rw [h1, ← h2]
   have hedge : ∀ {u v q₀ L : Nat} (hL : L = L₁ ∨ L = L₂) (hLm : dstar + 1 + L ≤ mX), 0 < q₀ →
-      FullMatch1 (rectV (prefX X dstar L hLm) dstar (by omega)) q₀ →
+      SelfOverlap (rectV (prefX X dstar L hLm) dstar (by omega)) q₀ →
       u < L → v < L → u + q₀ = v →
-      ReachTwo X dstar L₁ L₂ hL₁ hL₂ u → ReachTwo X dstar L₁ L₂ hL₁ hL₂ v →
+      TwoPrefixReach X dstar L₁ L₂ hL₁ hL₂ u → TwoPrefixReach X dstar L₁ L₂ hL₁ hL₂ v →
       ∃ q' L', ∃ (hL' : L' = L₁ ∨ L' = L₂') (hL'm : dstar + 1 + L' ≤ mX),
-        (π u = π v) ∨ (0 < q' ∧ FullMatch1 (rectV (prefX X dstar L' hL'm) dstar (by omega)) q' ∧
+        (π u = π v) ∨ (0 < q' ∧ SelfOverlap (rectV (prefX X dstar L' hL'm) dstar (by omega)) q' ∧
           π u < L' ∧ π v < L' ∧ π u + q' = π v) := by
     intro u v q₀ L hL hLm hq0 hfq hu hv huv hru hrv
     rcases hL with rfl | rfl
@@ -857,42 +857,42 @@ private theorem two_prefix_reach_descend2 {mX q dstar L₁ L₂ p₂ : Nat} {X :
         exact ⟨q₀, L₂', Or.inr rfl, by omega, Or.inr ⟨hq0, hV₂_res hfq, by omega, by omega, by omega⟩⟩
   have hpi_lt : ∀ x, x < L₁ → π x < L₁ := fun x hx => by
     dsimp [π]; split <;> (try split) <;> omega
-  show π k < L₁ ∧ ReachTwo X dstar L₁ L₂' hL₁ (by omega) (π k)
+  show π k < L₁ ∧ TwoPrefixReach X dstar L₁ L₂' hL₁ (by omega) (π k)
   induction hr with
   | shell a ha hsh =>
     refine ⟨hpi_lt a ha, ?_⟩
     by_cases ha1 : a < L₂'
-    · rw [hπ_lo ha1]; exact ReachTwo.shell a ha (by omega)
+    · rw [hπ_lo ha1]; exact TwoPrefixReach.shell a ha (by omega)
     · by_cases ha2 : a < L₂
       · have hap : p₂ ≤ a := Classical.byContradiction fun h =>
-          hno_gap a (by omega) (by omega) (ReachTwo.shell a ha hsh)
-        rw [hπ_mid (by omega) ha2]; exact ReachTwo.shell (a - p₂) (by omega) (by omega)
-      · rw [hπ_hi (by omega)]; exact ReachTwo.shell a ha (by omega)
+          hno_gap a (by omega) (by omega) (TwoPrefixReach.shell a ha hsh)
+        rw [hπ_mid (by omega) ha2]; exact TwoPrefixReach.shell (a - p₂) (by omega) (by omega)
+      · rw [hπ_hi (by omega)]; exact TwoPrefixReach.shell a ha (by omega)
   | step a b q₀ L hL hLm hq0 hfq ha hb hdist hprev ih =>
-    have hrb := ReachTwo.step a b q₀ L hL hLm hq0 hfq ha hb hdist hprev
+    have hrb := TwoPrefixReach.step a b q₀ L hL hLm hq0 hfq ha hb hdist hprev
     rcases hdist with hfwd | hbwd
     · rcases hedge hL hLm hq0 hfq ha hb hfwd hprev hrb with
         ⟨q', L', hL', hL'm, heq | ⟨hq', hfm', h1', h2', hadd⟩⟩
       · exact ⟨hpi_lt b (by rcases hL with rfl | rfl <;> omega), heq ▸ ih.2⟩
       · exact ⟨hpi_lt b (by rcases hL with rfl | rfl <;> omega),
-          ReachTwo.step (π a) (π b) q' L' hL' hL'm hq' hfm' h1' h2' (Or.inl hadd) ih.2⟩
+          TwoPrefixReach.step (π a) (π b) q' L' hL' hL'm hq' hfm' h1' h2' (Or.inl hadd) ih.2⟩
     · rcases hedge hL hLm hq0 hfq hb ha hbwd hrb hprev with
         ⟨q', L', hL', hL'm, heq | ⟨hq', hfm', h1', h2', hadd⟩⟩
       · exact ⟨hpi_lt b (by rcases hL with rfl | rfl <;> omega), heq.symm ▸ ih.2⟩
       · exact ⟨hpi_lt b (by rcases hL with rfl | rfl <;> omega),
-          ReachTwo.step (π a) (π b) q' L' hL' hL'm hq' hfm' h2' h1' (Or.inr hadd) ih.2⟩
+          TwoPrefixReach.step (π a) (π b) q' L' hL' hL'm hq' hfm' h2' h1' (Or.inr hadd) ih.2⟩
 
-private theorem two_prefix_contract2 {mX q dstar L₁ L₂ p₂ : Nat} {X : PWord mX q}
+private theorem two_prefix_contract2 {mX q dstar L₁ L₂ p₂ : Nat} {X : MaskedWord mX q}
     {hL₁ : dstar + 1 + L₁ ≤ mX} {hL₂ : L₂ ≤ L₁} {c₀ c₁ c₂ c₃ : Fin q}
     (hinv : TwoPrefixInv2 X dstar L₁ L₂ hL₁ hL₂ c₀ c₁ c₂ c₃)
     (hL2_lt : L₂ < L₁)
     (hp2_ge : dstar + 1 ≤ p₂) (hp2_le : p₂ ≤ L₂ - dstar - 1)
-    (hV₂ : FullMatch1 (rectV (prefX X dstar L₂ (by omega)) dstar (by omega)) p₂)
-    (hmin₂ : ∀ r, 0 < r → r < L₂ → FullMatch1 (rectV (prefX X dstar L₂ (by omega)) dstar (by omega)) r → p₂ ≤ r)
+    (hV₂ : SelfOverlap (rectV (prefX X dstar L₂ (by omega)) dstar (by omega)) p₂)
+    (hmin₂ : ∀ r, 0 < r → r < L₂ → SelfOverlap (rectV (prefX X dstar L₂ (by omega)) dstar (by omega)) r → p₂ ≤ r)
     (hno_short2' : ∀ q0, 1 ≤ q0 → q0 ≤ dstar →
-      ¬ FullMatch1 (rectV (prefX X dstar (L₂ - p₂) (by omega)) dstar (by omega)) q0)
+      ¬ SelfOverlap (rectV (prefX X dstar (L₂ - p₂) (by omega)) dstar (by omega)) q0)
     (hstep1_min : ∀ q0, 0 < q0 → q0 < L₁ →
-      FullMatch1 (rectV (prefX X dstar L₁ hL₁) dstar (by omega)) q0 → L₁ - (L₂ - p₂) < q0)
+      SelfOverlap (rectV (prefX X dstar L₁ hL₁) dstar (by omega)) q0 → L₁ - (L₂ - p₂) < q0)
     (hb0 : BlkTwo X dstar L₁ L₂ hL₁ hL₂ hinv.hd1 hinv.hL2_ge c₀)
     (hb1 : BlkTwo X dstar L₁ L₂ hL₁ hL₂ hinv.hd1 hinv.hL2_ge c₁)
     (hb2 : BlkTwo X dstar L₁ L₂ hL₁ hL₂ hinv.hd1 hinv.hL2_ge c₂)
@@ -922,7 +922,7 @@ private theorem two_prefix_contract2 {mX q dstar L₁ L₂ p₂ : Nat} {X : PWor
     intro c hcmem hc
     rcases hc with ⟨s, hb1s⟩ | ⟨s, hs1, hs2, hb2s⟩ | ⟨q₁, hpos⟩
     · exact Or.inl ⟨s, hb1s⟩
-    · have hstar_2 : ∀ i : Fin (dstar + 1 + L₂), prefX X dstar L₂ (by omega) i = .star ↔ i.val = dstar := fun i =>
+    · have hstar_2 : ∀ i : Fin (dstar + 1 + L₂), prefX X dstar L₂ (by omega) i = .target ↔ i.val = dstar := fun i =>
         hinv.hstar ⟨i.val, by omega⟩
       rcases prefX_blocks1_contract_step (L_out := L₂') (by omega) hd1 hL2_ge hL2'_ge (by omega) hstar_2
         hp2_ge hp2_le hV₂ hmin₂ hno_short2'
@@ -941,7 +941,7 @@ private theorem two_prefix_contract2 {mX q dstar L₁ L₂ p₂ : Nat} {X : PWor
       · exact Or.inr (Or.inl ⟨p₂, by omega, hp2_out, hb'⟩)
       · exact Or.inr (Or.inl ⟨s - p₂, by omega, by dsimp [L₂']; omega, hb'⟩)
     · exfalso
-      have hfm2' : FullMatch1 (rectV (prefX X dstar L₂' (by omega)) dstar (by omega)) q₁ := fun k hk => by
+      have hfm2' : SelfOverlap (rectV (prefX X dstar L₂' (by omega)) dstar (by omega)) q₁ := fun k hk => by
         dsimp [rectV, prefX]
         have h := hpos.hVfm k (by dsimp [L₂'] at *; omega)
         have hidx : (⟨dstar + 1 + (k + q₁), by omega⟩ : Fin mX) = ⟨dstar + 1 + k + q₁, by omega⟩ :=
@@ -954,35 +954,35 @@ private theorem two_prefix_contract2 {mX q dstar L₁ L₂ p₂ : Nat} {X : PWor
 
 /-! #### Colour-Counting Helpers and Main Induction (`two_prefix_at_most_three`) -/
 
-private theorem closeXPair_to_pref {mX q dstar L t : Nat} {X : PWord mX q}
+private theorem closeXPair_to_pref {mX q dstar L t : Nat} {X : MaskedWord mX q}
     {ca cb : Fin q} (hL : dstar + 1 + L ≤ mX) (hd1 : dstar + 1 ≤ L)
     (hp : CloseXPair X dstar t ca cb) :
     CloseXPair (prefX X dstar L hL) dstar t ca cb :=
   ⟨hp.hp1, hp.hpd, by omega, fun x hx => hp.hU x hx, hp.hca, fun k hk => hp.hUV k hk, hp.hcb⟩
 
-private theorem pseudoXYPos_to_pref {mX q dstar L₂ L : Nat} {X : PWord mX q}
+private theorem pseudoXYPos_to_pref {mX q dstar L₂ L : Nat} {X : MaskedWord mX q}
     {c : Fin q} {q₁ : Nat}
     (hL : dstar + 1 + L ≤ mX) (hLL : L₂ ≤ L)
     (hp : PseudoXYPos X L₂ dstar c q₁) :
     PseudoXYPos (prefX X dstar L hL) L₂ dstar c q₁ :=
   ⟨hp.hq1_1, hp.hq1_d, hp.hL2, by omega, hp.hVc, hp.hVfm, hp.hUV⟩
 
-private theorem two_prefix_window_blocks1_le2 {mX q dstar L s_lo s_hi : Nat} {X : PWord mX q}
+private theorem two_prefix_window_blocks1_le2 {mX q dstar L s_lo s_hi : Nat} {X : MaskedWord mX q}
     (hL : dstar + 1 + L ≤ mX) (hm : 2 * dstar + 2 ≤ dstar + 1 + L)
-    (hstar : ∀ i : Fin (dstar + 1 + L), X ⟨i.val, by omega⟩ = .star ↔ i.val = dstar)
+    (hstar : ∀ i : Fin (dstar + 1 + L), X ⟨i.val, by omega⟩ = .target ↔ i.val = dstar)
     (hlo_ge : dstar + 1 ≤ s_lo) (hhi_le : s_hi ≤ L) (hdiff : s_hi - s_lo ≤ dstar)
     {ca cb cc : Fin q}
-    (ha : ∃ s, s_lo ≤ s ∧ s ≤ s_hi ∧ Blocks1 (prefX X dstar L hL) ca s)
-    (hb : ∃ s, s_lo ≤ s ∧ s ≤ s_hi ∧ Blocks1 (prefX X dstar L hL) cb s)
-    (hc : ∃ s, s_lo ≤ s ∧ s ≤ s_hi ∧ Blocks1 (prefX X dstar L hL) cc s) :
+    (ha : ∃ s, s_lo ≤ s ∧ s ≤ s_hi ∧ SelfBlocks (prefX X dstar L hL) ca s)
+    (hb : ∃ s, s_lo ≤ s ∧ s ≤ s_hi ∧ SelfBlocks (prefX X dstar L hL) cb s)
+    (hc : ∃ s, s_lo ≤ s ∧ s ≤ s_hi ∧ SelfBlocks (prefX X dstar L hL) cc s) :
     ca = cb ∨ ca = cc ∨ cb = cc := by
   let X₁ := prefX X dstar L hL
   let V₁ := rectV X₁ dstar (by omega)
-  have hmin : ∀ u : VSlot (dstar + 1 + L) (dstar + 1 + L - dstar - 1),
-      pairAt X₁ V₁ u = .star → dstar ≤ vslotDist2 (dstar + 1 + L) (dstar + 1 + L - dstar - 1) u := by
+  have hmin : ∀ u : PairPos (dstar + 1 + L) (dstar + 1 + L - dstar - 1),
+      pairAt X₁ V₁ u = .target → dstar ≤ pairPosDist (dstar + 1 + L) (dstar + 1 + L - dstar - 1) u := by
     intro u hu
     cases u with
-    | inl i => dsimp [vslotDist2, slotDist]; rw [(hstar i).mp hu]; omega
+    | inl i => dsimp [pairPosDist, posDist]; rw [(hstar i).mp hu]; omega
     | inr y =>
       have hst := (hstar ⟨dstar + 1 + y.val, by omega⟩).mp hu
       dsimp at hst; omega
@@ -999,13 +999,13 @@ private theorem two_prefix_window_blocks1_le2 {mX q dstar L s_lo s_hi : Nat} {X 
       blocksCross_XV_of_blocks1_oc hm hstar (by omega) (by omega) hbc⟩
     (by omega)
 
-private theorem two_prefix_window_closeXPair {mX q dstar L s_lo s_hi : Nat} {X : PWord mX q}
+private theorem two_prefix_window_closeXPair {mX q dstar L s_lo s_hi : Nat} {X : MaskedWord mX q}
     (hL : dstar + 1 + L ≤ mX) (hm : 2 * dstar + 2 ≤ dstar + 1 + L)
-    (hstar : ∀ i : Fin (dstar + 1 + L), X ⟨i.val, by omega⟩ = .star ↔ i.val = dstar)
+    (hstar : ∀ i : Fin (dstar + 1 + L), X ⟨i.val, by omega⟩ = .target ↔ i.val = dstar)
     (hlo_ge : dstar + 1 ≤ s_lo) (hhi_le : s_hi ≤ L) (hdiff : s_hi - s_lo ≤ dstar)
     {ca cb : Fin q} (hab : ca ≠ cb)
-    (ha : ∃ s, s_lo ≤ s ∧ s ≤ s_hi ∧ Blocks1 (prefX X dstar L hL) ca s)
-    (hb : ∃ s, s_lo ≤ s ∧ s ≤ s_hi ∧ Blocks1 (prefX X dstar L hL) cb s) :
+    (ha : ∃ s, s_lo ≤ s ∧ s ≤ s_hi ∧ SelfBlocks (prefX X dstar L hL) ca s)
+    (hb : ∃ s, s_lo ≤ s ∧ s ≤ s_hi ∧ SelfBlocks (prefX X dstar L hL) cb s) :
     ∃ t, CloseXPair X dstar t ca cb ∨ CloseXPair X dstar t cb ca := by
   rcases ha with ⟨sa, hsa1, hsa2, hba⟩
   rcases hb with ⟨sb, hsb1, hsb2, hbb⟩
@@ -1018,35 +1018,35 @@ private theorem two_prefix_window_closeXPair {mX q dstar L s_lo s_hi : Nat} {X :
       (closeXPair_of_blocks1 hm hstar (by omega) hgt (by omega) (by omega) hbb hba))⟩
 
 private theorem short_blocks1_eq_of_two_prefixes {mX q dstar L_a L_b p_a p_b sa sb : Nat}
-    {X : PWord mX q} (hLa : dstar + 1 + L_a ≤ mX) (hLb : dstar + 1 + L_b ≤ mX)
-    (hstar : ∀ i : Fin (dstar + 1 + max L_a L_b), X ⟨i.val, by omega⟩ = .star ↔ i.val = dstar)
+    {X : MaskedWord mX q} (hLa : dstar + 1 + L_a ≤ mX) (hLb : dstar + 1 + L_b ≤ mX)
+    (hstar : ∀ i : Fin (dstar + 1 + max L_a L_b), X ⟨i.val, by omega⟩ = .target ↔ i.val = dstar)
     (hLa_ge : dstar + 1 ≤ L_a) (hLb_ge : dstar + 1 ≤ L_b)
     (hp_a1 : 1 ≤ p_a) (hp_ad : p_a ≤ dstar)
-    (hVa : FullMatch1 (rectV (prefX X dstar L_a hLa) dstar (by omega)) p_a)
-    (hmin_a : ∀ r, 0 < r → r < L_a → FullMatch1 (rectV (prefX X dstar L_a hLa) dstar (by omega)) r → p_a ≤ r)
+    (hVa : SelfOverlap (rectV (prefX X dstar L_a hLa) dstar (by omega)) p_a)
+    (hmin_a : ∀ r, 0 < r → r < L_a → SelfOverlap (rectV (prefX X dstar L_a hLa) dstar (by omega)) r → p_a ≤ r)
     (hp_b1 : 1 ≤ p_b) (hp_bd : p_b ≤ dstar)
-    (hVb : FullMatch1 (rectV (prefX X dstar L_b hLb) dstar (by omega)) p_b)
-    (hmin_b : ∀ r, 0 < r → r < L_b → FullMatch1 (rectV (prefX X dstar L_b hLb) dstar (by omega)) r → p_b ≤ r)
+    (hVb : SelfOverlap (rectV (prefX X dstar L_b hLb) dstar (by omega)) p_b)
+    (hmin_b : ∀ r, 0 < r → r < L_b → SelfOverlap (rectV (prefX X dstar L_b hLb) dstar (by omega)) r → p_b ≤ r)
     {a b : Fin q} (hsa1 : dstar + 1 ≤ sa) (hsb1 : dstar + 1 ≤ sb)
-    (ha : Blocks1 (prefX X dstar L_a hLa) a sa)
-    (hb : Blocks1 (prefX X dstar L_b hLb) b sb) : a = b := by
+    (ha : SelfBlocks (prefX X dstar L_a hLa) a sa)
+    (hb : SelfBlocks (prefX X dstar L_b hLb) b sb) : a = b := by
   have hst_m : ∀ i : Fin (dstar + 1 + max L_a L_b),
-      prefX X dstar (max L_a L_b) (by omega) i = .star ↔ i.val = dstar := hstar
+      prefX X dstar (max L_a L_b) (by omega) i = .target ↔ i.val = dstar := hstar
   by_cases hle : L_a ≤ L_b
-  · have hstb : ∀ i : Fin (dstar + 1 + L_b), prefX X dstar L_b hLb i = .star ↔ i.val = dstar :=
+  · have hstb : ∀ i : Fin (dstar + 1 + L_b), prefX X dstar L_b hLb i = .target ↔ i.val = dstar :=
       fun i => hstar ⟨i.val, by omega⟩
     have hib := single_star_short_pV_blocks1_eq (by omega) hstb
       hp_b1 hp_bd hVb (fun r hr1 hr2 => hmin_b r hr1 (by omega)) hb
     exact short_two_prefix_blocks1_eq (X := prefX X dstar (max L_a L_b) (by omega)) hst_m
       hLa_ge (by omega) (by omega) hp_b1 hp_bd hVb hsa1 ha hib.2.2.1
-  · have hsta : ∀ i : Fin (dstar + 1 + L_a), prefX X dstar L_a hLa i = .star ↔ i.val = dstar :=
+  · have hsta : ∀ i : Fin (dstar + 1 + L_a), prefX X dstar L_a hLa i = .target ↔ i.val = dstar :=
       fun i => hstar ⟨i.val, by omega⟩
     have hia := single_star_short_pV_blocks1_eq (by omega) hsta
       hp_a1 hp_ad hVa (fun r hr1 hr2 => hmin_a r hr1 (by omega)) ha
     exact (short_two_prefix_blocks1_eq (X := prefX X dstar (max L_a L_b) (by omega)) hst_m
       hLb_ge (by omega) (by omega) hp_a1 hp_ad hVa hsb1 hb hia.2.2.1).symm
 
-private theorem four_colors_abr_contra {mX q dstar : Nat} {X : PWord mX q}
+private theorem four_colors_abr_contra {mX q dstar : Nat} {X : MaskedWord mX q}
     {A B R : Fin q → Prop}
     (hA2 : ∀ a₁ a₂ a₃, A a₁ → A a₂ → A a₃ → a₁ = a₂ ∨ a₁ = a₃ ∨ a₂ = a₃)
     (hB2 : ∀ b₁ b₂ b₃, B b₁ → B b₂ → B b₃ → b₁ = b₂ ∨ b₁ = b₃ ∨ b₂ = b₃)
@@ -1072,10 +1072,10 @@ private theorem four_colors_abr_contra {mX q dstar : Nat} {X : PWord mX q}
   · rcases hBp x y hxy hx hy with ⟨t, hp⟩
     rcases hRA r x y t hr hxy hp with h | h <;> contradiction
 
-private theorem two_prefix_L2_induct {mX q dstar L₁ : Nat} {X : PWord mX q}
+private theorem two_prefix_L2_induct {mX q dstar L₁ : Nat} {X : MaskedWord mX q}
     (hL₁ : dstar + 1 + L₁ ≤ mX)
     (P₁_win P₁_hi : Fin q → Prop)
-    (hP1_split : ∀ {c}, (∃ s, Blocks1 (prefX X dstar L₁ hL₁) c s) → P₁_win c ∨ P₁_hi c)
+    (hP1_split : ∀ {c}, (∃ s, SelfBlocks (prefX X dstar L₁ hL₁) c s) → P₁_win c ∨ P₁_hi c)
     (hP1win_le2 : ∀ a b c, P₁_win a → P₁_win b → P₁_win c → a = b ∨ a = c ∨ b = c)
     (hP1win_pair : ∀ a b, a ≠ b → P₁_win a → P₁_win b →
       ∃ t, CloseXPair X dstar t a b ∨ CloseXPair X dstar t b a)
@@ -1083,30 +1083,30 @@ private theorem two_prefix_L2_induct {mX q dstar L₁ : Nat} {X : PWord mX q}
     (hP1hi_pair : ∀ r x y t, P₁_hi r → x ≠ y →
       (CloseXPair X dstar t x y ∨ CloseXPair X dstar t y x) → r = x ∨ r = y)
     (hP1hi_P2short : ∀ {L₂ : Nat} (hL₂ : L₂ ≤ L₁) (hd1 : 1 ≤ dstar) (hL2_ge : dstar + 1 ≤ L₂)
-      (hstar : ∀ i : Fin (dstar + 1 + L₁), prefX X dstar L₁ hL₁ i = .star ↔ i.val = dstar)
+      (hstar : ∀ i : Fin (dstar + 1 + L₁), prefX X dstar L₁ hL₁ i = .target ↔ i.val = dstar)
       {p₂₀ : Nat}, 1 ≤ p₂₀ → p₂₀ ≤ dstar →
-      FullMatch1 (rectV (prefX X dstar L₂ (by omega)) dstar (by omega)) p₂₀ →
-      (∀ r, 0 < r → r < L₂ → FullMatch1 (rectV (prefX X dstar L₂ (by omega)) dstar (by omega)) r → p₂₀ ≤ r) →
-      ∀ a b, P₁_hi a → (∃ s, dstar + 1 ≤ s ∧ s ≤ L₂ ∧ Blocks1 (prefX X dstar L₂ (by omega)) b s) → a = b)
+      SelfOverlap (rectV (prefX X dstar L₂ (by omega)) dstar (by omega)) p₂₀ →
+      (∀ r, 0 < r → r < L₂ → SelfOverlap (rectV (prefX X dstar L₂ (by omega)) dstar (by omega)) r → p₂₀ ≤ r) →
+      ∀ a b, P₁_hi a → (∃ s, dstar + 1 ≤ s ∧ s ≤ L₂ ∧ SelfBlocks (prefX X dstar L₂ (by omega)) b s) → a = b)
     (hP1hi_P2hi : ∀ {L₂ : Nat} (hL₂ : L₂ ≤ L₁) (_hd1 : 1 ≤ dstar) (_hL2_ge : dstar + 1 ≤ L₂)
-      (_hstar : ∀ i : Fin (dstar + 1 + L₁), prefX X dstar L₁ hL₁ i = .star ↔ i.val = dstar)
+      (_hstar : ∀ i : Fin (dstar + 1 + L₁), prefX X dstar L₁ hL₁ i = .target ↔ i.val = dstar)
       {p₂ p₂' : Nat}, 0 < p₂ → dstar + 1 ≤ p₂ → p₂ ≤ L₂ - dstar - 1 →
-      FullMatch1 (rectV (prefX X dstar L₂ (by omega)) dstar (by omega)) p₂ →
-      (∀ r, 0 < r → r < L₂ → FullMatch1 (rectV (prefX X dstar L₂ (by omega)) dstar (by omega)) r → p₂ ≤ r) →
+      SelfOverlap (rectV (prefX X dstar L₂ (by omega)) dstar (by omega)) p₂ →
+      (∀ r, 0 < r → r < L₂ → SelfOverlap (rectV (prefX X dstar L₂ (by omega)) dstar (by omega)) r → p₂ ≤ r) →
       1 ≤ p₂' → p₂' ≤ dstar →
-      FullMatch1 (rectV (prefX X dstar (L₂ - p₂) (by omega)) dstar (by omega)) p₂' →
-      (∀ r, 0 < r → r < L₂ - p₂ → FullMatch1 (rectV (prefX X dstar (L₂ - p₂) (by omega)) dstar (by omega)) r → p₂' ≤ r) →
-      ∀ a b, P₁_hi a → (∃ s, p₂ + dstar + 1 ≤ s ∧ s ≤ L₂ ∧ Blocks1 (prefX X dstar L₂ (by omega)) b s) → a = b)
+      SelfOverlap (rectV (prefX X dstar (L₂ - p₂) (by omega)) dstar (by omega)) p₂' →
+      (∀ r, 0 < r → r < L₂ - p₂ → SelfOverlap (rectV (prefX X dstar (L₂ - p₂) (by omega)) dstar (by omega)) r → p₂' ≤ r) →
+      ∀ a b, P₁_hi a → (∃ s, p₂ + dstar + 1 ≤ s ∧ s ≤ L₂ ∧ SelfBlocks (prefX X dstar L₂ (by omega)) b s) → a = b)
     (hP1hi_Ppos : ∀ {L₂ : Nat} (hL₂ : L₂ ≤ L₁) (hd1 : 1 ≤ dstar) (hL2_ge : dstar + 1 ≤ L₂),
-      (¬ ∃ p, 1 ≤ p ∧ p ≤ dstar ∧ FullMatch1 (rectV (prefX X dstar L₂ (by omega)) dstar (by omega)) p) →
+      (¬ ∃ p, 1 ≤ p ∧ p ≤ dstar ∧ SelfOverlap (rectV (prefX X dstar L₂ (by omega)) dstar (by omega)) p) →
       ∀ a b, P₁_hi a → (∃ q₁, PseudoXYPos X L₂ dstar b q₁) → a = b)
     (hstep1_min_cb : ∀ {L₂ : Nat} (hL₂ : L₂ ≤ L₁) (hd1 : 1 ≤ dstar) (hL2_ge : dstar + 1 ≤ L₂)
       {p₂ : Nat}, 0 < p₂ → dstar + 1 ≤ p₂ → p₂ ≤ L₂ - dstar - 1 →
-      FullMatch1 (rectV (prefX X dstar L₂ (by omega)) dstar (by omega)) p₂ →
-      (∀ r, 0 < r → r < L₂ → FullMatch1 (rectV (prefX X dstar L₂ (by omega)) dstar (by omega)) r → p₂ ≤ r) →
-      (¬ ∃ q0, 1 ≤ q0 ∧ q0 ≤ dstar ∧ FullMatch1 (rectV (prefX X dstar (L₂ - p₂) (by omega)) dstar (by omega)) q0) →
+      SelfOverlap (rectV (prefX X dstar L₂ (by omega)) dstar (by omega)) p₂ →
+      (∀ r, 0 < r → r < L₂ → SelfOverlap (rectV (prefX X dstar L₂ (by omega)) dstar (by omega)) r → p₂ ≤ r) →
+      (¬ ∃ q0, 1 ≤ q0 ∧ q0 ≤ dstar ∧ SelfOverlap (rectV (prefX X dstar (L₂ - p₂) (by omega)) dstar (by omega)) q0) →
       L₂ < L₁ ∧ (∀ q0, 0 < q0 → q0 < L₁ →
-        FullMatch1 (rectV (prefX X dstar L₁ hL₁) dstar (by omega)) q0 → L₁ - (L₂ - p₂) < q0))
+        SelfOverlap (rectV (prefX X dstar L₁ hL₁) dstar (by omega)) q0 → L₁ - (L₂ - p₂) < q0))
     {c₀ c₁ c₂ c₃ : Fin q}
     (h01 : c₀ ≠ c₁) (h02 : c₀ ≠ c₂) (h03 : c₀ ≠ c₃)
     (h12 : c₁ ≠ c₂) (h13 : c₁ ≠ c₃) (h23 : c₂ ≠ c₃) :
@@ -1125,12 +1125,12 @@ private theorem two_prefix_L2_induct {mX q dstar L₁ : Nat} {X : PWord mX q}
     have hL2_ge := hinv.hL2_ge
     let X₂ := prefX X dstar L₂ (by omega)
     let V₂ := rectV X₂ dstar (by omega)
-    have hstar₂ : ∀ i : Fin (dstar + 1 + L₂), X₂ i = .star ↔ i.val = dstar := fun i =>
+    have hstar₂ : ∀ i : Fin (dstar + 1 + L₂), X₂ i = .target ↔ i.val = dstar := fun i =>
       hinv.hstar ⟨i.val, by omega⟩
-    have hstar₂_X : ∀ i : Fin (dstar + 1 + L₂), X ⟨i.val, by omega⟩ = .star ↔ i.val = dstar := fun i =>
+    have hstar₂_X : ∀ i : Fin (dstar + 1 + L₂), X ⟨i.val, by omega⟩ = .target ↔ i.val = dstar := fun i =>
       hinv.hstar ⟨i.val, by omega⟩
     have hm2 : 2 * dstar + 2 ≤ dstar + 1 + L₂ := by omega
-    let P₂ (c : Fin q) := ∃ s, dstar + 1 ≤ s ∧ s ≤ L₂ ∧ Blocks1 X₂ c s
+    let P₂ (c : Fin q) := ∃ s, dstar + 1 ≤ s ∧ s ≤ L₂ ∧ SelfBlocks X₂ c s
     let P_pos (c : Fin q) := ∃ q₁, PseudoXYPos X L₂ dstar c q₁
     have hPpos_le1 : ∀ a b, P_pos a → P_pos b → a = b := by
       rintro a b ⟨qa, ha⟩ ⟨qb, hb⟩; exact pseudoXYPos_at_most_one ha hb
@@ -1139,7 +1139,7 @@ private theorem two_prefix_L2_induct {mX q dstar L₁ : Nat} {X : PWord mX q}
       rintro r x y t ⟨q₁, hr⟩ hxy (hp | hp)
       · exact (pseudoXYPos_closeXPair_contra hr hp).elim Or.inr (fun h => absurd h hxy)
       · exact (pseudoXYPos_closeXPair_contra hr hp).elim Or.inl (fun h => absurd h.symm hxy)
-    by_cases hshort₂ : ∃ p, 1 ≤ p ∧ p ≤ dstar ∧ FullMatch1 V₂ p
+    by_cases hshort₂ : ∃ p, 1 ≤ p ∧ p ≤ dstar ∧ SelfOverlap V₂ p
     · rcases fullMatch1_V_min_exists (by rcases hshort₂ with ⟨p, h1, hd, hf⟩; exact ⟨p, h1, by omega, hf⟩) with
         ⟨p₂₀, hp20_1, hp20_lt, hVp20, hmin20⟩
       have hp20_d : p₂₀ ≤ dstar := by
@@ -1147,7 +1147,7 @@ private theorem two_prefix_L2_induct {mX q dstar L₁ : Nat} {X : PWord mX q}
         exact Nat.le_trans (hmin20 p h1 (by omega) hf) hd
       have hP2_le1 : ∀ a b, P₂ a → P₂ b → a = b := by
         rintro a b ⟨sa, _, _, ha⟩ ⟨sb, _, _, hb⟩
-        exact Sym.col.inj
+        exact MaskedSym.col.inj
           ((single_star_short_pV_blocks1_eq hm2 hstar₂ hp20_1 hp20_d hVp20 (fun r hr1 hr2 => hmin20 r hr1 (by omega)) ha).2.2.1.symm.trans
            (single_star_short_pV_blocks1_eq hm2 hstar₂ hp20_1 hp20_d hVp20 (fun r hr1 hr2 => hmin20 r hr1 (by omega)) hb).2.2.1)
       let R (c : Fin q) := P₁_hi c ∨ P₂ c
@@ -1183,7 +1183,7 @@ private theorem two_prefix_L2_induct {mX q dstar L₁ : Nat} {X : PWord mX q}
             · exact Or.inl h
             · exact absurd h.symm hxy₀
       exact (hR_pair r x y tx hr hxy hcl).elim (fun h => hrx h) (fun h => hry h)
-    · by_cases hmid₂ : ∃ p, 1 ≤ p ∧ p ≤ L₂ - dstar - 1 ∧ FullMatch1 V₂ p
+    · by_cases hmid₂ : ∃ p, 1 ≤ p ∧ p ≤ L₂ - dstar - 1 ∧ SelfOverlap V₂ p
       · rcases fullMatch1_V_min_exists (by rcases hmid₂ with ⟨p, h1, hle, hf⟩; exact ⟨p, h1, by omega, hf⟩) with
           ⟨p₂, hp2_pos, hp2_lt, hVp2, hmin2⟩
         have hp2_le : p₂ ≤ L₂ - dstar - 1 := by
@@ -1192,14 +1192,14 @@ private theorem two_prefix_L2_induct {mX q dstar L₁ : Nat} {X : PWord mX q}
         have hp2_ge : dstar + 1 ≤ p₂ := Classical.byContradiction fun hlt =>
           hshort₂ ⟨p₂, hp2_pos, by omega, hVp2⟩
         let V₂' := rectV (prefX X dstar (L₂ - p₂) (by omega)) dstar (by omega)
-        by_cases hshort2' : ∃ q0, 1 ≤ q0 ∧ q0 ≤ dstar ∧ FullMatch1 V₂' q0
+        by_cases hshort2' : ∃ q0, 1 ≤ q0 ∧ q0 ≤ dstar ∧ SelfOverlap V₂' q0
         · rcases fullMatch1_V_min_exists (by rcases hshort2' with ⟨q0, h1, hd, hf⟩; exact ⟨q0, h1, by omega, hf⟩) with
             ⟨p₂', hp2'_1, hp2'_lt, hVp2', hmin2'⟩
           have hp2'_d : p₂' ≤ dstar := by
             rcases hshort2' with ⟨q0, h1, hd, hf⟩
             exact Nat.le_trans (hmin2' q0 h1 (by omega) hf) hd
-          let P₂_win (c : Fin q) := ∃ s, p₂ ≤ s ∧ s ≤ p₂ + dstar ∧ Blocks1 X₂ c s
-          let P₂_hi (c : Fin q) := ∃ s, p₂ + dstar + 1 ≤ s ∧ s ≤ L₂ ∧ Blocks1 X₂ c s
+          let P₂_win (c : Fin q) := ∃ s, p₂ ≤ s ∧ s ≤ p₂ + dstar ∧ SelfBlocks X₂ c s
+          let P₂_hi (c : Fin q) := ∃ s, p₂ + dstar + 1 ≤ s ∧ s ≤ L₂ ∧ SelfBlocks X₂ c s
           have hP2_split : ∀ {c}, P₂ c → P₂_win c ∨ P₂_hi c := by
             intro c ⟨s, _, hs2, hbs⟩
             rcases rect_blocks1_info hm2 hstar₂ hbs with ⟨_, hVs, _, _⟩
@@ -1215,14 +1215,14 @@ private theorem two_prefix_L2_induct {mX q dstar L₁ : Nat} {X : PWord mX q}
           have hP2win_pair : ∀ a b, a ≠ b → P₂_win a → P₂_win b →
               ∃ t, CloseXPair X dstar t a b ∨ CloseXPair X dstar t b a :=
             fun a b hab ha hb => two_prefix_window_closeXPair (by omega) hm2 hstar₂_X hp2_ge (by omega) (by omega) hab ha hb
-          have hst' : ∀ i : Fin (dstar + 1 + (L₂ - p₂)), prefX X dstar (L₂ - p₂) (by omega) i = .star ↔ i.val = dstar :=
+          have hst' : ∀ i : Fin (dstar + 1 + (L₂ - p₂)), prefX X dstar (L₂ - p₂) (by omega) i = .target ↔ i.val = dstar :=
             fun i => hinv.hstar ⟨i.val, by omega⟩
           have hm2' : 2 * dstar + 2 ≤ dstar + 1 + (L₂ - p₂) := by omega
           have hP2hi_le1 : ∀ a b, P₂_hi a → P₂_hi b → a = b := by
             rintro a b ⟨sa, hsa1, hsa2, ha⟩ ⟨sb, hsb1, hsb2, hb⟩
             have ha' := prefX_blocks1_descend (by omega) hstar₂ hp2_pos (by omega) hVp2 hsa1 hsa2 ha
             have hb' := prefX_blocks1_descend (by omega) hstar₂ hp2_pos (by omega) hVp2 hsb1 hsb2 hb
-            exact Sym.col.inj
+            exact MaskedSym.col.inj
               ((single_star_short_pV_blocks1_eq hm2' hst' hp2'_1 hp2'_d hVp2' (fun r hr1 hr2 => hmin2' r hr1 (by omega)) ha').2.2.1.symm.trans
                (single_star_short_pV_blocks1_eq hm2' hst' hp2'_1 hp2'_d hVp2' (fun r hr1 hr2 => hmin2' r hr1 (by omega)) hb').2.2.1)
           have hP2hi_pair : ∀ r x y t, P₂_hi r → x ≠ y →
@@ -1274,14 +1274,14 @@ private theorem two_prefix_L2_induct {mX q dstar L₁ : Nat} {X : PWord mX q}
             ⟨L₂n, hL₂n, _, hlt_sum, hinvn, h0, h1, h2, h3⟩
           exact ih L₂n (by omega) hL₂n hinvn h0 h1 h2 h3
       · have hPpos_empty : ∀ c, ¬ P_pos c := fun c ⟨q₁, hp⟩ => by
-          have hfm2 : FullMatch1 V₂ q₁ := fun k hk => by
+          have hfm2 : SelfOverlap V₂ q₁ := fun k hk => by
             dsimp [V₂, rectV, X₂, prefX]
             have h := hp.hVfm k (by omega)
             have hidx : (⟨dstar + 1 + (k + q₁), by omega⟩ : Fin mX) = ⟨dstar + 1 + k + q₁, by omega⟩ :=
               Fin.ext (by dsimp; omega)
             rw [hidx]; exact h
           exact hshort₂ ⟨q₁, hp.hq1_1, hp.hq1_d, hfm2⟩
-        let P₂_win (c : Fin q) := ∃ s, max (dstar + 1) (L₂ - dstar) ≤ s ∧ s ≤ L₂ ∧ Blocks1 X₂ c s
+        let P₂_win (c : Fin q) := ∃ s, max (dstar + 1) (L₂ - dstar) ≤ s ∧ s ≤ L₂ ∧ SelfBlocks X₂ c s
         have hP2_win : ∀ {c}, P₂ c → P₂_win c := by
           intro c ⟨s, hs1, hs2, hbs⟩
           rcases rect_blocks1_info hm2 hstar₂ hbs with ⟨_, hVs, _, _⟩
@@ -1301,12 +1301,12 @@ private theorem two_prefix_L2_induct {mX q dstar L₁ : Nat} {X : PWord mX q}
         exact four_colors_abr_contra hP1win_le2 hP2_le2 hP1win_pair hP2_pair hP1hi_pair
           h01 h02 h03 h12 h13 h23 hP1hi_le1 (hcls hb0) (hcls hb1) (hcls hb2) (hcls hb3)
 
-private theorem two_prefix_nomid_case {mX q dstar L₁ : Nat} {X : PWord mX q}
+private theorem two_prefix_nomid_case {mX q dstar L₁ : Nat} {X : MaskedWord mX q}
     (hL₁ : dstar + 1 + L₁ ≤ mX)
     (hno_short₁ : ∀ p, 1 ≤ p → p ≤ dstar →
-      ¬ FullMatch1 (rectV (prefX X dstar L₁ hL₁) dstar (by omega)) p)
+      ¬ SelfOverlap (rectV (prefX X dstar L₁ hL₁) dstar (by omega)) p)
     (hnomid₁ : ∀ p, 1 ≤ p → p ≤ L₁ - dstar - 1 →
-      ¬ FullMatch1 (rectV (prefX X dstar L₁ hL₁) dstar (by omega)) p)
+      ¬ SelfOverlap (rectV (prefX X dstar L₁ hL₁) dstar (by omega)) p)
     {c₀ c₁ c₂ c₃ : Fin q}
     (h01 : c₀ ≠ c₁) (h02 : c₀ ≠ c₂) (h03 : c₀ ≠ c₃)
     (h12 : c₁ ≠ c₂) (h13 : c₁ ≠ c₃) (h23 : c₂ ≠ c₃) :
@@ -1321,7 +1321,7 @@ private theorem two_prefix_nomid_case {mX q dstar L₁ : Nat} {X : PWord mX q}
   have hd1 := hinv.hd1
   have hm1 : 2 * dstar + 2 ≤ dstar + 1 + L₁ := by have := hinv.hL2_ge; omega
   exact two_prefix_L2_induct hL₁
-    (fun c => ∃ s, max (dstar + 1) (L₁ - dstar) ≤ s ∧ s ≤ L₁ ∧ Blocks1 (prefX X dstar L₁ hL₁) c s)
+    (fun c => ∃ s, max (dstar + 1) (L₁ - dstar) ≤ s ∧ s ≤ L₁ ∧ SelfBlocks (prefX X dstar L₁ hL₁) c s)
     (fun _ => False)
     (fun ⟨s, hbs⟩ => by
       rcases rect_blocks1_info hm1 hinv.hstar hbs with ⟨_, hVs, _, _⟩
@@ -1345,14 +1345,14 @@ private theorem two_prefix_nomid_case {mX q dstar L₁ : Nat} {X : PWord mX q}
         omega⟩)
     h01 h02 h03 h12 h13 h23 L₂ hL₂ hinv hb0 hb1 hb2 hb3
 
-private theorem two_prefix_mid_short_case {mX q dstar L₁ p₁ p₁' : Nat} {X : PWord mX q}
+private theorem two_prefix_mid_short_case {mX q dstar L₁ p₁ p₁' : Nat} {X : MaskedWord mX q}
     (hL₁ : dstar + 1 + L₁ ≤ mX)
     (hp1_pos : 0 < p₁) (hp1_ge : dstar + 1 ≤ p₁) (hp1_le : p₁ ≤ L₁ - dstar - 1)
-    (hVp1 : FullMatch1 (rectV (prefX X dstar L₁ hL₁) dstar (by omega)) p₁)
-    (hmin1 : ∀ r, 0 < r → r < L₁ → FullMatch1 (rectV (prefX X dstar L₁ hL₁) dstar (by omega)) r → p₁ ≤ r)
+    (hVp1 : SelfOverlap (rectV (prefX X dstar L₁ hL₁) dstar (by omega)) p₁)
+    (hmin1 : ∀ r, 0 < r → r < L₁ → SelfOverlap (rectV (prefX X dstar L₁ hL₁) dstar (by omega)) r → p₁ ≤ r)
     (hp1'_1 : 1 ≤ p₁') (hp1'_d : p₁' ≤ dstar)
-    (hVp1' : FullMatch1 (rectV (prefX X dstar (L₁ - p₁) (by omega)) dstar (by omega)) p₁')
-    (hmin1' : ∀ r, 0 < r → r < L₁ - p₁ → FullMatch1 (rectV (prefX X dstar (L₁ - p₁) (by omega)) dstar (by omega)) r → p₁' ≤ r)
+    (hVp1' : SelfOverlap (rectV (prefX X dstar (L₁ - p₁) (by omega)) dstar (by omega)) p₁')
+    (hmin1' : ∀ r, 0 < r → r < L₁ - p₁ → SelfOverlap (rectV (prefX X dstar (L₁ - p₁) (by omega)) dstar (by omega)) r → p₁' ≤ r)
     {c₀ c₁ c₂ c₃ : Fin q}
     (h01 : c₀ ≠ c₁) (h02 : c₀ ≠ c₂) (h03 : c₀ ≠ c₃)
     (h12 : c₁ ≠ c₂) (h13 : c₁ ≠ c₃) (h23 : c₂ ≠ c₃) :
@@ -1367,11 +1367,11 @@ private theorem two_prefix_mid_short_case {mX q dstar L₁ p₁ p₁' : Nat} {X 
   have hd1 := hinv.hd1
   have hm1 : 2 * dstar + 2 ≤ dstar + 1 + L₁ := by have := hinv.hL2_ge; omega
   have hm1' : 2 * dstar + 2 ≤ dstar + 1 + (L₁ - p₁) := by omega
-  have hstar₁' : ∀ i : Fin (dstar + 1 + (L₁ - p₁)), prefX X dstar (L₁ - p₁) (by omega) i = .star ↔ i.val = dstar :=
+  have hstar₁' : ∀ i : Fin (dstar + 1 + (L₁ - p₁)), prefX X dstar (L₁ - p₁) (by omega) i = .target ↔ i.val = dstar :=
     fun i => hinv.hstar ⟨i.val, by omega⟩
   exact two_prefix_L2_induct hL₁
-    (fun c => ∃ s, p₁ ≤ s ∧ s ≤ p₁ + dstar ∧ Blocks1 (prefX X dstar L₁ hL₁) c s)
-    (fun c => ∃ s, p₁ + dstar + 1 ≤ s ∧ s ≤ L₁ ∧ Blocks1 (prefX X dstar L₁ hL₁) c s)
+    (fun c => ∃ s, p₁ ≤ s ∧ s ≤ p₁ + dstar ∧ SelfBlocks (prefX X dstar L₁ hL₁) c s)
+    (fun c => ∃ s, p₁ + dstar + 1 ≤ s ∧ s ≤ L₁ ∧ SelfBlocks (prefX X dstar L₁ hL₁) c s)
     (fun ⟨s, hbs⟩ => by
       rcases rect_blocks1_info hm1 hinv.hstar hbs with ⟨_, hVs, _, _⟩
       have hs_ge_p1 : p₁ ≤ s := by
@@ -1385,17 +1385,17 @@ private theorem two_prefix_mid_short_case {mX q dstar L₁ p₁ p₁' : Nat} {X 
     (fun a b hab ha hb => two_prefix_window_closeXPair hL₁ hm1 hinv.hstar hp1_ge (by omega) (by omega) hab ha hb)
     (by
       have hm1'_min : ∀ r, 0 < r → r < dstar + 1 + (L₁ - p₁) - dstar - 1 →
-        FullMatch1 (rectV (prefX X dstar (L₁ - p₁) (by omega)) dstar (by omega)) r → p₁' ≤ r :=
+        SelfOverlap (rectV (prefX X dstar (L₁ - p₁) (by omega)) dstar (by omega)) r → p₁' ≤ r :=
         fun r hr1 hr2 => hmin1' r hr1 (by omega)
       rintro a b ⟨sa, hsa1, hsa2, ha⟩ ⟨sb, hsb1, hsb2, hb⟩
       have ha' := prefX_blocks1_descend hL₁ hinv.hstar hp1_pos (by omega) hVp1 hsa1 hsa2 ha
       have hb' := prefX_blocks1_descend hL₁ hinv.hstar hp1_pos (by omega) hVp1 hsb1 hsb2 hb
-      exact Sym.col.inj
+      exact MaskedSym.col.inj
         ((single_star_short_pV_blocks1_eq hm1' hstar₁' hp1'_1 hp1'_d hVp1' hm1'_min ha').2.2.1.symm.trans
          (single_star_short_pV_blocks1_eq hm1' hstar₁' hp1'_1 hp1'_d hVp1' hm1'_min hb').2.2.1))
     (by
       have hm1'_min : ∀ r, 0 < r → r < dstar + 1 + (L₁ - p₁) - dstar - 1 →
-        FullMatch1 (rectV (prefX X dstar (L₁ - p₁) (by omega)) dstar (by omega)) r → p₁' ≤ r :=
+        SelfOverlap (rectV (prefX X dstar (L₁ - p₁) (by omega)) dstar (by omega)) r → p₁' ≤ r :=
         fun r hr1 hr2 => hmin1' r hr1 (by omega)
       rintro r x y t ⟨s, hs1, hs2, hr⟩ hxy (hp | hp)
       · have hr' := prefX_blocks1_descend hL₁ hinv.hstar hp1_pos (by omega) hVp1 hs1 hs2 hr
@@ -1420,7 +1420,7 @@ private theorem two_prefix_mid_short_case {mX q dstar L₁ p₁ p₁' : Nat} {X 
       intro L₂' hL₂' hd1' hL2'_ge hstar₁ p₂ p₂' hp2_pos _ _ hVp2 _ hp2'_1 hp2'_d hVp2' hmin2' a b
         ⟨sa, hsa1, hsa2, ha⟩ ⟨sb, hsb1, hsb2, hb⟩
       have ha' := prefX_blocks1_descend hL₁ hstar₁ hp1_pos (by omega) hVp1 hsa1 hsa2 ha
-      have hstar₂' : ∀ i : Fin (dstar + 1 + L₂'), prefX X dstar L₂' (by omega) i = .star ↔ i.val = dstar :=
+      have hstar₂' : ∀ i : Fin (dstar + 1 + L₂'), prefX X dstar L₂' (by omega) i = .target ↔ i.val = dstar :=
         fun i => hstar₁ ⟨i.val, by omega⟩
       have hb' := prefX_blocks1_descend (L := L₂') (by omega) hstar₂' hp2_pos (by omega) hVp2 (by omega) (by omega) hb
       exact short_blocks1_eq_of_two_prefixes (by omega) (by omega) (fun i => hstar₁ ⟨i.val, by omega⟩)
@@ -1447,7 +1447,7 @@ private theorem two_prefix_mid_short_case {mX q dstar L₁ p₁ p₁' : Nat} {X 
     h01 h02 h03 h12 h13 h23 L₂ hL₂ hinv hb0 hb1 hb2 hb3
 
 private theorem two_prefix_at_most_three :
-    ∀ (n : Nat) {mX q dstar L₁ L₂ : Nat} (X : PWord mX q)
+    ∀ (n : Nat) {mX q dstar L₁ L₂ : Nat} (X : MaskedWord mX q)
       (hL₁ : dstar + 1 + L₁ ≤ mX) (hL₂ : L₂ ≤ L₁),
       L₁ + L₂ = n →
       ∀ {c₀ c₁ c₂ c₃ : Fin q}
@@ -1468,40 +1468,40 @@ private theorem two_prefix_at_most_three :
     let X₂ := prefX X dstar L₂ (by omega)
     let V₁ := rectV X₁ dstar (by omega)
     let V₂ := rectV X₂ dstar (by omega)
-    have hstar₁ : ∀ i : Fin (dstar + 1 + L₁), X₁ i = .star ↔ i.val = dstar := hinv.hstar
+    have hstar₁ : ∀ i : Fin (dstar + 1 + L₁), X₁ i = .target ↔ i.val = dstar := hinv.hstar
     have hm1 : 2 * dstar + 2 ≤ dstar + 1 + L₁ := by omega
-    by_cases hshort₁ : ∃ p, 1 ≤ p ∧ p ≤ dstar ∧ FullMatch1 V₁ p
+    by_cases hshort₁ : ∃ p, 1 ≤ p ∧ p ≤ dstar ∧ SelfOverlap V₁ p
     · rcases fullMatch1_V_min_exists (by rcases hshort₁ with ⟨p, h1, hd, hf⟩; exact ⟨p, h1, by omega, hf⟩) with
         ⟨p₀, hp0_1, hp0_lt, hVp0, hmin0⟩
       have hp0_d : p₀ ≤ dstar := by
         rcases hshort₁ with ⟨p, h1, hd, hf⟩
         exact Nat.le_trans (hmin0 p h1 (by omega) hf) hd
-      have hP1_le1 : ∀ a b, (∃ s, Blocks1 X₁ a s) → (∃ s, Blocks1 X₁ b s) → a = b := by
+      have hP1_le1 : ∀ a b, (∃ s, SelfBlocks X₁ a s) → (∃ s, SelfBlocks X₁ b s) → a = b := by
         rintro a b ⟨sa, ha⟩ ⟨sb, hb⟩
         have hia := single_star_short_pV_blocks1_eq hm1 hstar₁ hp0_1 hp0_d hVp0 hmin0 ha
         have hib := single_star_short_pV_blocks1_eq hm1 hstar₁ hp0_1 hp0_d hVp0 hmin0 hb
-        exact Sym.col_inj (hia.2.2.1.symm.trans hib.2.2.1)
-      have hP2_to_P1 : ∀ a b, (∃ s, Blocks1 X₁ a s) →
-          (∃ s, dstar + 1 ≤ s ∧ s ≤ L₂ ∧ Blocks1 X₂ b s) → a = b := by
+        exact MaskedSym.col_inj (hia.2.2.1.symm.trans hib.2.2.1)
+      have hP2_to_P1 : ∀ a b, (∃ s, SelfBlocks X₁ a s) →
+          (∃ s, dstar + 1 ≤ s ∧ s ≤ L₂ ∧ SelfBlocks X₂ b s) → a = b := by
         rintro a b ⟨sa, ha⟩ ⟨sb, hsb1, hsb2, hb⟩
         have hia := single_star_short_pV_blocks1_eq hm1 hstar₁ hp0_1 hp0_d hVp0 hmin0 ha
         exact (short_two_prefix_blocks1_eq (X := X₁) hstar₁ hL2_ge hL₂ (by omega)
           hp0_1 hp0_d hVp0 hsb1 hb hia.2.2.1).symm
-      have hP2_le1 : ∀ a b, (∃ s, dstar + 1 ≤ s ∧ s ≤ L₂ ∧ Blocks1 X₂ a s) →
-          (∃ s, dstar + 1 ≤ s ∧ s ≤ L₂ ∧ Blocks1 X₂ b s) → a = b := by
+      have hP2_le1 : ∀ a b, (∃ s, dstar + 1 ≤ s ∧ s ≤ L₂ ∧ SelfBlocks X₂ a s) →
+          (∃ s, dstar + 1 ≤ s ∧ s ≤ L₂ ∧ SelfBlocks X₂ b s) → a = b := by
         rintro a b ⟨sa, hsa1, hsa2, ha⟩ ⟨sb, hsb1, hsb2, hb⟩
-        have hns : (X₁ ⟨dstar - p₀, by omega⟩ : Sym q) ≠ .star := fun h => by
+        have hns : (X₁ ⟨dstar - p₀, by omega⟩ : MaskedSym q) ≠ .target := fun h => by
           have := (hstar₁ ⟨dstar - p₀, by omega⟩).mp h; dsimp at this; omega
-        have hnq : (X₁ ⟨dstar - p₀, by omega⟩ : Sym q) ≠ .qmark := hinv.hnq ⟨dstar - p₀, by omega⟩
+        have hnq : (X₁ ⟨dstar - p₀, by omega⟩ : MaskedSym q) ≠ .hole := hinv.hnq ⟨dstar - p₀, by omega⟩
         cases hxc : X₁ ⟨dstar - p₀, by omega⟩ with
-        | star => exact absurd hxc hns
-        | qmark => exact absurd hxc hnq
+        | target => exact absurd hxc hns
+        | hole => exact absurd hxc hnq
         | col cX =>
           exact (short_two_prefix_blocks1_eq (X := X₁) hstar₁ hL2_ge hL₂ (by omega)
             hp0_1 hp0_d hVp0 hsa1 ha hxc).trans
             (short_two_prefix_blocks1_eq (X := X₁) hstar₁ hL2_ge hL₂ (by omega)
               hp0_1 hp0_d hVp0 hsb1 hb hxc).symm
-      let P₁₂ (c : Fin q) := (∃ s, Blocks1 X₁ c s) ∨ (∃ s, dstar + 1 ≤ s ∧ s ≤ L₂ ∧ Blocks1 X₂ c s)
+      let P₁₂ (c : Fin q) := (∃ s, SelfBlocks X₁ c s) ∨ (∃ s, dstar + 1 ≤ s ∧ s ≤ L₂ ∧ SelfBlocks X₂ c s)
       let P_pos (c : Fin q) := ∃ q₁, PseudoXYPos X L₂ dstar c q₁
       have hcls : ∀ {c}, BlkTwo X dstar L₁ L₂ hL₁ hL₂ hd1 hL2_ge c → P₁₂ c ∨ P_pos c ∨ False :=
         fun hb => hb.elim (Or.inl ∘ Or.inl) (fun h => h.elim (Or.inl ∘ Or.inr) (Or.inr ∘ Or.inl))
@@ -1516,7 +1516,7 @@ private theorem two_prefix_at_most_three :
           (fun _ _ _ h => False.elim h)
           (hcls hb0) (hcls hb1) (hcls hb2) (hcls hb3) with ⟨_, _, _, _, _, _, _, h, _⟩
       exact h
-    · by_cases hmid₁ : ∃ p, 1 ≤ p ∧ p ≤ L₁ - dstar - 1 ∧ FullMatch1 V₁ p
+    · by_cases hmid₁ : ∃ p, 1 ≤ p ∧ p ≤ L₁ - dstar - 1 ∧ SelfOverlap V₁ p
       · rcases fullMatch1_V_min_exists (by rcases hmid₁ with ⟨p, h1, hle, hf⟩; exact ⟨p, h1, by omega, hf⟩) with
           ⟨p₁, hp1_pos, hp1_lt, hVp1, hmin1⟩
         have hp1_le : p₁ ≤ L₁ - dstar - 1 := by
@@ -1526,7 +1526,7 @@ private theorem two_prefix_at_most_three :
           hshort₁ ⟨p₁, hp1_pos, by omega, hVp1⟩
         let L₁' := L₁ - p₁
         let V₁' := rectV (prefX X dstar L₁' (by omega)) dstar (by omega)
-        by_cases hshort1' : ∃ q0, 1 ≤ q0 ∧ q0 ≤ dstar ∧ FullMatch1 V₁' q0
+        by_cases hshort1' : ∃ q0, 1 ≤ q0 ∧ q0 ≤ dstar ∧ SelfOverlap V₁' q0
         · rcases fullMatch1_V_min_exists (by rcases hshort1' with ⟨q0, h1, hd, hf⟩; exact ⟨q0, h1, by omega, hf⟩) with
             ⟨p₁', hp1'_1, hp1'_lt, hVp1', hmin1'⟩
           have hp1'_d : p₁' ≤ dstar := by
@@ -1540,22 +1540,22 @@ private theorem two_prefix_at_most_three :
               (fun r hr1 hr2 => hmin1 r hr1 (by omega)) (fun q0 h1 hd hf => hshort1' ⟨q0, h1, hd, hf⟩)
               hb0 hb1 hb2 hb3 with ⟨L₁n, L₂n, hL₁n, hL₂n, _, hlt_sum, hinvn, h0, h1, h2, h3⟩
           exact ih (L₁n + L₂n) (by omega) X hL₁n hL₂n rfl hinvn h01 h02 h03 h12 h13 h23 h0 h1 h2 h3
-      · have hnomid₁ : ∀ p, 1 ≤ p → p ≤ L₁ - dstar - 1 → ¬ FullMatch1 V₁ p := fun p h1 hle hf =>
+      · have hnomid₁ : ∀ p, 1 ≤ p → p ≤ L₁ - dstar - 1 → ¬ SelfOverlap V₁ p := fun p h1 hle hf =>
           hmid₁ ⟨p, h1, hle, hf⟩
         exact two_prefix_nomid_case hL₁ (fun p h1 hd hf => hshort₁ ⟨p, h1, hd, hf⟩)
           hnomid₁ h01 h02 h03 h12 h13 h23 L₂ hL₂ hinv.toInv2 hb0 hb1 hb2 hb3
 
-theorem rect_longY_sub2_at_most_three {mX mY q dstar pY : Nat} {X : PWord mX q} {Y : PWord mY q}
+theorem rect_longY_sub2_at_most_three {mX mY q dstar pY : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     {c₀ c₁ c₂ c₃ : Fin q}
     (h01 : c₀ ≠ c₁) (h02 : c₀ ≠ c₂) (h03 : c₀ ≠ c₃)
     (h12 : c₁ ≠ c₂) (h13 : c₁ ≠ c₃) (h23 : c₂ ≠ c₃)
-    (hinv : RectSingleStarInv X Y dstar c₀ c₁ c₂ c₃)
+    (hinv : OneSidedInv X Y dstar c₀ c₁ c₂ c₃)
     (hmXY : mX < mY)
-    (hno_contract : ∀ p : Nat, 0 < p → p ≤ mY - (mX - dstar - 1) → ¬ FullMatch1 Y p)
-    (hpY_pos : 0 < pY) (hpY_le : pY ≤ mY - dstar - 2) (hfmY : FullMatch1 Y pY)
-    (hminY : ∀ p : Nat, 0 < p → p ≤ mY - dstar - 2 → FullMatch1 Y p → pY ≤ p)
-    (hb0 : Blocks2 X Y c₀) (hb1 : Blocks2 X Y c₁)
-    (hb2 : Blocks2 X Y c₂) (hb3 : Blocks2 X Y c₃) : False := by
+    (hno_contract : ∀ p : Nat, 0 < p → p ≤ mY - (mX - dstar - 1) → ¬ SelfOverlap Y p)
+    (hpY_pos : 0 < pY) (hpY_le : pY ≤ mY - dstar - 2) (hfmY : SelfOverlap Y pY)
+    (hminY : ∀ p : Nat, 0 < p → p ≤ mY - dstar - 2 → SelfOverlap Y p → pY ≤ p)
+    (hb0 : Blocks X Y c₀) (hb1 : Blocks X Y c₁)
+    (hb2 : Blocks X Y c₂) (hb3 : Blocks X Y c₃) : False := by
   rcases two_prefix_of_rect_state3 hinv hmXY hno_contract hpY_pos hpY_le hfmY hminY hb0 hb1 hb2 hb3 with
     ⟨L₁, L₂, hL₁, hL₂, _, htp, h0, h1, h2, h3⟩
   exact two_prefix_at_most_three (L₁ + L₂) X hL₁ hL₂ rfl htp h01 h02 h03 h12 h13 h23 h0 h1 h2 h3
@@ -1563,66 +1563,66 @@ theorem rect_longY_sub2_at_most_three {mX mY q dstar pY : Nat} {X : PWord mX q} 
 
 /-! ### Part B: Swap / Reverse Normalization and Master `one_sided_at_most_three` -/
 
-private theorem one_sided_norm_at_most_three {m q dstar : Nat} {X Y : PWord m q}
+private theorem one_sided_norm_at_most_three {m q dstar : Nat} {X Y : MaskedWord m q}
     (hd1 : 1 ≤ dstar) (hm : 2 * dstar + 3 ≤ m)
-    (hmin : HasMinStarDist2 X Y dstar)
-    (hnq : ∀ u : VSlot m m, pairAt X Y u ≠ .qmark)
-    (hsconn : ∀ u v : VSlot m m, pairAt X Y u = .star → pairAt X Y v = .star → StarConn X Y u v)
-    (hnoY : ∀ j : Fin m, Y j ≠ .star)
-    (hXd : X ⟨dstar, by omega⟩ = .star)
+    (hmin : HasMinTargetDist X Y dstar)
+    (hnq : ∀ u : PairPos m m, pairAt X Y u ≠ .hole)
+    (hsconn : ∀ u v : PairPos m m, pairAt X Y u = .target → pairAt X Y v = .target → TargetConn X Y u v)
+    (hnoY : ∀ j : Fin m, Y j ≠ .target)
+    (hXd : X ⟨dstar, by omega⟩ = .target)
     {c₀ c₁ c₂ c₃ : Fin q}
     (h01 : c₀ ≠ c₁) (h02 : c₀ ≠ c₂) (h03 : c₀ ≠ c₃)
     (h12 : c₁ ≠ c₂) (h13 : c₁ ≠ c₃) (h23 : c₂ ≠ c₃)
-    (hreach : ∀ u : VSlot m m,
+    (hreach : ∀ u : PairPos m m,
       (pairAt X Y u = .col c₀ ∨ pairAt X Y u = .col c₁ ∨
        pairAt X Y u = .col c₂ ∨ pairAt X Y u = .col c₃) →
-      Reach2 X Y dstar u)
+      ShellReach2 X Y dstar u)
     (hcolconn : ∀ c : Fin q, c ≠ c₀ → c ≠ c₁ → c ≠ c₂ → c ≠ c₃ →
-      ∀ u v : VSlot m m, pairAt X Y u = .col c → pairAt X Y v = .col c →
+      ∀ u v : PairPos m m, pairAt X Y u = .col c → pairAt X Y v = .col c →
         ColorConn X Y c u v)
-    (hb0 : Blocks2 X Y c₀) (hb1 : Blocks2 X Y c₁)
-    (hb2 : Blocks2 X Y c₂) (hb3 : Blocks2 X Y c₃) : False := by
-  have hlt_d : ∀ i : Fin m, i.val < dstar → X i ≠ .star := fun i hi hst => by
+    (hb0 : Blocks X Y c₀) (hb1 : Blocks X Y c₁)
+    (hb2 : Blocks X Y c₂) (hb3 : Blocks X Y c₃) : False := by
+  have hlt_d : ∀ i : Fin m, i.val < dstar → X i ≠ .target := fun i hi hst => by
     have hd := hmin.2 (.inl i) hst
-    dsimp [vslotDist2, slotDist] at hd
+    dsimp [pairPosDist, posDist] at hd
     omega
-  rcases exists_wide_cross_F_of_regime2 hd1 hm hmin hnq hsconn h01 h02 h03 h12 h13 h23
+  rcases exists_wide_cross_of_bound hd1 hm hmin hnq hsconn h01 h02 h03 h12 h13 h23
       hreach hcolconn hb0 hb1 hb2 hb3 with ⟨delta, hfc, hw⟩
   have hd_pos : 0 < delta := by
     apply Classical.byContradiction; intro hle
-    dsimp [crossWidth] at hw
+    dsimp [overlapWidth] at hw
     let j : Nat := ((dstar : Int) - delta).toNat
     have hj : j < m := by dsimp [j]; omega
     have heq := hfc.2 dstar (by omega) j hj (by dsimp [j]; omega)
     rw [hXd] at heq
     exact hnoY ⟨j, hj⟩ heq.symm
   have hd_hi : delta ≤ (m : Int) - (dstar : Int) - 2 := by
-    dsimp [crossWidth] at hw; omega
-  have hstars_lt : ∀ i : Fin m, X i = .star → i.val < delta.toNat := fun i hst => by
+    dsimp [overlapWidth] at hw; omega
+  have hstars_lt : ∀ i : Fin m, X i = .target → i.val < delta.toNat := fun i hst => by
     apply Classical.byContradiction; intro hge
     let j : Nat := i.val - delta.toNat
     have hj : j < m := by dsimp [j]; omega
     have heq := hfc.2 i.val i.isLt j hj (by dsimp [j]; omega)
     rw [hst] at heq
     exact hnoY ⟨j, hj⟩ heq.symm
-  let P (k : Nat) : Prop := ∃ hk : k < m, X ⟨k, hk⟩ = .star
+  let P (k : Nat) : Prop := ∃ hk : k < m, X ⟨k, hk⟩ = .target
   have hbd : ∀ k, P k → k ≤ m - dstar - 3 := fun k ⟨hk, hst⟩ => by
     have hlt := hstars_lt ⟨k, hk⟩ hst
-    dsimp [crossWidth] at hw hlt
+    dsimp [overlapWidth] at hw hlt
     omega
   rcases exists_max_nat (m - dstar - 3) hbd ⟨dstar, by omega, hXd⟩ with
     ⟨i_max, ⟨him_lt, hXmax⟩, hmax⟩
   have hd_le_im : dstar ≤ i_max := hmax dstar ⟨by omega, hXd⟩
   have him_hi : i_max ≤ m - dstar - 3 := hbd i_max ⟨him_lt, hXmax⟩
-  have hgt : ∀ i : Fin m, i_max < i.val → X i ≠ .star := fun i hi hst => by
+  have hgt : ∀ i : Fin m, i_max < i.val → X i ≠ .target := fun i hi hst => by
     have := hmax i.val ⟨i.isLt, hst⟩; omega
   have huvz := one_sided_forces_uvz_at_imax hd1 hm hd_le_im him_hi hnoY hXd hlt_d hXmax hgt
     hnq hsconn h01 h02 h03 h12 h13 h23 hreach
     (fun c hc0 hc1 hc2 hc3 u hu v hv => hcolconn c hc0 hc1 hc2 hc3 u v hu hv)
     hb0 hb1 hb2 hb3
   have hunreach : ∀ c : Fin q, c ≠ c₀ → c ≠ c₁ → c ≠ c₂ → c ≠ c₃ →
-      ∀ u : VSlot m m, pairAt X Y u = .col c → ¬ Reach2 X Y dstar u →
-        ∀ v : VSlot m m, pairAt X Y v = .col c → ColorConn X Y c u v :=
+      ∀ u : PairPos m m, pairAt X Y u = .col c → ¬ ShellReach2 X Y dstar u →
+        ∀ v : PairPos m m, pairAt X Y v = .col c → ColorConn X Y c u v :=
     fun c hc0 hc1 hc2 hc3 u hu _ v hv => hcolconn c hc0 hc1 hc2 hc3 u v hu hv
   rcases one_sided_X_contract_to_single_star m X Y (Nat.le_refl m) hd1 hm hd_le_im him_hi
       hnoY hXd hlt_d hXmax hgt hnq huvz hsconn h01 h02 h03 h12 h13 h23 hreach hunreach
@@ -1632,7 +1632,7 @@ private theorem one_sided_norm_at_most_three {m q dstar : Nat} {X Y : PWord m q}
   by_cases hmYX : mY' ≤ mX'
   · exact rect_shortY_at_most_three h01 h02 h03 h12 h13 h23 hinv'' hmYX hb0'' hb1'' hb2'' hb3''
   · have hmXY : mX' < mY' := by omega
-    by_cases hex : ∃ p : Nat, 0 < p ∧ p ≤ mY' - dstar - 2 ∧ FullMatch1 Y' p
+    by_cases hex : ∃ p : Nat, 0 < p ∧ p ≤ mY' - dstar - 2 ∧ SelfOverlap Y' p
     · rcases fullMatch1_V_min_exists
           (by rcases hex with ⟨p, hp0, hple, hfm⟩; exact ⟨p, hp0, by omega, hfm⟩) with
         ⟨pY, hpY_pos, hpY_lt, hfmY, hminY⟩
@@ -1647,58 +1647,58 @@ private theorem one_sided_norm_at_most_three {m q dstar : Nat} {X Y : PWord m q}
       exact rect_shortY_at_most_three h01 h02 h03 h12 h13 h23 hinv_sq (Nat.le_refl _)
         hb0_sq hb1_sq hb2_sq hb3_sq
 
-private theorem one_sided_noY_at_most_three {m q dstar : Nat} {X Y : PWord m q}
+private theorem one_sided_noY_at_most_three {m q dstar : Nat} {X Y : MaskedWord m q}
     (hd1 : 1 ≤ dstar) (hm : 2 * dstar + 3 ≤ m)
-    (hmin : HasMinStarDist2 X Y dstar)
-    (hnq : ∀ u : VSlot m m, pairAt X Y u ≠ .qmark)
-    (hsconn : ∀ u v : VSlot m m, pairAt X Y u = .star → pairAt X Y v = .star → StarConn X Y u v)
-    (hnoY : ∀ j : Fin m, Y j ≠ .star)
+    (hmin : HasMinTargetDist X Y dstar)
+    (hnq : ∀ u : PairPos m m, pairAt X Y u ≠ .hole)
+    (hsconn : ∀ u v : PairPos m m, pairAt X Y u = .target → pairAt X Y v = .target → TargetConn X Y u v)
+    (hnoY : ∀ j : Fin m, Y j ≠ .target)
     {c₀ c₁ c₂ c₃ : Fin q}
     (h01 : c₀ ≠ c₁) (h02 : c₀ ≠ c₂) (h03 : c₀ ≠ c₃)
     (h12 : c₁ ≠ c₂) (h13 : c₁ ≠ c₃) (h23 : c₂ ≠ c₃)
-    (hreach : ∀ u : VSlot m m,
+    (hreach : ∀ u : PairPos m m,
       (pairAt X Y u = .col c₀ ∨ pairAt X Y u = .col c₁ ∨
        pairAt X Y u = .col c₂ ∨ pairAt X Y u = .col c₃) →
-      Reach2 X Y dstar u)
+      ShellReach2 X Y dstar u)
     (hcolconn : ∀ c : Fin q, c ≠ c₀ → c ≠ c₁ → c ≠ c₂ → c ≠ c₃ →
-      ∀ u v : VSlot m m, pairAt X Y u = .col c → pairAt X Y v = .col c →
+      ∀ u v : PairPos m m, pairAt X Y u = .col c → pairAt X Y v = .col c →
         ColorConn X Y c u v)
-    (hb0 : Blocks2 X Y c₀) (hb1 : Blocks2 X Y c₁)
-    (hb2 : Blocks2 X Y c₂) (hb3 : Blocks2 X Y c₃) : False := by
+    (hb0 : Blocks X Y c₀) (hb1 : Blocks X Y c₁)
+    (hb2 : Blocks X Y c₂) (hb3 : Blocks X Y c₃) : False := by
   rcases hmin.1 with ⟨v₀, hvst, hvd⟩
   cases v₀ with
   | inr j₀ => exact absurd hvst (hnoY j₀)
   | inl i₀ =>
     have hdis : min i₀.val (m - 1 - i₀.val) = dstar := hvd
     by_cases hid : i₀.val = dstar
-    · have hXd : X ⟨dstar, by omega⟩ = .star := by
+    · have hXd : X ⟨dstar, by omega⟩ = .target := by
         have hidx : (⟨dstar, by omega⟩ : Fin m) = i₀ := Fin.ext hid.symm
         rw [hidx]; exact hvst
       exact one_sided_norm_at_most_three hd1 hm hmin hnq hsconn hnoY hXd
         h01 h02 h03 h12 h13 h23 hreach hcolconn hb0 hb1 hb2 hb3
     · have hiend : i₀.val = m - 1 - dstar := by omega
-      have hXd_rev : X.reverse ⟨dstar, by omega⟩ = .star := by
-        dsimp [PWord.reverse]
+      have hXd_rev : X.reverse ⟨dstar, by omega⟩ = .target := by
+        dsimp [MaskedWord.reverse]
         have hidx : (⟨m - 1 - dstar, by omega⟩ : Fin m) = i₀ := Fin.ext hiend.symm
         rw [hidx]; exact hvst
-      have hpair_r : ∀ u : VSlot m m, pairAt X.reverse Y.reverse u = pairAt X Y u.rev := fun u => by
+      have hpair_r : ∀ u : PairPos m m, pairAt X.reverse Y.reverse u = pairAt X Y u.rev := fun u => by
         have h := pairAt_rev X Y u.rev; rwa [u.rev_invol] at h
-      have hnq_rev : ∀ u : VSlot m m, pairAt X.reverse Y.reverse u ≠ .qmark := fun u hq => by
+      have hnq_rev : ∀ u : PairPos m m, pairAt X.reverse Y.reverse u ≠ .hole := fun u hq => by
         rw [hpair_r] at hq; exact hnq u.rev hq
-      have hsconn_rev : ∀ u v : VSlot m m,
-          pairAt X.reverse Y.reverse u = .star → pairAt X.reverse Y.reverse v = .star →
-          StarConn X.reverse Y.reverse u v := fun u v hu hv => by
+      have hsconn_rev : ∀ u v : PairPos m m,
+          pairAt X.reverse Y.reverse u = .target → pairAt X.reverse Y.reverse v = .target →
+          TargetConn X.reverse Y.reverse u v := fun u v hu hv => by
         rw [hpair_r] at hu hv
         simpa using (hsconn u.rev v.rev hu hv).rev
-      have hnoY_rev : ∀ j : Fin m, Y.reverse j ≠ .star := fun _ => hnoY _
-      have hreach_rev : ∀ u : VSlot m m,
+      have hnoY_rev : ∀ j : Fin m, Y.reverse j ≠ .target := fun _ => hnoY _
+      have hreach_rev : ∀ u : PairPos m m,
           (pairAt X.reverse Y.reverse u = .col c₀ ∨ pairAt X.reverse Y.reverse u = .col c₁ ∨
            pairAt X.reverse Y.reverse u = .col c₂ ∨ pairAt X.reverse Y.reverse u = .col c₃) →
-          Reach2 X.reverse Y.reverse dstar u := fun u hc => by
+          ShellReach2 X.reverse Y.reverse dstar u := fun u hc => by
         rw [hpair_r] at hc
         simpa using (hreach u.rev hc).rev
       have hcolconn_rev : ∀ c : Fin q, c ≠ c₀ → c ≠ c₁ → c ≠ c₂ → c ≠ c₃ →
-          ∀ u v : VSlot m m, pairAt X.reverse Y.reverse u = .col c →
+          ∀ u v : PairPos m m, pairAt X.reverse Y.reverse u = .col c →
             pairAt X.reverse Y.reverse v = .col c → ColorConn X.reverse Y.reverse c u v :=
         fun c hc0 hc1 hc2 hc3 u v hu hv => by
           rw [hpair_r] at hu hv
@@ -1707,46 +1707,46 @@ private theorem one_sided_noY_at_most_three {m q dstar : Nat} {X Y : PWord m q}
         hnoY_rev hXd_rev h01 h02 h03 h12 h13 h23 hreach_rev hcolconn_rev
         (blocks2_reverse hb0) (blocks2_reverse hb1) (blocks2_reverse hb2) (blocks2_reverse hb3)
 
-/-- **Master One-Sided Multi-Star Square Regime 2 Theorem**:
-    no `?`-free `SquareRegime2BoundAt m dstar` instance (`1 ≤ d*`, `2*d* + 3 ≤ m`)
+/-- **Master One-Sided Multi-Target Equal-Length Blocked-Colour Theorem**:
+    no `?`-free `EqLenBlockedBoundAt m dstar` instance (`1 ≤ d*`, `2*d* + 3 ≤ m`)
     satisfying `S ⊆ X ∨ S ⊆ Y` can admit 4 distinct blocked colours. -/
-theorem one_sided_at_most_three {m q dstar : Nat} {X Y : PWord m q}
+theorem one_sided_at_most_three {m q dstar : Nat} {X Y : MaskedWord m q}
     (hd1 : 1 ≤ dstar) (hm : 2 * dstar + 3 ≤ m)
-    (hmin : HasMinStarDist2 X Y dstar)
-    (hnq : ∀ u : VSlot m m, pairAt X Y u ≠ .qmark)
-    (hsconn : ∀ u v : VSlot m m, pairAt X Y u = .star → pairAt X Y v = .star → StarConn X Y u v)
-    (honesided : (∀ j : Fin m, Y j ≠ .star) ∨ (∀ i : Fin m, X i ≠ .star))
+    (hmin : HasMinTargetDist X Y dstar)
+    (hnq : ∀ u : PairPos m m, pairAt X Y u ≠ .hole)
+    (hsconn : ∀ u v : PairPos m m, pairAt X Y u = .target → pairAt X Y v = .target → TargetConn X Y u v)
+    (honesided : (∀ j : Fin m, Y j ≠ .target) ∨ (∀ i : Fin m, X i ≠ .target))
     {c₀ c₁ c₂ c₃ : Fin q}
     (h01 : c₀ ≠ c₁) (h02 : c₀ ≠ c₂) (h03 : c₀ ≠ c₃)
     (h12 : c₁ ≠ c₂) (h13 : c₁ ≠ c₃) (h23 : c₂ ≠ c₃)
-    (hreach : ∀ u : VSlot m m,
+    (hreach : ∀ u : PairPos m m,
       (pairAt X Y u = .col c₀ ∨ pairAt X Y u = .col c₁ ∨
        pairAt X Y u = .col c₂ ∨ pairAt X Y u = .col c₃) →
-      Reach2 X Y dstar u)
+      ShellReach2 X Y dstar u)
     (hcolconn : ∀ c : Fin q, c ≠ c₀ → c ≠ c₁ → c ≠ c₂ → c ≠ c₃ →
-      ∀ u v : VSlot m m, pairAt X Y u = .col c → pairAt X Y v = .col c →
+      ∀ u v : PairPos m m, pairAt X Y u = .col c → pairAt X Y v = .col c →
         ColorConn X Y c u v)
-    (hb0 : Blocks2 X Y c₀) (hb1 : Blocks2 X Y c₁)
-    (hb2 : Blocks2 X Y c₂) (hb3 : Blocks2 X Y c₃) : False := by
+    (hb0 : Blocks X Y c₀) (hb1 : Blocks X Y c₁)
+    (hb2 : Blocks X Y c₂) (hb3 : Blocks X Y c₃) : False := by
   rcases honesided with hnoY | hnoX
   · exact one_sided_noY_at_most_three hd1 hm hmin hnq hsconn hnoY
       h01 h02 h03 h12 h13 h23 hreach hcolconn hb0 hb1 hb2 hb3
-  · have hpair_s : ∀ u : VSlot m m, pairAt Y X u = pairAt X Y u.swap := fun u => by
+  · have hpair_s : ∀ u : PairPos m m, pairAt Y X u = pairAt X Y u.swap := fun u => by
       have h := pairAt_swap X Y u.swap; rwa [u.swap_invol] at h
-    have hnq_sw : ∀ u : VSlot m m, pairAt Y X u ≠ .qmark := fun u hq => by
+    have hnq_sw : ∀ u : PairPos m m, pairAt Y X u ≠ .hole := fun u hq => by
       rw [hpair_s] at hq; exact hnq u.swap hq
-    have hsconn_sw : ∀ u v : VSlot m m,
-        pairAt Y X u = .star → pairAt Y X v = .star → StarConn Y X u v := fun u v hu hv => by
+    have hsconn_sw : ∀ u v : PairPos m m,
+        pairAt Y X u = .target → pairAt Y X v = .target → TargetConn Y X u v := fun u v hu hv => by
       rw [hpair_s] at hu hv
       simpa using (hsconn u.swap v.swap hu hv).swap
-    have hreach_sw : ∀ u : VSlot m m,
+    have hreach_sw : ∀ u : PairPos m m,
         (pairAt Y X u = .col c₀ ∨ pairAt Y X u = .col c₁ ∨
          pairAt Y X u = .col c₂ ∨ pairAt Y X u = .col c₃) →
-        Reach2 Y X dstar u := fun u hc => by
+        ShellReach2 Y X dstar u := fun u hc => by
       rw [hpair_s] at hc
       simpa using (hreach u.swap hc).swap
     have hcolconn_sw : ∀ c : Fin q, c ≠ c₀ → c ≠ c₁ → c ≠ c₂ → c ≠ c₃ →
-        ∀ u v : VSlot m m, pairAt Y X u = .col c → pairAt Y X v = .col c →
+        ∀ u v : PairPos m m, pairAt Y X u = .col c → pairAt Y X v = .col c →
           ColorConn Y X c u v := fun c hc0 hc1 hc2 hc3 u v hu hv => by
       rw [hpair_s] at hu hv
       simpa using (hcolconn c hc0 hc1 hc2 hc3 u.swap v.swap hu hv).swap

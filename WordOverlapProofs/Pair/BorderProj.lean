@@ -1,70 +1,70 @@
 /-
-  Single-word same-symbol paths (`SymPath1`, `StarConn1`, `ColorConn1`),
+  Single-word same-symbol paths (`SameSymPath`, `TargetConn1`, `ColorConn1`),
   reversal helpers, and Fine–Wilf border-projection lemmas.
 
   Zero external dependencies (Lean 4 core only), zero `sorry`, zero `axiom`.
 -/
-import WordOverlapProofs.Pair.VisibilityDefs
+import WordOverlapProofs.Pair.MaskedWordDefs
 
 namespace WordOverlapProofs.Pair
 
 /-! ### Single-Word Connectivity and Reversal -/
 
 /-- Same-symbol path in `G_{F(W)}` keeping `W _ = sym` at every step. -/
-inductive SymPath1 {m q : Nat} (W : PWord m q) (sym : Sym q) (u₀ : Fin m) : Fin m → Prop where
-  | refl : W u₀ = sym → SymPath1 W sym u₀ u₀
-  | stepRight {u : Fin m} (p : Nat) (hp0 : 0 < p) (hfm : FullMatch1 W p) (hb : u.val + p < m) :
-      SymPath1 W sym u₀ u → W ⟨u.val + p, hb⟩ = sym → SymPath1 W sym u₀ ⟨u.val + p, hb⟩
-  | stepLeft {u : Fin m} (p : Nat) (hp0 : 0 < p) (hfm : FullMatch1 W p) (hb : p ≤ u.val) :
-      SymPath1 W sym u₀ u → W ⟨u.val - p, by omega⟩ = sym → SymPath1 W sym u₀ ⟨u.val - p, by omega⟩
+inductive SameSymPath {m q : Nat} (W : MaskedWord m q) (sym : MaskedSym q) (u₀ : Fin m) : Fin m → Prop where
+  | refl : W u₀ = sym → SameSymPath W sym u₀ u₀
+  | stepRight {u : Fin m} (p : Nat) (hp0 : 0 < p) (hfm : SelfOverlap W p) (hb : u.val + p < m) :
+      SameSymPath W sym u₀ u → W ⟨u.val + p, hb⟩ = sym → SameSymPath W sym u₀ ⟨u.val + p, hb⟩
+  | stepLeft {u : Fin m} (p : Nat) (hp0 : 0 < p) (hfm : SelfOverlap W p) (hb : p ≤ u.val) :
+      SameSymPath W sym u₀ u → W ⟨u.val - p, by omega⟩ = sym → SameSymPath W sym u₀ ⟨u.val - p, by omega⟩
 
-theorem symPath1_trans {m q : Nat} {W : PWord m q} {sym : Sym q} {u v w : Fin m}
-    (h1 : SymPath1 W sym u v) (h2 : SymPath1 W sym v w) : SymPath1 W sym u w := by
+theorem symPath1_trans {m q : Nat} {W : MaskedWord m q} {sym : MaskedSym q} {u v w : Fin m}
+    (h1 : SameSymPath W sym u v) (h2 : SameSymPath W sym v w) : SameSymPath W sym u w := by
   induction h2 with
   | refl _ => exact h1
-  | stepRight p hp0 hfm hb _ hw ih => exact SymPath1.stepRight p hp0 hfm hb ih hw
-  | stepLeft p hp0 hfm hb _ hw ih => exact SymPath1.stepLeft p hp0 hfm hb ih hw
+  | stepRight p hp0 hfm hb _ hw ih => exact SameSymPath.stepRight p hp0 hfm hb ih hw
+  | stepLeft p hp0 hfm hb _ hw ih => exact SameSymPath.stepLeft p hp0 hfm hb ih hw
 
-theorem symPath1_symm {m q : Nat} {W : PWord m q} {sym : Sym q} {u v : Fin m}
-    (h : SymPath1 W sym u v) : SymPath1 W sym v u := by
+theorem symPath1_symm {m q : Nat} {W : MaskedWord m q} {sym : MaskedSym q} {u v : Fin m}
+    (h : SameSymPath W sym u v) : SameSymPath W sym v u := by
   induction h with
-  | refl hu => exact SymPath1.refl hu
+  | refl hu => exact SameSymPath.refl hu
   | @stepRight a p hp0 hfm hb _ hw ih =>
     have ha : W a = sym := (hfm a.val hb).trans hw
     have heq : (⟨(a.val + p) - p, by omega⟩ : Fin m) = a := Fin.ext (by dsimp; omega)
-    have hstep := SymPath1.stepLeft p hp0 hfm (u := ⟨a.val + p, hb⟩) (by dsimp; omega)
-      (SymPath1.refl hw) (by rw [heq]; exact ha)
+    have hstep := SameSymPath.stepLeft p hp0 hfm (u := ⟨a.val + p, hb⟩) (by dsimp; omega)
+      (SameSymPath.refl hw) (by rw [heq]; exact ha)
     rw [heq] at hstep
     exact symPath1_trans hstep ih
   | @stepLeft a p hp0 hfm hb _ hw ih =>
     have hidx : (⟨a.val - p + p, by omega⟩ : Fin m) = a := Fin.ext (by dsimp; omega)
     have ha : W a = sym := by
       have := hfm (a.val - p) (by omega); rw [hidx] at this; exact this.symm.trans hw
-    have hstep := SymPath1.stepRight p hp0 hfm (u := ⟨a.val - p, by omega⟩) (by dsimp; omega)
-      (SymPath1.refl hw) (by rw [hidx]; exact ha)
+    have hstep := SameSymPath.stepRight p hp0 hfm (u := ⟨a.val - p, by omega⟩) (by dsimp; omega)
+      (SameSymPath.refl hw) (by rw [hidx]; exact ha)
     rw [hidx] at hstep
     exact symPath1_trans hstep ih
 
-theorem symPath1_dst_eq {m q : Nat} {W : PWord m q} {sym : Sym q} {u v : Fin m}
-    (h : SymPath1 W sym u v) : W v = sym := by
+theorem symPath1_dst_eq {m q : Nat} {W : MaskedWord m q} {sym : MaskedSym q} {u v : Fin m}
+    (h : SameSymPath W sym u v) : W v = sym := by
   induction h with
   | refl hu => exact hu
   | stepRight _ _ _ _ _ hw _ => exact hw
   | stepLeft _ _ _ _ _ hw _ => exact hw
 
 /-- Reverse a single-word same-symbol path. -/
-theorem SymPath1.rev {m q : Nat} {W : PWord m q} {sym : Sym q} {u v : Fin m}
-    (h : SymPath1 W sym u v) :
-    SymPath1 W.reverse sym ⟨m - 1 - u.val, by omega⟩ ⟨m - 1 - v.val, by omega⟩ := by
+theorem SameSymPath.rev {m q : Nat} {W : MaskedWord m q} {sym : MaskedSym q} {u v : Fin m}
+    (h : SameSymPath W sym u v) :
+    SameSymPath W.reverse sym ⟨m - 1 - u.val, by omega⟩ ⟨m - 1 - v.val, by omega⟩ := by
   induction h with
   | refl hu =>
-    refine SymPath1.refl ?_
+    refine SameSymPath.refl ?_
     change W ⟨m - 1 - (m - 1 - u.val), _⟩ = sym
     rwa [show (⟨m - 1 - (m - 1 - u.val), by omega⟩ : Fin m) = u from Fin.ext (by dsimp; omega)]
   | @stepRight a p hp0 hfm hb _ hw ih =>
     have hidx : (⟨m - 1 - a.val - p, by omega⟩ : Fin m) = ⟨m - 1 - (a.val + p), by omega⟩ :=
       Fin.ext (by dsimp; omega)
-    have hstep := SymPath1.stepLeft p hp0 hfm.reverse (u := ⟨m - 1 - a.val, by omega⟩)
+    have hstep := SameSymPath.stepLeft p hp0 hfm.reverse (u := ⟨m - 1 - a.val, by omega⟩)
       (by dsimp; omega) ih (by
         change W ⟨m - 1 - (m - 1 - a.val - p), _⟩ = sym
         rwa [show (⟨m - 1 - (m - 1 - a.val - p), by omega⟩ : Fin m) = ⟨a.val + p, hb⟩ from
@@ -73,7 +73,7 @@ theorem SymPath1.rev {m q : Nat} {W : PWord m q} {sym : Sym q} {u v : Fin m}
   | @stepLeft a p hp0 hfm hb _ hw ih =>
     have hidx : (⟨m - 1 - a.val + p, by omega⟩ : Fin m) = ⟨m - 1 - (a.val - p), by omega⟩ :=
       Fin.ext (by dsimp; omega)
-    have hstep := SymPath1.stepRight p hp0 hfm.reverse (u := ⟨m - 1 - a.val, by omega⟩)
+    have hstep := SameSymPath.stepRight p hp0 hfm.reverse (u := ⟨m - 1 - a.val, by omega⟩)
       (by dsimp; omega) ih (by
         change W ⟨m - 1 - (m - 1 - a.val + p), _⟩ = sym
         rwa [show (⟨m - 1 - (m - 1 - a.val + p), by omega⟩ : Fin m) = ⟨a.val - p, by omega⟩ from
@@ -81,74 +81,74 @@ theorem SymPath1.rev {m q : Nat} {W : PWord m q} {sym : Sym q} {u v : Fin m}
     rwa [hidx] at hstep
 
 /-- Reverse a single-word reachability derivation. -/
-theorem Reach1.rev {m q dstar : Nat} {W : PWord m q} {u : Fin m}
-    (hr : Reach1 W dstar u) : Reach1 W.reverse dstar ⟨m - 1 - u.val, by omega⟩ := by
+theorem ShellReach1.rev {m q dstar : Nat} {W : MaskedWord m q} {u : Fin m}
+    (hr : ShellReach1 W dstar u) : ShellReach1 W.reverse dstar ⟨m - 1 - u.val, by omega⟩ := by
   induction hr with
   | shell a hnq hle =>
-    refine Reach1.shell _ ?_ (by rw [slotDist_reverse]; exact hle)
-    change W ⟨m - 1 - (m - 1 - a.val), _⟩ ≠ .qmark
+    refine ShellReach1.shell _ ?_ (by rw [posDist_reverse]; exact hle)
+    change W ⟨m - 1 - (m - 1 - a.val), _⟩ ≠ .hole
     rwa [show (⟨m - 1 - (m - 1 - a.val), by omega⟩ : Fin m) = a from Fin.ext (by dsimp; omega)]
   | stepRight a p hp0 hfm hb _ hnq ih =>
     have hidx : (⟨m - 1 - a.val - p, by omega⟩ : Fin m) = ⟨m - 1 - (a.val + p), by omega⟩ :=
       Fin.ext (by dsimp; omega)
-    have hstep := Reach1.stepLeft ⟨m - 1 - a.val, by omega⟩ p hp0 hfm.reverse (by dsimp; omega) ih (by
-      change W ⟨m - 1 - (m - 1 - a.val - p), _⟩ ≠ .qmark
+    have hstep := ShellReach1.stepLeft ⟨m - 1 - a.val, by omega⟩ p hp0 hfm.reverse (by dsimp; omega) ih (by
+      change W ⟨m - 1 - (m - 1 - a.val - p), _⟩ ≠ .hole
       rwa [show (⟨m - 1 - (m - 1 - a.val - p), by omega⟩ : Fin m) = ⟨a.val + p, hb⟩ from
         Fin.ext (by dsimp; omega)])
     rwa [hidx] at hstep
   | stepLeft a p hp0 hfm hb _ hnq ih =>
     have hidx : (⟨m - 1 - a.val + p, by omega⟩ : Fin m) = ⟨m - 1 - (a.val - p), by omega⟩ :=
       Fin.ext (by dsimp; omega)
-    have hstep := Reach1.stepRight ⟨m - 1 - a.val, by omega⟩ p hp0 hfm.reverse (by dsimp; omega) ih (by
-      change W ⟨m - 1 - (m - 1 - a.val + p), _⟩ ≠ .qmark
+    have hstep := ShellReach1.stepRight ⟨m - 1 - a.val, by omega⟩ p hp0 hfm.reverse (by dsimp; omega) ih (by
+      change W ⟨m - 1 - (m - 1 - a.val + p), _⟩ ≠ .hole
       rwa [show (⟨m - 1 - (m - 1 - a.val + p), by omega⟩ : Fin m) = ⟨a.val - p, by omega⟩ from
         Fin.ext (by dsimp; omega)])
     rwa [hidx] at hstep
 
-theorem HasMinStarDist1.rev {m q dstar : Nat} {W : PWord m q}
-    (hmin : HasMinStarDist1 W dstar) : HasMinStarDist1 W.reverse dstar :=
+theorem HasMinTargetDist1.rev {m q dstar : Nat} {W : MaskedWord m q}
+    (hmin : HasMinTargetDist1 W dstar) : HasMinTargetDist1 W.reverse dstar :=
   ⟨let ⟨u, hust, hud⟩ := hmin.1
    ⟨⟨m - 1 - u.val, by omega⟩, by
-     change W ⟨m - 1 - (m - 1 - u.val), _⟩ = .star
+     change W ⟨m - 1 - (m - 1 - u.val), _⟩ = .target
      rwa [show (⟨m - 1 - (m - 1 - u.val), by omega⟩ : Fin m) = u from Fin.ext (by dsimp; omega)],
-    by rw [slotDist_reverse]; exact hud⟩,
+    by rw [posDist_reverse]; exact hud⟩,
    fun u hu => by
      have := hmin.2 ⟨m - 1 - u.val, by omega⟩ hu
-     rwa [slotDist_reverse] at this⟩
+     rwa [posDist_reverse] at this⟩
 
 /-- Single-word `*`-connectivity in `G_{F(X)}`. -/
-abbrev StarConn1 {m q : Nat} (X : PWord m q) : Fin m → Fin m → Prop :=
-  SymPath1 X .star
+abbrev TargetConn1 {m q : Nat} (X : MaskedWord m q) : Fin m → Fin m → Prop :=
+  SameSymPath X .target
 
 /-- Single-word colour-`c` connectivity in `G_{F(X)}`. -/
-abbrev ColorConn1 {m q : Nat} (X : PWord m q) (c : Fin q) : Fin m → Fin m → Prop :=
-  SymPath1 X (.col c)
+abbrev ColorConn1 {m q : Nat} (X : MaskedWord m q) (c : Fin q) : Fin m → Fin m → Prop :=
+  SameSymPath X (.col c)
 
-theorem reach1_of_symPath1 {m q dstar : Nat} {W : PWord m q} {sym : Sym q} {u v : Fin m}
-    (hru : Reach1 W dstar u) (hnq : sym ≠ .qmark) (hp : SymPath1 W sym u v) :
-    Reach1 W dstar v := by
+theorem reach1_of_symPath1 {m q dstar : Nat} {W : MaskedWord m q} {sym : MaskedSym q} {u v : Fin m}
+    (hru : ShellReach1 W dstar u) (hnq : sym ≠ .hole) (hp : SameSymPath W sym u v) :
+    ShellReach1 W dstar v := by
   induction hp with
   | refl _ => exact hru
   | stepRight p hp0 hfm hb _ hw ih =>
-    exact Reach1.stepRight _ p hp0 hfm hb ih (by rw [hw]; exact hnq)
+    exact ShellReach1.stepRight _ p hp0 hfm hb ih (by rw [hw]; exact hnq)
   | stepLeft p hp0 hfm hb _ hw ih =>
-    exact Reach1.stepLeft _ p hp0 hfm hb ih (by rw [hw]; exact hnq)
+    exact ShellReach1.stepLeft _ p hp0 hfm hb ih (by rw [hw]; exact hnq)
 
-theorem starConn1_to_starConn {mX mY q : Nat} {X : PWord mX q} (Y : PWord mY q)
-    {i₁ i₂ : Fin mX} (hc : StarConn1 X i₁ i₂) :
-    StarConn X Y (.inl i₁) (.inl i₂) := by
+theorem starConn1_to_starConn {mX mY q : Nat} {X : MaskedWord mX q} (Y : MaskedWord mY q)
+    {i₁ i₂ : Fin mX} (hc : TargetConn1 X i₁ i₂) :
+    TargetConn X Y (.inl i₁) (.inl i₂) := by
   induction hc with
-  | refl hu => exact StarConn.refl (.inl i₁) hu
+  | refl hu => exact TargetConn.refl (.inl i₁) hu
   | @stepRight a p hp0 hfm hb _ hw ih =>
-    exact StarConn.step ih (Or.inl ⟨a, ⟨a.val + p, hb⟩, p, hp0, hfm, rfl, Or.inl ⟨rfl, rfl⟩⟩) hw
+    exact TargetConn.step ih (Or.inl ⟨a, ⟨a.val + p, hb⟩, p, hp0, hfm, rfl, Or.inl ⟨rfl, rfl⟩⟩) hw
   | @stepLeft a p hp0 hfm hb _ hw ih =>
-    exact StarConn.step ih
+    exact TargetConn.step ih
       (Or.inl ⟨⟨a.val - p, by omega⟩, a, p, hp0, hfm, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩) hw
 
-theorem symPath1_ne_of_deg0 {m q : Nat} {W : PWord m q} {sym : Sym q} {u v : Fin m}
-    (hdeg : ∀ p, 0 < p → FullMatch1 W p → ¬ (u.val + p < m) ∧ ¬ (p ≤ u.val))
-    (hp : SymPath1 W sym u v) : v = u := by
-  suffices ∀ {w : Fin m}, SymPath1 W sym v w → w = u → v = u from this (symPath1_symm hp) rfl
+theorem symPath1_ne_of_deg0 {m q : Nat} {W : MaskedWord m q} {sym : MaskedSym q} {u v : Fin m}
+    (hdeg : ∀ p, 0 < p → SelfOverlap W p → ¬ (u.val + p < m) ∧ ¬ (p ≤ u.val))
+    (hp : SameSymPath W sym u v) : v = u := by
+  suffices ∀ {w : Fin m}, SameSymPath W sym v w → w = u → v = u from this (symPath1_symm hp) rfl
   intro w hw hwu
   induction hw with
   | refl _ => exact hwu
@@ -159,10 +159,10 @@ theorem symPath1_ne_of_deg0 {m q : Nat} {W : PWord m q} {sym : Sym q} {u v : Fin
     have hv := congrArg Fin.val hwu; dsimp at hv
     exact False.elim ((hdeg p hp0 hfm).1 (by omega))
 
-theorem reach1_gt_dstar_not_deg0 {m q dstar : Nat} {W : PWord m q} {u : Fin m}
-    (hgt : dstar < slotDist m u)
-    (hdeg : ∀ p, 0 < p → FullMatch1 W p → ¬ (u.val + p < m) ∧ ¬ (p ≤ u.val)) :
-    ¬ Reach1 W dstar u := by
+theorem reach1_gt_dstar_not_deg0 {m q dstar : Nat} {W : MaskedWord m q} {u : Fin m}
+    (hgt : dstar < posDist m u)
+    (hdeg : ∀ p, 0 < p → SelfOverlap W p → ¬ (u.val + p < m) ∧ ¬ (p ≤ u.val)) :
+    ¬ ShellReach1 W dstar u := by
   intro hr
   cases hr with
   | shell _ _ hle => omega
@@ -171,19 +171,19 @@ theorem reach1_gt_dstar_not_deg0 {m q dstar : Nat} {W : PWord m q} {u : Fin m}
 
 /-! ### Border-Projection Lemmas (Fine–Wilf Lifting) -/
 
-theorem no_step_outside_dom {m p₀ m' q : Nat} {X : PWord m q}
+theorem no_step_outside_dom {m p₀ m' q : Nat} {X : MaskedWord m q}
     (hm' : m' = m - p₀)
-    (hmin_p : ∀ p, 0 < p → p < m → FullMatch1 X p → p₀ ≤ p)
+    (hmin_p : ∀ p, 0 < p → p < m → SelfOverlap X p → p₀ ≤ p)
     {u : Fin m} (hge : m' ≤ u.val) (hlt : u.val < p₀) :
-    ∀ p, 0 < p → FullMatch1 X p → ¬ (u.val + p < m) ∧ ¬ (p ≤ u.val) := by
+    ∀ p, 0 < p → SelfOverlap X p → ¬ (u.val + p < m) ∧ ¬ (p ≤ u.val) := by
   intro p hp0 hfm
   constructor <;> intro h <;> have := hmin_p p hp0 (by omega) hfm <;> omega
 
-private theorem symPath1_step_walk_right {m q p₀ : Nat} {B : PWord m q} {sym : Sym q}
-    (hp₀_pos : 0 < p₀) (hBfm : FullMatch1 B p₀) :
+private theorem symPath1_step_walk_right {m q p₀ : Nat} {B : MaskedWord m q} {sym : MaskedSym q}
+    (hp₀_pos : 0 < p₀) (hBfm : SelfOverlap B p₀) :
     ∀ (k x : Nat) (hx : x + k * p₀ < m) {x₀ : Fin m},
-      SymPath1 B sym x₀ ⟨x, by omega⟩ →
-      SymPath1 B sym x₀ ⟨x + k * p₀, hx⟩ := by
+      SameSymPath B sym x₀ ⟨x, by omega⟩ →
+      SameSymPath B sym x₀ ⟨x + k * p₀, hx⟩ := by
   intro k
   induction k with
   | zero => intro x hx x₀ hx₀; simpa using hx₀
@@ -194,29 +194,29 @@ private theorem symPath1_step_walk_right {m q p₀ : Nat} {B : PWord m q} {sym :
     have hprev := ih x (by omega) hx₀
     have hsym_next : B ⟨x + k * p₀ + p₀, hx_add⟩ = sym :=
       (hBfm (x + k * p₀) hx_add).symm.trans (symPath1_dst_eq hprev)
-    have hstep := SymPath1.stepRight (u := ⟨x + k * p₀, by omega⟩) p₀ hp₀_pos hBfm hx_add hprev hsym_next
+    have hstep := SameSymPath.stepRight (u := ⟨x + k * p₀, by omega⟩) p₀ hp₀_pos hBfm hx_add hprev hsym_next
     rwa [show (⟨x + (k + 1) * p₀, hx⟩ : Fin m) = ⟨x + k * p₀ + p₀, hx_add⟩ from
       Fin.ext (by dsimp; rw [hk_add]; omega)]
 
-private theorem border_proj_stepRight {m p₀ m' q : Nat} {X : PWord m q}
-    (hp₀_pos : 0 < p₀) (hp₀_lt : p₀ < m) (hp₀ : FullMatch1 X p₀)
-    (hmin_p : ∀ p, 0 < p → p < m → FullMatch1 X p → p₀ ≤ p)
+private theorem border_proj_stepRight {m p₀ m' q : Nat} {X : MaskedWord m q}
+    (hp₀_pos : 0 < p₀) (hp₀_lt : p₀ < m) (hp₀ : SelfOverlap X p₀)
+    (hmin_p : ∀ p, 0 < p → p < m → SelfOverlap X p → p₀ ≤ p)
     (hm' : m' = m - p₀) :
-    let B : PWord m' q := fun i => X ⟨i.val, by omega⟩
+    let B : MaskedWord m' q := fun i => X ⟨i.val, by omega⟩
     let pi : (w : Fin m) → (w.val < m' ∨ p₀ ≤ w.val) → Fin m' :=
       fun w _ => ⟨if w.val < m' then w.val else w.val - p₀, by split <;> omega⟩
-    ∀ {sym : Sym q} {b : Fin m} {p : Nat} (_hp0 : 0 < p) (_hfm : FullMatch1 X p) (hb : b.val + p < m)
+    ∀ {sym : MaskedSym q} {b : Fin m} {p : Nat} (_hp0 : 0 < p) (_hfm : SelfOverlap X p) (hb : b.val + p < m)
       (hb_ok : b.val < m' ∨ p₀ ≤ b.val) (hsum_ok : b.val + p < m' ∨ p₀ ≤ b.val + p),
-      X b = sym → SymPath1 B sym (pi b hb_ok) (pi ⟨b.val + p, hb⟩ hsum_ok) := by
+      X b = sym → SameSymPath B sym (pi b hb_ok) (pi ⟨b.val + p, hb⟩ hsum_ok) := by
   intro B pi sym b p hp0 hfm hb hb_ok hsum_ok hbs
-  have hBfm : FullMatch1 B p₀ := fun j hj => hp₀ j (by omega)
+  have hBfm : SelfOverlap B p₀ := fun j hj => hp₀ j (by omega)
   have hpi_eq : ∀ (w : Fin m) (hw : w.val < m' ∨ p₀ ≤ w.val), B (pi w hw) = X w := by
     intro w hw; dsimp [B, pi]; split
     · rfl
     · have heq := hp₀ (w.val - p₀) (by omega)
       rw [show (⟨(w.val - p₀) + p₀, by omega⟩ : Fin m) = w from Fin.ext (by dsimp; omega)] at heq
       exact heq
-  have hrefl : SymPath1 B sym (pi b hb_ok) (pi b hb_ok) := SymPath1.refl (by rw [hpi_eq b hb_ok]; exact hbs)
+  have hrefl : SameSymPath B sym (pi b hb_ok) (pi b hb_ok) := SameSymPath.refl (by rw [hpi_eq b hb_ok]; exact hbs)
   have hp_ge : p₀ ≤ p := hmin_p p hp0 (by omega) hfm
   have hb_lt : b.val < m' := by rcases hb_ok with h | h <;> omega
   have hpi_b : pi b hb_ok = ⟨b.val, hb_lt⟩ := Fin.ext (by dsimp [pi]; simp [hb_lt])
@@ -226,7 +226,7 @@ private theorem border_proj_stepRight {m p₀ m' q : Nat} {X : PWord m q}
       have hpi_s : pi ⟨b.val + p, hb⟩ hsum_ok = ⟨b.val + p₀, hbp₀⟩ :=
         Fin.ext (by dsimp [pi]; simp [hsum_lt]; omega)
       rw [hpi_s, hpi_b]; rw [hpi_b] at hrefl
-      exact SymPath1.stepRight p₀ hp₀_pos hBfm hbp₀ hrefl
+      exact SameSymPath.stepRight p₀ hp₀_pos hBfm hbp₀ hrefl
         (by rw [show B ⟨b.val + p₀, hbp₀⟩ = X b from (hBfm b.val hbp₀).symm.trans (by
           change X ⟨b.val, _⟩ = X b; rfl)]; exact hbs)
     · have hpi_s : pi ⟨b.val + p, hb⟩ hsum_ok = pi b hb_ok :=
@@ -255,7 +255,7 @@ private theorem border_proj_stepRight {m p₀ m' q : Nat} {X : PWord m q}
         rw [show pi ⟨b.val + p, hb⟩ hsum_ok = ⟨b.val + (k - 1) * p₀, by omega⟩ from
           Fin.ext (by dsimp [pi]; simp [hsum_lt]; omega)]
         rw [hpi_b]; exact hw
-    · have hBfm_sub : FullMatch1 B (p - p₀) := by
+    · have hBfm_sub : SelfOverlap B (p - p₀) := by
         intro j hj
         have heq1 := hfm j (by omega)
         have heq2 := hp₀ (j + (p - p₀)) (by omega)
@@ -267,18 +267,18 @@ private theorem border_proj_stepRight {m p₀ m' q : Nat} {X : PWord m q}
       rw [show pi ⟨b.val + p, hb⟩ hsum_ok = ⟨b.val + (p - p₀), hsum_s⟩ from
         Fin.ext (by dsimp [pi]; simp [show ¬(b.val + p < m') by omega]; omega)]
       rw [hpi_b]
-      exact SymPath1.stepRight (p - p₀) (by omega) hBfm_sub hsum_s hrefl
+      exact SameSymPath.stepRight (p - p₀) (by omega) hBfm_sub hsum_s hrefl
         ((hBfm_sub b.val hsum_s).symm.trans (by
           change X ⟨b.val, _⟩ = sym; exact hbs))
 
-theorem border_proj_symPath1 {m p₀ m' q : Nat} {X : PWord m q}
-    (hp₀_pos : 0 < p₀) (hp₀_lt : p₀ < m) (hp₀ : FullMatch1 X p₀)
-    (hmin_p : ∀ p, 0 < p → p < m → FullMatch1 X p → p₀ ≤ p)
+theorem border_proj_symPath1 {m p₀ m' q : Nat} {X : MaskedWord m q}
+    (hp₀_pos : 0 < p₀) (hp₀_lt : p₀ < m) (hp₀ : SelfOverlap X p₀)
+    (hmin_p : ∀ p, 0 < p → p < m → SelfOverlap X p → p₀ ≤ p)
     (hm' : m' = m - p₀) :
-    let B : PWord m' q := fun i => X ⟨i.val, by omega⟩
-    ∀ {sym : Sym q} {u v : Fin m}, SymPath1 X sym u v →
+    let B : MaskedWord m' q := fun i => X ⟨i.val, by omega⟩
+    ∀ {sym : MaskedSym q} {u v : Fin m}, SameSymPath X sym u v →
       ∀ (hu_ok : u.val < m' ∨ p₀ ≤ u.val) (hv_ok : v.val < m' ∨ p₀ ≤ v.val),
-        SymPath1 B sym
+        SameSymPath B sym
           ⟨if u.val < m' then u.val else u.val - p₀, by split <;> omega⟩
           ⟨if v.val < m' then v.val else v.val - p₀, by split <;> omega⟩ := by
   intro B sym u v hp
@@ -291,7 +291,7 @@ theorem border_proj_symPath1 {m p₀ m' q : Nat} {X : PWord m q}
       exact heq
   induction hp with
   | refl ha =>
-    intro ha_ok _; exact SymPath1.refl (by rw [hpi_eq u ha_ok]; exact ha)
+    intro ha_ok _; exact SameSymPath.refl (by rw [hpi_eq u ha_ok]; exact ha)
   | @stepRight b p hp0 hfm hb _ hws ih =>
     intro ha_ok hsum_ok
     have hb_ok : b.val < m' ∨ p₀ ≤ b.val := by
@@ -325,27 +325,27 @@ theorem border_proj_symPath1 {m p₀ m' q : Nat} {X : PWord m q}
     rw [hidx] at hstep
     exact symPath1_trans hpath_b (symPath1_symm hstep)
 
-theorem border_proj_symPath1_prefix {m p₀ m' q : Nat} {X : PWord m q}
-    (hp₀_pos : 0 < p₀) (hp₀_lt : p₀ < m) (hp₀ : FullMatch1 X p₀)
-    (hmin_p : ∀ p, 0 < p → p < m → FullMatch1 X p → p₀ ≤ p)
-    (hm' : m' = m - p₀) {sym : Sym q} {i₁ i₂ : Fin m'}
-    (hc : SymPath1 X sym ⟨i₁.val, by omega⟩ ⟨i₂.val, by omega⟩) :
-    SymPath1 (fun i : Fin m' => X ⟨i.val, by omega⟩) sym i₁ i₂ := by
+theorem border_proj_symPath1_prefix {m p₀ m' q : Nat} {X : MaskedWord m q}
+    (hp₀_pos : 0 < p₀) (hp₀_lt : p₀ < m) (hp₀ : SelfOverlap X p₀)
+    (hmin_p : ∀ p, 0 < p → p < m → SelfOverlap X p → p₀ ≤ p)
+    (hm' : m' = m - p₀) {sym : MaskedSym q} {i₁ i₂ : Fin m'}
+    (hc : SameSymPath X sym ⟨i₁.val, by omega⟩ ⟨i₂.val, by omega⟩) :
+    SameSymPath (fun i : Fin m' => X ⟨i.val, by omega⟩) sym i₁ i₂ := by
   have hbp := border_proj_symPath1 hp₀_pos hp₀_lt hp₀ hmin_p hm' hc (Or.inl i₁.isLt) (Or.inl i₂.isLt)
   rwa [show (⟨if i₁.val < m' then i₁.val else i₁.val - p₀, by split <;> omega⟩ : Fin m') = i₁ from
         Fin.ext (by simp [i₁.isLt]),
        show (⟨if i₂.val < m' then i₂.val else i₂.val - p₀, by split <;> omega⟩ : Fin m') = i₂ from
         Fin.ext (by simp [i₂.isLt])] at hbp
 
-private theorem reach1_to_symPath1 {m q dstar : Nat} {X : PWord m q} {u : Fin m}
-    (hr : Reach1 X dstar u) :
-    ∃ w : Fin m, X w ≠ .qmark ∧ slotDist m w ≤ dstar ∧ SymPath1 X (X u) w u := by
+private theorem reach1_to_symPath1 {m q dstar : Nat} {X : MaskedWord m q} {u : Fin m}
+    (hr : ShellReach1 X dstar u) :
+    ∃ w : Fin m, X w ≠ .hole ∧ posDist m w ≤ dstar ∧ SameSymPath X (X u) w u := by
   induction hr with
-  | shell a hnq hle => exact ⟨a, hnq, hle, SymPath1.refl rfl⟩
+  | shell a hnq hle => exact ⟨a, hnq, hle, SameSymPath.refl rfl⟩
   | @stepRight a p hp0 hfm hb _ _ ih =>
     rcases ih with ⟨w, hwnq, hwle, hpath⟩
     rw [hfm a.val hb] at hpath
-    exact ⟨w, hwnq, hwle, SymPath1.stepRight p hp0 hfm hb hpath rfl⟩
+    exact ⟨w, hwnq, hwle, SameSymPath.stepRight p hp0 hfm hb hpath rfl⟩
   | @stepLeft a p hp0 hfm hb _ _ ih =>
     rcases ih with ⟨w, hwnq, hwle, hpath⟩
     have ha_eq : X a = X ⟨a.val - p, by omega⟩ := by
@@ -353,17 +353,17 @@ private theorem reach1_to_symPath1 {m q dstar : Nat} {X : PWord m q} {u : Fin m}
       rw [show (⟨a.val - p + p, by omega⟩ : Fin m) = a from Fin.ext (by dsimp; omega)] at heq
       exact heq.symm
     rw [ha_eq] at hpath
-    exact ⟨w, hwnq, hwle, SymPath1.stepLeft p hp0 hfm hb hpath rfl⟩
+    exact ⟨w, hwnq, hwle, SameSymPath.stepLeft p hp0 hfm hb hpath rfl⟩
 
-theorem border_proj_reach1_prefix {m p₀ m' q dstar : Nat} {X : PWord m q}
-    (hp₀_pos : 0 < p₀) (hp₀_lt : p₀ < m) (hp₀ : FullMatch1 X p₀)
-    (hmin_p : ∀ p, 0 < p → p < m → FullMatch1 X p → p₀ ≤ p)
+theorem border_proj_reach1_prefix {m p₀ m' q dstar : Nat} {X : MaskedWord m q}
+    (hp₀_pos : 0 < p₀) (hp₀_lt : p₀ < m) (hp₀ : SelfOverlap X p₀)
+    (hmin_p : ∀ p, 0 < p → p < m → SelfOverlap X p → p₀ ≤ p)
     (hm' : m' = m - p₀) (hmd : dstar + 2 ≤ m')
-    {i : Fin m'} (hr : Reach1 X dstar ⟨i.val, by omega⟩) :
-    Reach1 (fun j : Fin m' => X ⟨j.val, by omega⟩) dstar i := by
-  let B : PWord m' q := fun j => X ⟨j.val, by omega⟩
+    {i : Fin m'} (hr : ShellReach1 X dstar ⟨i.val, by omega⟩) :
+    ShellReach1 (fun j : Fin m' => X ⟨j.val, by omega⟩) dstar i := by
+  let B : MaskedWord m' q := fun j => X ⟨j.val, by omega⟩
   rcases reach1_to_symPath1 hr with ⟨w, hwnq, hwle, hpath⟩
-  have hw_ok : w.val < m' ∨ p₀ ≤ w.val := by dsimp [slotDist] at hwle; omega
+  have hw_ok : w.val < m' ∨ p₀ ≤ w.val := by dsimp [posDist] at hwle; omega
   have hpB := border_proj_symPath1 hp₀_pos hp₀_lt hp₀ hmin_p hm' hpath hw_ok (Or.inl i.isLt)
   rw [show (⟨if i.val < m' then i.val else i.val - p₀, by split <;> omega⟩ : Fin m') = i from
     Fin.ext (by simp [i.isLt])] at hpB
@@ -373,53 +373,53 @@ theorem border_proj_reach1_prefix {m p₀ m' q dstar : Nat} {X : PWord m q}
     · have heq := hp₀ (w.val - p₀) (by omega)
       rw [show (⟨(w.val - p₀) + p₀, by omega⟩ : Fin m) = w from Fin.ext (by dsimp; omega)] at heq
       exact heq
-  have hB_shell : Reach1 B dstar ⟨if w.val < m' then w.val else w.val - p₀, by split <;> omega⟩ :=
-    Reach1.shell _ (by rw [hwB]; exact hwnq) (by split <;> (dsimp [slotDist] at hwle ⊢; omega))
-  have hsym_nq : X ⟨i.val, by omega⟩ ≠ .qmark := fun hq =>
+  have hB_shell : ShellReach1 B dstar ⟨if w.val < m' then w.val else w.val - p₀, by split <;> omega⟩ :=
+    ShellReach1.shell _ (by rw [hwB]; exact hwnq) (by split <;> (dsimp [posDist] at hwle ⊢; omega))
+  have hsym_nq : X ⟨i.val, by omega⟩ ≠ .hole := fun hq =>
     hwnq (by have := symPath1_dst_eq (symPath1_symm hpath); rwa [hq] at this)
   exact reach1_of_symPath1 hB_shell hsym_nq hpB
 
-theorem border_preserves_hasMinStarDist1 {m p₀ m' q dstar : Nat} {X : PWord m q}
-    (hp₀ : FullMatch1 X p₀) (hm' : m' = m - p₀)
+theorem border_preserves_hasMinStarDist1 {m p₀ m' q dstar : Nat} {X : MaskedWord m q}
+    (hp₀ : SelfOverlap X p₀) (hm' : m' = m - p₀)
     (hmd : 2 * dstar + 1 ≤ m') (hpd : p₀ ≤ m - dstar - 2)
-    (hmin : HasMinStarDist1 X dstar) :
-    HasMinStarDist1 (fun i : Fin m' => X ⟨i.val, by omega⟩) dstar := by
-  let B : PWord m' q := fun i => X ⟨i.val, by omega⟩
+    (hmin : HasMinTargetDist1 X dstar) :
+    HasMinTargetDist1 (fun i : Fin m' => X ⟨i.val, by omega⟩) dstar := by
+  let B : MaskedWord m' q := fun i => X ⟨i.val, by omega⟩
   constructor
   · rcases hmin.1 with ⟨u, hust, hud⟩
-    have hcases : u.val = dstar ∨ u.val = m - 1 - dstar := by dsimp [slotDist] at hud; omega
+    have hcases : u.val = dstar ∨ u.val = m - 1 - dstar := by dsimp [posDist] at hud; omega
     rcases hcases with huL | huR
     · exact ⟨⟨dstar, by omega⟩,
-        by change X ⟨dstar, _⟩ = .star; rw [show (⟨dstar, by omega⟩ : Fin m) = u from Fin.ext huL.symm]; exact hust,
-        by dsimp [slotDist]; omega⟩
-    · refine ⟨⟨u.val - p₀, by omega⟩, ?_, by dsimp [slotDist]; omega⟩
+        by change X ⟨dstar, _⟩ = .target; rw [show (⟨dstar, by omega⟩ : Fin m) = u from Fin.ext huL.symm]; exact hust,
+        by dsimp [posDist]; omega⟩
+    · refine ⟨⟨u.val - p₀, by omega⟩, ?_, by dsimp [posDist]; omega⟩
       have heq := hp₀ (u.val - p₀) (by omega)
       rw [show (⟨(u.val - p₀) + p₀, by omega⟩ : Fin m) = u from Fin.ext (by dsimp; omega)] at heq
-      change X ⟨u.val - p₀, _⟩ = .star; rw [heq]; exact hust
+      change X ⟨u.val - p₀, _⟩ = .target; rw [heq]; exact hust
   · intro v hv
     have hd1 := hmin.2 ⟨v.val, by omega⟩ hv
     have heq := hp₀ v.val (by omega); dsimp [B] at hv; rw [hv] at heq
     have hd2 := hmin.2 ⟨v.val + p₀, by omega⟩ heq.symm
-    dsimp [slotDist] at hd1 hd2 ⊢; omega
+    dsimp [posDist] at hd1 hd2 ⊢; omega
 
-theorem min_period_len_ge {m q dstar p : Nat} {X : PWord m q}
-    (hmin : HasMinStarDist1 X dstar) (hp_lt : p < m - dstar - 1) (hfm : FullMatch1 X p) :
+theorem min_period_len_ge {m q dstar p : Nat} {X : MaskedWord m q}
+    (hmin : HasMinTargetDist1 X dstar) (hp_lt : p < m - dstar - 1) (hfm : SelfOverlap X p) :
     2 * dstar + 1 ≤ m - p :=
   Classical.byContradiction fun hlt => by
     rcases hmin.1 with ⟨u, hust, hud⟩
-    have hcases : u.val = dstar ∨ u.val = m - 1 - dstar := by dsimp [slotDist] at hud; omega
+    have hcases : u.val = dstar ∨ u.val = m - 1 - dstar := by dsimp [posDist] at hud; omega
     rcases hcases with huL | huR
     · have hright := hfm u.val (by omega); rw [hust] at hright
-      have hd := hmin.2 ⟨u.val + p, by omega⟩ hright.symm; dsimp [slotDist] at hd; omega
+      have hd := hmin.2 ⟨u.val + p, by omega⟩ hright.symm; dsimp [posDist] at hd; omega
     · have hleft := hfm (u.val - p) (by omega)
       rw [show (⟨(u.val - p) + p, by omega⟩ : Fin m) = u from Fin.ext (by dsimp; omega), hust] at hleft
-      have hd := hmin.2 ⟨u.val - p, by omega⟩ hleft; dsimp [slotDist] at hd; omega
+      have hd := hmin.2 ⟨u.val - p, by omega⟩ hleft; dsimp [posDist] at hd; omega
 
-theorem fullMatch1_min_exists {m q : Nat} {X : PWord m q}
-    (hex : ∃ p, 0 < p ∧ p < m ∧ FullMatch1 X p) :
-    ∃ p₀, 0 < p₀ ∧ p₀ < m ∧ FullMatch1 X p₀ ∧
-      ∀ p, 0 < p → p < m → FullMatch1 X p → p₀ ≤ p := by
-  rcases exists_min_nat (P := fun p => 0 < p ∧ p < m ∧ FullMatch1 X p) hex with
+theorem fullMatch1_min_exists {m q : Nat} {X : MaskedWord m q}
+    (hex : ∃ p, 0 < p ∧ p < m ∧ SelfOverlap X p) :
+    ∃ p₀, 0 < p₀ ∧ p₀ < m ∧ SelfOverlap X p₀ ∧
+      ∀ p, 0 < p → p < m → SelfOverlap X p → p₀ ≤ p := by
+  rcases exists_min_nat (P := fun p => 0 < p ∧ p < m ∧ SelfOverlap X p) hex with
     ⟨p₀, ⟨hp0, hpm, hfm⟩, hmin⟩
   exact ⟨p₀, hp0, hpm, hfm, fun p h1 h2 h3 => hmin p ⟨h1, h2, h3⟩⟩
 

@@ -1,47 +1,47 @@
 /-
-  General two-sided rectangular multi-star reduction (`|S| ≥ 3`):
+  General two-sided arbitrary-length multi-target reduction (`|S| ≥ 3`):
 
-    Part 1: Shared projection, soft-cross, gap-bridge, and `SoftRectInv` helpers
-            (`softRectInv_to_inv_or_false`).
-    Part 2: Contraction `R4_SimSplice` (`rect_r4_sim_splice_contract`) and `r4Y'`
+    Part 1: Shared projection, soft-cross, gap-bridge, and `SoftTwoSidedInv` helpers
+            (`softTwoSidedInv_to_inv_or_false`).
+    Part 2: Contraction `SimultaneousPeriodTrigger` (`simultaneous_period_contract`) and `r4Y'`
             transfer infrastructure.
 
   Zero external dependencies (Lean 4 core only), zero `sorry`, zero `axiom`.
 -/
-import WordOverlapProofs.Pair.TwoSidedMultiDefs
+import WordOverlapProofs.Pair.MultiTargetDefs
 
 namespace WordOverlapProofs.Pair
 
-/-! ### Part 1: Shared Infrastructure and `SoftRectInv` -/
+/-! ### Part 1: Shared Infrastructure and `SoftTwoSidedInv` -/
 
-def SoftFullMatchCross {mX mY q : Nat} (X : PWord mX q) (Y : PWord mY q) (delta : Int) : Prop :=
+def SoftCrossOverlap {mX mY q : Nat} (X : MaskedWord mX q) (Y : MaskedWord mY q) (delta : Int) : Prop :=
   ∀ (x : Nat) (hx : x < mX) (y : Nat) (hy : y < mY),
     (x : Int) - delta = (y : Int) → X ⟨x, hx⟩ = Y ⟨y, hy⟩
 
-def SoftEdge {mX mY q : Nat} (X : PWord mX q) (Y : PWord mY q) (u v : VSlot mX mY) : Prop :=
-  (∃ (i₁ i₂ : Fin mX) (p : Nat), 0 < p ∧ FullMatch1 X p ∧ i₂.val = i₁.val + p ∧
+def SoftOverlapEdge {mX mY q : Nat} (X : MaskedWord mX q) (Y : MaskedWord mY q) (u v : PairPos mX mY) : Prop :=
+  (∃ (i₁ i₂ : Fin mX) (p : Nat), 0 < p ∧ SelfOverlap X p ∧ i₂.val = i₁.val + p ∧
     ((u = .inl i₁ ∧ v = .inl i₂) ∨ (u = .inl i₂ ∧ v = .inl i₁))) ∨
-  (∃ (j₁ j₂ : Fin mY) (p : Nat), 0 < p ∧ FullMatch1 Y p ∧ j₂.val = j₁.val + p ∧
+  (∃ (j₁ j₂ : Fin mY) (p : Nat), 0 < p ∧ SelfOverlap Y p ∧ j₂.val = j₁.val + p ∧
     ((u = .inr j₁ ∧ v = .inr j₂) ∨ (u = .inr j₂ ∧ v = .inr j₁))) ∨
-  (∃ (i : Fin mX) (j : Fin mY) (delta : Int), SoftFullMatchCross X Y delta ∧
+  (∃ (i : Fin mX) (j : Fin mY) (delta : Int), SoftCrossOverlap X Y delta ∧
     (i.val : Int) - delta = (j.val : Int) ∧
     ((u = .inl i ∧ v = .inr j) ∨ (u = .inr j ∧ v = .inl i)))
 
-inductive SoftReach2 {mX mY q : Nat} (X : PWord mX q) (Y : PWord mY q) (dstar : Nat) :
-    VSlot mX mY → Prop where
-  | shell (u : VSlot mX mY) : pairAt X Y u ≠ .qmark → vslotDist2 mX mY u ≤ dstar →
-      SoftReach2 X Y dstar u
-  | step (u v : VSlot mX mY) : SoftReach2 X Y dstar u → SoftEdge X Y u v →
-      pairAt X Y v ≠ .qmark → SoftReach2 X Y dstar v
+inductive SoftShellReach2 {mX mY q : Nat} (X : MaskedWord mX q) (Y : MaskedWord mY q) (dstar : Nat) :
+    PairPos mX mY → Prop where
+  | shell (u : PairPos mX mY) : pairAt X Y u ≠ .hole → pairPosDist mX mY u ≤ dstar →
+      SoftShellReach2 X Y dstar u
+  | step (u v : PairPos mX mY) : SoftShellReach2 X Y dstar u → SoftOverlapEdge X Y u v →
+      pairAt X Y v ≠ .hole → SoftShellReach2 X Y dstar v
 
-inductive SoftStarConn {mX mY q : Nat} (X : PWord mX q) (Y : PWord mY q) :
-    VSlot mX mY → VSlot mX mY → Prop where
-  | refl (u : VSlot mX mY) : pairAt X Y u = .star → SoftStarConn X Y u u
-  | step {u v w : VSlot mX mY} : SoftStarConn X Y u v → SoftEdge X Y v w →
-      pairAt X Y w = .star → SoftStarConn X Y u w
+inductive SoftTargetConn {mX mY q : Nat} (X : MaskedWord mX q) (Y : MaskedWord mY q) :
+    PairPos mX mY → PairPos mX mY → Prop where
+  | refl (u : PairPos mX mY) : pairAt X Y u = .target → SoftTargetConn X Y u u
+  | step {u v w : PairPos mX mY} : SoftTargetConn X Y u v → SoftOverlapEdge X Y v w →
+      pairAt X Y w = .target → SoftTargetConn X Y u w
 
-theorem softEdge_pairAt_eq {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
-    {u v : VSlot mX mY} (he : SoftEdge X Y u v) : pairAt X Y u = pairAt X Y v := by
+theorem softEdge_pairAt_eq {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+    {u v : PairPos mX mY} (he : SoftOverlapEdge X Y u v) : pairAt X Y u = pairAt X Y v := by
   rcases he with ⟨i₁, i₂, p, _, hfm, hi, hpair⟩ |
       ⟨j₁, j₂, p, _, hfm, hj, hpair⟩ |
       ⟨i, j, d, hfc, hrel, hpair⟩
@@ -60,187 +60,187 @@ theorem softEdge_pairAt_eq {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
     · exact h
     · exact h.symm
 
-theorem SoftEdge.symm {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
-    {u v : VSlot mX mY} (he : SoftEdge X Y u v) : SoftEdge X Y v u := by
+theorem SoftOverlapEdge.symm {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+    {u v : PairPos mX mY} (he : SoftOverlapEdge X Y u v) : SoftOverlapEdge X Y v u := by
   rcases he with ⟨i₁, i₂, p, hp0, hfm, hi, hp⟩ | ⟨j₁, j₂, p, hp0, hfm, hj, hp⟩ |
       ⟨i, j, d, hfc, hrel, hp⟩
   · exact Or.inl ⟨i₁, i₂, p, hp0, hfm, hi, hp.symm.imp And.symm And.symm⟩
   · exact Or.inr (Or.inl ⟨j₁, j₂, p, hp0, hfm, hj, hp.symm.imp And.symm And.symm⟩)
   · exact Or.inr (Or.inr ⟨i, j, d, hfc, hrel, hp.symm.imp And.symm And.symm⟩)
 
-inductive SoftPath {mX mY q : Nat} (X : PWord mX q) (Y : PWord mY q) :
-    VSlot mX mY → VSlot mX mY → Prop where
-  | refl (u : VSlot mX mY) : SoftPath X Y u u
-  | step {u v w : VSlot mX mY} : SoftPath X Y u v → SoftEdge X Y v w → SoftPath X Y u w
+inductive SoftOverlapPath {mX mY q : Nat} (X : MaskedWord mX q) (Y : MaskedWord mY q) :
+    PairPos mX mY → PairPos mX mY → Prop where
+  | refl (u : PairPos mX mY) : SoftOverlapPath X Y u u
+  | step {u v w : PairPos mX mY} : SoftOverlapPath X Y u v → SoftOverlapEdge X Y v w → SoftOverlapPath X Y u w
 
-theorem SoftPath.trans {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
-    {u v w : VSlot mX mY} (h1 : SoftPath X Y u v) (h2 : SoftPath X Y v w) :
-    SoftPath X Y u w := by
+theorem SoftOverlapPath.trans {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+    {u v w : PairPos mX mY} (h1 : SoftOverlapPath X Y u v) (h2 : SoftOverlapPath X Y v w) :
+    SoftOverlapPath X Y u w := by
   induction h2 with
   | refl => exact h1
-  | step _ he ih => exact SoftPath.step ih he
+  | step _ he ih => exact SoftOverlapPath.step ih he
 
-theorem SoftPath.single {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
-    {u v : VSlot mX mY} (he : SoftEdge X Y u v) : SoftPath X Y u v :=
-  SoftPath.step (SoftPath.refl u) he
+theorem SoftOverlapPath.single {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+    {u v : PairPos mX mY} (he : SoftOverlapEdge X Y u v) : SoftOverlapPath X Y u v :=
+  SoftOverlapPath.step (SoftOverlapPath.refl u) he
 
-theorem SoftPath.symm {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
-    {u v : VSlot mX mY} (hp : SoftPath X Y u v) : SoftPath X Y v u := by
+theorem SoftOverlapPath.symm {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+    {u v : PairPos mX mY} (hp : SoftOverlapPath X Y u v) : SoftOverlapPath X Y v u := by
   induction hp with
-  | refl => exact SoftPath.refl _
-  | step _ he ih => exact (SoftPath.single he.symm).trans ih
+  | refl => exact SoftOverlapPath.refl _
+  | step _ he ih => exact (SoftOverlapPath.single he.symm).trans ih
 
-theorem SoftPath.elim {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
-    {P : VSlot mX mY → Prop} (hP : ∀ {u v}, P u → SoftEdge X Y u v → P v)
-    {u v : VSlot mX mY} (hp : SoftPath X Y u v) (hu : P u) : P v := by
+theorem SoftOverlapPath.elim {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+    {P : PairPos mX mY → Prop} (hP : ∀ {u v}, P u → SoftOverlapEdge X Y u v → P v)
+    {u v : PairPos mX mY} (hp : SoftOverlapPath X Y u v) (hu : P u) : P v := by
   induction hp with
   | refl => exact hu
   | step _ he ih => exact hP ih he
 
-theorem softPath_walk_X {mX mY q p : Nat} {X : PWord mX q} {Y : PWord mY q}
-    (hp0 : 0 < p) (hfm : FullMatch1 X p) (k a : Nat) (ha : a + k * p < mX) :
-    SoftPath X Y (.inl ⟨a, by omega⟩) (.inl ⟨a + k * p, ha⟩) := by
+theorem softPath_walk_X {mX mY q p : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+    (hp0 : 0 < p) (hfm : SelfOverlap X p) (k a : Nat) (ha : a + k * p < mX) :
+    SoftOverlapPath X Y (.inl ⟨a, by omega⟩) (.inl ⟨a + k * p, ha⟩) := by
   induction k with
-  | zero => simpa using SoftPath.refl _
+  | zero => simpa using SoftOverlapPath.refl _
   | succ k ih =>
     have hmul : (k + 1) * p = k * p + p := Nat.succ_mul k p
     exact (ih (by omega)).step (Or.inl ⟨⟨a + k * p, by omega⟩, ⟨a + (k + 1) * p, ha⟩, p, hp0, hfm,
       by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩)
 
-theorem softPath_walk_Y {mX mY q p : Nat} {X : PWord mX q} {Y : PWord mY q}
-    (hp0 : 0 < p) (hfm : FullMatch1 Y p) (k a : Nat) (ha : a + k * p < mY) :
-    SoftPath X Y (.inr ⟨a, by omega⟩) (.inr ⟨a + k * p, ha⟩) := by
+theorem softPath_walk_Y {mX mY q p : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+    (hp0 : 0 < p) (hfm : SelfOverlap Y p) (k a : Nat) (ha : a + k * p < mY) :
+    SoftOverlapPath X Y (.inr ⟨a, by omega⟩) (.inr ⟨a + k * p, ha⟩) := by
   induction k with
-  | zero => simpa using SoftPath.refl _
+  | zero => simpa using SoftOverlapPath.refl _
   | succ k ih =>
     have hmul : (k + 1) * p = k * p + p := Nat.succ_mul k p
     exact (ih (by omega)).step (Or.inr (Or.inl ⟨⟨a + k * p, by omega⟩, ⟨a + (k + 1) * p, ha⟩, p, hp0, hfm,
       by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩))
 
-theorem softReach2_step_of_softEdge {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
-    (hnq : ∀ u : VSlot mX mY, pairAt X Y u ≠ .qmark)
-    {u v : VSlot mX mY} (hr : SoftReach2 X Y dstar u) (he : SoftEdge X Y u v) :
-    SoftReach2 X Y dstar v :=
-  SoftReach2.step u v hr he (hnq v)
+theorem softReach2_step_of_softEdge {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+    (hnq : ∀ u : PairPos mX mY, pairAt X Y u ≠ .hole)
+    {u v : PairPos mX mY} (hr : SoftShellReach2 X Y dstar u) (he : SoftOverlapEdge X Y u v) :
+    SoftShellReach2 X Y dstar v :=
+  SoftShellReach2.step u v hr he (hnq v)
 
-theorem softStarConn_dst_star {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
-    {u v : VSlot mX mY} (hs : SoftStarConn X Y u v) : pairAt X Y v = .star := by
+theorem softStarConn_dst_star {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+    {u v : PairPos mX mY} (hs : SoftTargetConn X Y u v) : pairAt X Y v = .target := by
   induction hs with
   | refl h => exact h
   | step _ _ h => exact h
 
-theorem softStarConn_step_of_softEdge {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
-    {st u v : VSlot mX mY} (hs : SoftStarConn X Y st u) (he : SoftEdge X Y u v) :
-    SoftStarConn X Y st v :=
-  SoftStarConn.step hs he ((softEdge_pairAt_eq he).symm.trans (softStarConn_dst_star hs))
+theorem softStarConn_step_of_softEdge {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+    {st u v : PairPos mX mY} (hs : SoftTargetConn X Y st u) (he : SoftOverlapEdge X Y u v) :
+    SoftTargetConn X Y st v :=
+  SoftTargetConn.step hs he ((softEdge_pairAt_eq he).symm.trans (softStarConn_dst_star hs))
 
-theorem fullMatchEdge_to_softEdge {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
-    {u v : VSlot mX mY} (he : FullMatchEdge X Y u v) : SoftEdge X Y u v := by
+theorem fullMatchEdge_to_softEdge {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+    {u v : PairPos mX mY} (he : OverlapEdge X Y u v) : SoftOverlapEdge X Y u v := by
   rcases he with h1 | h2 | ⟨i, j, d, hfc, hrel, hp⟩
   · exact Or.inl h1
   · exact Or.inr (Or.inl h2)
   · exact Or.inr (Or.inr ⟨i, j, d, hfc.2, hrel, hp⟩)
 
-theorem reach2_to_softReach2 {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
-    {u : VSlot mX mY} (hr : Reach2 X Y dstar u) : SoftReach2 X Y dstar u := by
+theorem reach2_to_softReach2 {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+    {u : PairPos mX mY} (hr : ShellReach2 X Y dstar u) : SoftShellReach2 X Y dstar u := by
   induction hr with
-  | shell u hnq hle => exact SoftReach2.shell u hnq hle
-  | step u v _ hedge hnq ih => exact SoftReach2.step u v ih (fullMatchEdge_to_softEdge hedge) hnq
+  | shell u hnq hle => exact SoftShellReach2.shell u hnq hle
+  | step u v _ hedge hnq ih => exact SoftShellReach2.step u v ih (fullMatchEdge_to_softEdge hedge) hnq
 
-theorem starConn_to_softStarConn {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
-    {u v : VSlot mX mY} (hs : StarConn X Y u v) : SoftStarConn X Y u v := by
+theorem starConn_to_softStarConn {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+    {u v : PairPos mX mY} (hs : TargetConn X Y u v) : SoftTargetConn X Y u v := by
   induction hs with
-  | refl h => exact SoftStarConn.refl _ h
-  | step _ hedge hw ih => exact SoftStarConn.step ih (fullMatchEdge_to_softEdge hedge) hw
+  | refl h => exact SoftTargetConn.refl _ h
+  | step _ hedge hw ih => exact SoftTargetConn.step ih (fullMatchEdge_to_softEdge hedge) hw
 
-structure SoftRectInv {mX mY q : Nat} (X : PWord mX q) (Y : PWord mY q) (dstar : Nat)
+structure SoftTwoSidedInv {mX mY q : Nat} (X : MaskedWord mX q) (Y : MaskedWord mY q) (dstar : Nat)
     (c₀ c₁ c₂ c₃ : Fin q) : Prop where
   hd1 : 1 ≤ dstar
   hmX : 2 * dstar + 1 ≤ mX
   hmY : 2 * dstar + 1 ≤ mY
-  hmin : HasMinStarDist2 X Y dstar
-  hnq : ∀ u : VSlot mX mY, pairAt X Y u ≠ .qmark
-  hstarX : ∃ i : Fin mX, X i = .star
-  hstarY : ∃ j : Fin mY, Y j = .star
-  hsconn : ∀ u v : VSlot mX mY, pairAt X Y u = .star → pairAt X Y v = .star → SoftStarConn X Y u v
+  hmin : HasMinTargetDist X Y dstar
+  hnq : ∀ u : PairPos mX mY, pairAt X Y u ≠ .hole
+  hstarX : ∃ i : Fin mX, X i = .target
+  hstarY : ∃ j : Fin mY, Y j = .target
+  hsconn : ∀ u v : PairPos mX mY, pairAt X Y u = .target → pairAt X Y v = .target → SoftTargetConn X Y u v
   h01 : c₀ ≠ c₁
   h02 : c₀ ≠ c₂
   h03 : c₀ ≠ c₃
   h12 : c₁ ≠ c₂
   h13 : c₁ ≠ c₃
   h23 : c₂ ≠ c₃
-  hreach : ∀ u : VSlot mX mY,
+  hreach : ∀ u : PairPos mX mY,
     (pairAt X Y u = .col c₀ ∨ pairAt X Y u = .col c₁ ∨
      pairAt X Y u = .col c₂ ∨ pairAt X Y u = .col c₃) →
-    SoftReach2 X Y dstar u
-  hb0 : Blocks2 X Y c₀
-  hb1 : Blocks2 X Y c₁
-  hb2 : Blocks2 X Y c₂
-  hb3 : Blocks2 X Y c₃
+    SoftShellReach2 X Y dstar u
+  hb0 : Blocks X Y c₀
+  hb1 : Blocks X Y c₁
+  hb2 : Blocks X Y c₂
+  hb3 : Blocks X Y c₃
 
-private theorem softFullMatchCross_to_strict {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
+private theorem softFullMatchCross_to_strict {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     (hne : ∀ heq : mX = mY, (fun i : Fin mY => X ⟨i.val, by rw [heq]; exact i.isLt⟩) ≠ Y)
-    {delta : Int} (h : SoftFullMatchCross X Y delta) :
-    FullMatchCross X Y delta := by
+    {delta : Int} (h : SoftCrossOverlap X Y delta) :
+    CrossOverlap X Y delta := by
   refine ⟨fun heq hd0 => ?_, h⟩
   subst heq; subst hd0
   apply hne rfl
   funext i
   exact h i.val i.isLt i.val i.isLt (by omega)
 
-private theorem softEdge_to_strict {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
+private theorem softEdge_to_strict {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     (hne : ∀ heq : mX = mY, (fun i : Fin mY => X ⟨i.val, by rw [heq]; exact i.isLt⟩) ≠ Y)
-    {u v : VSlot mX mY} (he : SoftEdge X Y u v) : FullMatchEdge X Y u v := by
+    {u v : PairPos mX mY} (he : SoftOverlapEdge X Y u v) : OverlapEdge X Y u v := by
   rcases he with ⟨i₁, i₂, p, hp0, hfm, hi, hp⟩ | ⟨j₁, j₂, p, hp0, hfm, hj, hp⟩ |
       ⟨i, j, d, hfc, hrel, hp⟩
   · exact Or.inl ⟨i₁, i₂, p, hp0, hfm, hi, hp⟩
   · exact Or.inr (Or.inl ⟨j₁, j₂, p, hp0, hfm, hj, hp⟩)
   · exact Or.inr (Or.inr ⟨i, j, d, softFullMatchCross_to_strict hne hfc, hrel, hp⟩)
 
-private theorem softReach2_to_strict {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
+private theorem softReach2_to_strict {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     (hne : ∀ heq : mX = mY, (fun i : Fin mY => X ⟨i.val, by rw [heq]; exact i.isLt⟩) ≠ Y)
-    {u : VSlot mX mY} (hr : SoftReach2 X Y dstar u) : Reach2 X Y dstar u := by
+    {u : PairPos mX mY} (hr : SoftShellReach2 X Y dstar u) : ShellReach2 X Y dstar u := by
   induction hr with
-  | shell u hnq hle => exact Reach2.shell u hnq hle
-  | step u v _ hedge hnq ih => exact Reach2.step u v ih (softEdge_to_strict hne hedge) hnq
+  | shell u hnq hle => exact ShellReach2.shell u hnq hle
+  | step u v _ hedge hnq ih => exact ShellReach2.step u v ih (softEdge_to_strict hne hedge) hnq
 
-private theorem softStarConn_to_strict {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
+private theorem softStarConn_to_strict {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     (hne : ∀ heq : mX = mY, (fun i : Fin mY => X ⟨i.val, by rw [heq]; exact i.isLt⟩) ≠ Y)
-    {u v : VSlot mX mY} (hs : SoftStarConn X Y u v) : StarConn X Y u v := by
+    {u v : PairPos mX mY} (hs : SoftTargetConn X Y u v) : TargetConn X Y u v := by
   induction hs with
-  | refl h => exact StarConn.refl _ h
-  | step _ hedge hw ih => exact StarConn.step ih (softEdge_to_strict hne hedge) hw
+  | refl h => exact TargetConn.refl _ h
+  | step _ hedge hw ih => exact TargetConn.step ih (softEdge_to_strict hne hedge) hw
 
-private theorem soft_eq_words_false {m q dstar : Nat} {W : PWord m q} {c₀ c₁ c₂ c₃ : Fin q}
+private theorem soft_eq_words_false {m q dstar : Nat} {W : MaskedWord m q} {c₀ c₁ c₂ c₃ : Fin q}
     (hd1 : 1 ≤ dstar) (hm : 2 * dstar + 1 ≤ m)
-    (hmin : HasMinStarDist2 W W dstar)
-    (hnq : ∀ u : VSlot m m, pairAt W W u ≠ .qmark)
-    (hsconn : ∀ u v : VSlot m m, pairAt W W u = .star → pairAt W W v = .star → SoftStarConn W W u v)
+    (hmin : HasMinTargetDist W W dstar)
+    (hnq : ∀ u : PairPos m m, pairAt W W u ≠ .hole)
+    (hsconn : ∀ u v : PairPos m m, pairAt W W u = .target → pairAt W W v = .target → SoftTargetConn W W u v)
     (h01 : c₀ ≠ c₁) (h02 : c₀ ≠ c₂) (h03 : c₀ ≠ c₃)
     (h12 : c₁ ≠ c₂) (h13 : c₁ ≠ c₃) (h23 : c₂ ≠ c₃)
-    (hreach : ∀ u : VSlot m m,
+    (hreach : ∀ u : PairPos m m,
       (pairAt W W u = .col c₀ ∨ pairAt W W u = .col c₁ ∨
        pairAt W W u = .col c₂ ∨ pairAt W W u = .col c₃) →
-      SoftReach2 W W dstar u)
-    (hb0 : Blocks2 W W c₀) (hb1 : Blocks2 W W c₁)
-    (hb2 : Blocks2 W W c₂) (hb3 : Blocks2 W W c₃) : False := by
-  have hmin1 : HasMinStarDist1 W dstar := by
+      SoftShellReach2 W W dstar u)
+    (hb0 : Blocks W W c₀) (hb1 : Blocks W W c₁)
+    (hb2 : Blocks W W c₂) (hb3 : Blocks W W c₃) : False := by
+  have hmin1 : HasMinTargetDist1 W dstar := by
     constructor
     · rcases hmin.1 with ⟨u, hust, hud⟩
       cases u with
       | inl i => exact ⟨i, hust, hud⟩
       | inr j => exact ⟨j, hust, hud⟩
     · intro i hi; exact hmin.2 (.inl i) hi
-  have hnq1 : ∀ i : Fin m, W i ≠ .qmark := fun i => hnq (.inl i)
-  let proj : VSlot m m → Fin m
+  have hnq1 : ∀ i : Fin m, W i ≠ .hole := fun i => hnq (.inl i)
+  let proj : PairPos m m → Fin m
     | .inl i => i
     | .inr j => j
-  have pair_proj : ∀ u : VSlot m m, W (proj u) = pairAt W W u := fun u => by cases u <;> rfl
-  have dist_proj : ∀ u : VSlot m m, slotDist m (proj u) = vslotDist2 m m u := fun u => by
+  have pair_proj : ∀ u : PairPos m m, W (proj u) = pairAt W W u := fun u => by cases u <;> rfl
+  have dist_proj : ∀ u : PairPos m m, posDist m (proj u) = pairPosDist m m u := fun u => by
     cases u <;> rfl
-  have edge_to_fm : ∀ {u v : VSlot m m}, SoftEdge W W u v →
+  have edge_to_fm : ∀ {u v : PairPos m m}, SoftOverlapEdge W W u v →
       proj u = proj v ∨
-      (∃ p : Nat, 0 < p ∧ FullMatch1 W p ∧
+      (∃ p : Nat, 0 < p ∧ SelfOverlap W p ∧
         ((proj v).val = (proj u).val + p ∨ (proj u).val = (proj v).val + p)) := by
     intro u v he
     rcases he with ⟨i₁, i₂, p, hp0, hfm, hi, hpair⟩ |
@@ -269,46 +269,46 @@ private theorem soft_eq_words_false {m q dstar : Nat} {W : PWord m q} {c₀ c₁
           · rcases hpair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
             · exact Or.inl (by dsimp [proj]; omega)
             · exact Or.inr (by dsimp [proj]; omega)
-  have hsconn1 : ∀ i j : Fin m, W i = .star → W j = .star → StarConn1 W i j := by
+  have hsconn1 : ∀ i j : Fin m, W i = .target → W j = .target → TargetConn1 W i j := by
     intro i j hi hj
-    have haux : ∀ {b : VSlot m m}, SoftStarConn W W (.inl i) b →
-        StarConn1 W i (proj b) := by
+    have haux : ∀ {b : PairPos m m}, SoftTargetConn W W (.inl i) b →
+        TargetConn1 W i (proj b) := by
       intro b hsc
       induction hsc with
-      | refl _ => exact SymPath1.refl hi
+      | refl _ => exact SameSymPath.refl hi
       | @step a b _ he hwb ih =>
         rcases edge_to_fm he with hpeq | ⟨p, hp0, hfm, hdir⟩
         · rwa [← hpeq]
-        · have hb_st : W (proj b) = .star := by rw [pair_proj]; exact hwb
+        · have hb_st : W (proj b) = .target := by rw [pair_proj]; exact hwb
           rcases hdir with hR | hL
           · have hbound : (proj a).val + p < m := by omega
             have hidx : (⟨(proj a).val + p, hbound⟩ : Fin m) = proj b := Fin.ext hR.symm
-            have hstep := SymPath1.stepRight p hp0 hfm hbound ih (by rw [hidx]; exact hb_st)
+            have hstep := SameSymPath.stepRight p hp0 hfm hbound ih (by rw [hidx]; exact hb_st)
             rwa [hidx] at hstep
           · have hbound : p ≤ (proj a).val := by omega
             have hidx : (⟨(proj a).val - p, by omega⟩ : Fin m) = proj b := Fin.ext (by dsimp; omega)
-            have hstep := SymPath1.stepLeft p hp0 hfm hbound ih (by rw [hidx]; exact hb_st)
+            have hstep := SameSymPath.stepLeft p hp0 hfm hbound ih (by rw [hidx]; exact hb_st)
             rwa [hidx] at hstep
     exact haux (hsconn (.inl i) (.inl j) hi hj)
   have hreach1 : ∀ u : Fin m,
-      (W u = .col c₀ ∨ W u = .col c₁ ∨ W u = .col c₂ ∨ W u = .col c₃) → Reach1 W dstar u := by
-    have haux : ∀ {v : VSlot m m}, SoftReach2 W W dstar v → Reach1 W dstar (proj v) := by
+      (W u = .col c₀ ∨ W u = .col c₁ ∨ W u = .col c₂ ∨ W u = .col c₃) → ShellReach1 W dstar u := by
+    have haux : ∀ {v : PairPos m m}, SoftShellReach2 W W dstar v → ShellReach1 W dstar (proj v) := by
       intro v hrv
       induction hrv with
       | shell u hnq_u hle =>
-        exact Reach1.shell (proj u) (by rw [pair_proj]; exact hnq_u) (by rw [dist_proj]; exact hle)
+        exact ShellReach1.shell (proj u) (by rw [pair_proj]; exact hnq_u) (by rw [dist_proj]; exact hle)
       | step a b _ he hnq_b ih =>
         rcases edge_to_fm he with hpeq | ⟨p, hp0, hfm, hdir⟩
         · rwa [← hpeq]
         · rcases hdir with hR | hL
           · have hbound : (proj a).val + p < m := by omega
-            have hstep := Reach1.stepRight (proj a) p hp0 hfm hbound ih (by
+            have hstep := ShellReach1.stepRight (proj a) p hp0 hfm hbound ih (by
               have hidx : (⟨(proj a).val + p, hbound⟩ : Fin m) = proj b := Fin.ext hR.symm
               rw [hidx, pair_proj]; exact hnq_b)
             have hidx : (⟨(proj a).val + p, hbound⟩ : Fin m) = proj b := Fin.ext hR.symm
             rwa [hidx] at hstep
           · have hbound : p ≤ (proj a).val := by omega
-            have hstep := Reach1.stepLeft (proj a) p hp0 hfm hbound ih (by
+            have hstep := ShellReach1.stepLeft (proj a) p hp0 hfm hbound ih (by
               have hidx : (⟨(proj a).val - p, by omega⟩ : Fin m) = proj b := Fin.ext (by dsimp; omega)
               rw [hidx, pair_proj]; exact hnq_b)
             have hidx : (⟨(proj a).val - p, by omega⟩ : Fin m) = proj b := Fin.ext (by dsimp; omega)
@@ -323,28 +323,28 @@ private theorem soft_eq_words_false {m q dstar : Nat} {W : PWord m q} {c₀ c₁
     h01 h02 h03 h12 h13 h23 hreach1 hbs0 hbs1 hbs2 hbs3
 
 /-- Close any square equal-words landing `X = Y` under the two-sided invariants. -/
-theorem rect_eq_words_false {m q dstar : Nat} {W : PWord m q} {c₀ c₁ c₂ c₃ : Fin q}
+theorem eq_words_false {m q dstar : Nat} {W : MaskedWord m q} {c₀ c₁ c₂ c₃ : Fin q}
     (hd1 : 1 ≤ dstar) (hm : 2 * dstar + 1 ≤ m)
-    (hmin : HasMinStarDist2 W W dstar)
-    (hnq : ∀ u : VSlot m m, pairAt W W u ≠ .qmark)
-    (hsconn : ∀ u v : VSlot m m, pairAt W W u = .star → pairAt W W v = .star → StarConn W W u v)
+    (hmin : HasMinTargetDist W W dstar)
+    (hnq : ∀ u : PairPos m m, pairAt W W u ≠ .hole)
+    (hsconn : ∀ u v : PairPos m m, pairAt W W u = .target → pairAt W W v = .target → TargetConn W W u v)
     (h01 : c₀ ≠ c₁) (h02 : c₀ ≠ c₂) (h03 : c₀ ≠ c₃)
     (h12 : c₁ ≠ c₂) (h13 : c₁ ≠ c₃) (h23 : c₂ ≠ c₃)
-    (hreach : ∀ u : VSlot m m,
+    (hreach : ∀ u : PairPos m m,
       (pairAt W W u = .col c₀ ∨ pairAt W W u = .col c₁ ∨
        pairAt W W u = .col c₂ ∨ pairAt W W u = .col c₃) →
-      Reach2 W W dstar u)
-    (hb0 : Blocks2 W W c₀) (hb1 : Blocks2 W W c₁)
-    (hb2 : Blocks2 W W c₂) (hb3 : Blocks2 W W c₃) : False :=
+      ShellReach2 W W dstar u)
+    (hb0 : Blocks W W c₀) (hb1 : Blocks W W c₁)
+    (hb2 : Blocks W W c₂) (hb3 : Blocks W W c₃) : False :=
   soft_eq_words_false hd1 hm hmin hnq
     (fun u v hu hv => starConn_to_softStarConn (hsconn u v hu hv))
     h01 h02 h03 h12 h13 h23
     (fun u hu => reach2_to_softReach2 (hreach u hu))
     hb0 hb1 hb2 hb3
 
-theorem softRectInv_to_inv_or_false {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
-    {c₀ c₁ c₂ c₃ : Fin q} (hs : SoftRectInv X Y dstar c₀ c₁ c₂ c₃) :
-    False ∨ RectTwoSidedInv X Y dstar c₀ c₁ c₂ c₃ := by
+theorem softTwoSidedInv_to_inv_or_false {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+    {c₀ c₁ c₂ c₃ : Fin q} (hs : SoftTwoSidedInv X Y dstar c₀ c₁ c₂ c₃) :
+    False ∨ TwoSidedInv X Y dstar c₀ c₁ c₂ c₃ := by
   by_cases hne : ∀ heq : mX = mY, (fun i : Fin mY => X ⟨i.val, by rw [heq]; exact i.isLt⟩) ≠ Y
   · right
     exact
@@ -384,11 +384,11 @@ theorem softRectInv_to_inv_or_false {mX mY q dstar : Nat} {X : PWord mX q} {Y : 
     exact soft_eq_words_false hs.hd1 hs.hmY hs.hmin hs.hnq hs.hsconn
       hs.h01 hs.h02 hs.h03 hs.h12 hs.h13 hs.h23 hs.hreach hs.hb0 hs.hb1 hs.hb2 hs.hb3
 
-theorem fullMatchCross_diff_region_makes_fmY {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
+theorem fullMatchCross_diff_region_makes_fmY {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     {d₁ d₂ : Int} (hd12 : d₁ < d₂)
-    (hc1 : FullMatchCross X Y d₁) (hc2 : FullMatchCross X Y d₂)
+    (hc1 : CrossOverlap X Y d₁) (hc2 : CrossOverlap X Y d₂)
     (hdiff : ¬ SameRegion mX mY d₁ d₂) :
-    FullMatch1 Y (d₂ - d₁).toNat := by
+    SelfOverlap Y (d₂ - d₁).toNat := by
   have hd2_0 : 0 ≤ d₂ := by
     apply Classical.byContradiction
     intro hlt
@@ -405,10 +405,10 @@ theorem fullMatchCross_diff_region_makes_fmY {mX mY q : Nat} {X : PWord mX q} {Y
   have h1 := hc1.2 i hi_lt (v + p) hv (by dsimp [i, p]; omega)
   exact h2.symm.trans h1
 
-theorem fullMatchCross_hitsGap_is_star {mX mY q dstar pX : Nat} {X : PWord mX q} {Y : PWord mY q}
-    (hXX : StarXXShift X dstar pX) (hstarY : ∃ j₀ : Fin mY, Y j₀ = .star)
-    {d : Int} (hfc : FullMatchCross X Y d) (hgap : HitsGap mX mY pX d) :
-    StarCrossShift X Y d := by
+theorem fullMatchCross_hitsGap_is_star {mX mY q dstar pX : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+    (hXX : TargetSelfShiftX X dstar pX) (hstarY : ∃ j₀ : Fin mY, Y j₀ = .target)
+    {d : Int} (hfc : CrossOverlap X Y d) (hgap : HitsGap mX mY pX d) :
+    TargetCrossShift X Y d := by
   rcases hXX with ⟨_, _, hfmX, i₀, hi0, hXi0⟩
   have hgap1 := hgap.1
   have hgap2 := hgap.2
@@ -425,25 +425,25 @@ theorem fullMatchCross_hitsGap_is_star {mX mY q dstar pX : Nat} {X : PWord mX q}
       exact ⟨hfc, ⟨i, hi_lt⟩, j₀, by dsimp [i]; omega, heq.trans hj₀, hj₀⟩
     · let j : Nat := ((i₀ + pX : Int) - d).toNat
       have hj_lt : j < mY := by dsimp [j]; omega
-      have hXip : X ⟨i₀ + pX, hi0⟩ = .star := (hfmX i₀ hi0).symm.trans hXi0
+      have hXip : X ⟨i₀ + pX, hi0⟩ = .target := (hfmX i₀ hi0).symm.trans hXi0
       have heq := hfc.2 (i₀ + pX) hi0 j hj_lt (by dsimp [j]; omega)
       exact ⟨hfc, ⟨i₀ + pX, hi0⟩, ⟨j, hj_lt⟩, by dsimp [j]; omega, hXip, heq.symm.trans hXip⟩
 
 /-! ### Part 2: The Six Contractions -/
 
-def r4Y' {mY q : Nat} (pY : Nat) (Y : PWord mY q) : PWord (mY - pY) q :=
+def r4Y' {mY q : Nat} (pY : Nat) (Y : MaskedWord mY q) : MaskedWord (mY - pY) q :=
   fun j => Y ⟨j.val, by omega⟩
 
 private def r4X' {mX mY q : Nat} (d0N pY : Nat) (hd0N_M : d0N + mY ≤ mX) (hpY_le : pY ≤ mY)
-    (X : PWord mX q) : PWord (mX - pY) q := fun i =>
+    (X : MaskedWord mX q) : MaskedWord (mX - pY) q := fun i =>
   if _ : i.val < d0N + (mY - pY) then X ⟨i.val, by omega⟩ else X ⟨i.val + pY, by omega⟩
 
-private def r4InGap (mX mY d0N pY : Nat) : VSlot mX mY → Prop
+private def r4InGap (mX mY d0N pY : Nat) : PairPos mX mY → Prop
   | .inl i => d0N + (mY - pY) ≤ i.val ∧ i.val < d0N + pY
   | .inr j => mY - pY ≤ j.val ∧ j.val < pY
 
 private def r4Pi {mX mY d0N pY : Nat} (hd0N_M : d0N + mY ≤ mX) (hpY_le : pY ≤ mY)
-    (v : VSlot mX mY) (hv : ¬ r4InGap mX mY d0N pY v) : VSlot (mX - pY) (mY - pY) :=
+    (v : PairPos mX mY) (hv : ¬ r4InGap mX mY d0N pY v) : PairPos (mX - pY) (mY - pY) :=
   match v with
   | .inl i => .inl ⟨if i.val < d0N + (mY - pY) then i.val else i.val - pY, by
       dsimp [r4InGap] at hv; split <;> omega⟩
@@ -470,9 +470,9 @@ private theorem r4_pi_inr_ge {mX mY d0N pY : Nat} (hd0N_M : d0N + mY ≤ mX) (hp
     r4Pi hd0N_M hpY_le (.inr j) hv = .inr ⟨j.val - pY, by dsimp [r4InGap] at hv; omega⟩ := by
   dsimp [r4Pi]; congr 1; exact Fin.ext (by dsimp; split <;> omega)
 
-private theorem r4_X_alt {mX mY d0N pY q : Nat} {X : PWord mX q} {Y : PWord mY q}
+private theorem r4_X_alt {mX mY d0N pY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     (hd0N_M : d0N + mY ≤ mX) (hpY_le : pY ≤ mY) (d₀ : Int) (hd0_int : (d0N : Int) = d₀)
-    (hfc0 : FullMatchCross X Y d₀) (hpY_fm : FullMatch1 Y pY)
+    (hfc0 : CrossOverlap X Y d₀) (hpY_fm : SelfOverlap Y pY)
     (i : Fin (mX - pY)) (hi : d0N ≤ i.val) :
     r4X' d0N pY hd0N_M hpY_le X i = X ⟨i.val + pY, by omega⟩ := by
   dsimp [r4X']
@@ -483,15 +483,15 @@ private theorem r4_X_alt {mX mY d0N pY q : Nat} {X : PWord mX q} {Y : PWord mY q
     exact h1.trans (hy.trans h2.symm)
   · rfl
 
-private theorem r4_Y_alt {mY pY q : Nat} {Y : PWord mY q} (hpY_fm : FullMatch1 Y pY)
+private theorem r4_Y_alt {mY pY q : Nat} {Y : MaskedWord mY q} (hpY_fm : SelfOverlap Y pY)
     (j : Nat) (hj : j < mY - pY) :
     r4Y' pY Y ⟨j, hj⟩ = Y ⟨j + pY, by omega⟩ :=
   hpY_fm j (by omega)
 
-private theorem r4_pi_pairAt {mX mY d0N pY q : Nat} {X : PWord mX q} {Y : PWord mY q}
+private theorem r4_pi_pairAt {mX mY d0N pY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     (hd0N_M : d0N + mY ≤ mX) (hpY_le : pY ≤ mY) (d₀ : Int) (hd0_int : (d0N : Int) = d₀)
-    (hfc0 : FullMatchCross X Y d₀) (hpY_fm : FullMatch1 Y pY)
-    (v : VSlot mX mY) (hv : ¬ r4InGap mX mY d0N pY v) :
+    (hfc0 : CrossOverlap X Y d₀) (hpY_fm : SelfOverlap Y pY)
+    (v : PairPos mX mY) (hv : ¬ r4InGap mX mY d0N pY v) :
     pairAt (r4X' d0N pY hd0N_M hpY_le X) (r4Y' pY Y) (r4Pi hd0N_M hpY_le v hv) = pairAt X Y v := by
   cases v with
   | inl i =>
@@ -519,31 +519,31 @@ private theorem r4_pi_pairAt {mX mY d0N pY q : Nat} {X : PWord mX q} {Y : PWord 
 
 private theorem r4_pi_dist_le {mX mY d0N pY : Nat}
     (hd0N_M : d0N + mY ≤ mX) (hpY_le : pY ≤ mY)
-    (v : VSlot mX mY) (hv : ¬ r4InGap mX mY d0N pY v) :
-    vslotDist2 (mX - pY) (mY - pY) (r4Pi hd0N_M hpY_le v hv) ≤ vslotDist2 mX mY v := by
+    (v : PairPos mX mY) (hv : ¬ r4InGap mX mY d0N pY v) :
+    pairPosDist (mX - pY) (mY - pY) (r4Pi hd0N_M hpY_le v hv) ≤ pairPosDist mX mY v := by
   cases v with
   | inl i =>
     by_cases h1 : i.val < d0N + (mY - pY)
     · rw [r4_pi_inl_lt hd0N_M hpY_le i hv h1]
-      dsimp [vslotDist2, slotDist]; omega
+      dsimp [pairPosDist, posDist]; omega
     · rw [r4_pi_inl_ge hd0N_M hpY_le i hv h1]
       dsimp [r4InGap] at hv
-      dsimp [vslotDist2, slotDist]; omega
+      dsimp [pairPosDist, posDist]; omega
   | inr j =>
     by_cases h1 : j.val < mY - pY
     · rw [r4_pi_inr_lt hd0N_M hpY_le j hv h1]
-      dsimp [vslotDist2, slotDist]; omega
+      dsimp [pairPosDist, posDist]; omega
     · rw [r4_pi_inr_ge hd0N_M hpY_le j hv h1]
       dsimp [r4InGap] at hv
-      dsimp [vslotDist2, slotDist]; omega
+      dsimp [pairPosDist, posDist]; omega
 
-private theorem r4_no_xx_star {mX q dstar : Nat} {X : PWord mX q}
-    (hminX : ∀ i : Fin mX, X i = .star → dstar ≤ slotDist mX i)
-    (hstarX : ∃ i : Fin mX, X i = .star)
-    (hnoXX : ¬ ∃ p : Nat, StarXXShift X dstar p)
-    {a b : Fin mX} {p : Nat} (hp0 : 0 < p) (hfm : FullMatch1 X p) (hb : b.val = a.val + p)
-    (ha : X a = .star) : False := by
-  have hst_b : X b = .star := by
+private theorem r4_no_xx_star {mX q dstar : Nat} {X : MaskedWord mX q}
+    (hminX : ∀ i : Fin mX, X i = .target → dstar ≤ posDist mX i)
+    (hstarX : ∃ i : Fin mX, X i = .target)
+    (hnoXX : ¬ ∃ p : Nat, TargetSelfShiftX X dstar p)
+    {a b : Fin mX} {p : Nat} (hp0 : 0 < p) (hfm : SelfOverlap X p) (hb : b.val = a.val + p)
+    (ha : X a = .target) : False := by
+  have hst_b : X b = .target := by
     have h := hfm a.val (by omega)
     have hidx : (⟨a.val + p, by omega⟩ : Fin mX) = b := Fin.ext hb.symm
     rw [hidx] at h; exact h.symm.trans ha
@@ -551,28 +551,28 @@ private theorem r4_no_xx_star {mX q dstar : Nat} {X : PWord mX q}
     fullMatch1_no_short_period_of_star hminX hstarX hp0 (by omega) hfm
   have hda := hminX a ha
   have hdb := hminX b hst_b
-  dsimp [slotDist] at hda hdb
+  dsimp [posDist] at hda hdb
   exact hnoXX ⟨p, hge, by omega, hfm, a.val, by omega, ha⟩
 
-private theorem r4_hall_X_stars {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
+private theorem r4_hall_X_stars {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     {c₀ c₁ c₂ c₃ : Fin q}
-    (hinv : RectTwoSidedInv X Y dstar c₀ c₁ c₂ c₃)
-    (hnoXX : ¬ ∃ p : Nat, StarXXShift X dstar p)
+    (hinv : TwoSidedInv X Y dstar c₀ c₁ c₂ c₃)
+    (hnoXX : ¬ ∃ p : Nat, TargetSelfShiftX X dstar p)
     {d₀ : Int} {d0N : Nat} (hd0_int : (d0N : Int) = d₀) (_hd0N_M : d0N + mY ≤ mX)
-    (huniq : ∀ d : Int, StarCrossShift X Y d → d = d₀)
-    {j_st : Nat} (hj_lt : j_st < mY) (hYj_st : Y ⟨j_st, hj_lt⟩ = .star) :
-    ∀ i : Fin mX, X i = .star →
-      d0N ≤ i.val ∧ ∃ _ : i.val < d0N + mY, Y ⟨i.val - d0N, by omega⟩ = .star := by
-  have hminX : ∀ i : Fin mX, X i = .star → dstar ≤ slotDist mX i := fun i hi => hinv.hmin.2 (.inl i) hi
-  have hwalk : ∀ {v : VSlot mX mY}, StarConn X Y (.inr ⟨j_st, hj_lt⟩) v →
-      ∀ i' : Fin mX, v = .inl i' → d0N ≤ i'.val ∧ ∃ _ : i'.val < d0N + mY, Y ⟨i'.val - d0N, by omega⟩ = .star := by
+    (huniq : ∀ d : Int, TargetCrossShift X Y d → d = d₀)
+    {j_st : Nat} (hj_lt : j_st < mY) (hYj_st : Y ⟨j_st, hj_lt⟩ = .target) :
+    ∀ i : Fin mX, X i = .target →
+      d0N ≤ i.val ∧ ∃ _ : i.val < d0N + mY, Y ⟨i.val - d0N, by omega⟩ = .target := by
+  have hminX : ∀ i : Fin mX, X i = .target → dstar ≤ posDist mX i := fun i hi => hinv.hmin.2 (.inl i) hi
+  have hwalk : ∀ {v : PairPos mX mY}, TargetConn X Y (.inr ⟨j_st, hj_lt⟩) v →
+      ∀ i' : Fin mX, v = .inl i' → d0N ≤ i'.val ∧ ∃ _ : i'.val < d0N + mY, Y ⟨i'.val - d0N, by omega⟩ = .target := by
     intro v hc
     induction hc with
     | refl _ => intro i' h; exact nomatch h
     | @step a b hc_a hedge hwb ih =>
       intro i' hb_eq
       subst hb_eq
-      have ha_st : pairAt X Y a = .star := hc_a.dst_star
+      have ha_st : pairAt X Y a = .target := hc_a.dst_target
       rcases hedge with ⟨ia, ib, p, hp0, hfm, hib, hpair⟩ |
           ⟨ja, jb, p, hp0, hfm, hjb, hpair⟩ | ⟨ia, jb, d, hfc, hrel, hpair⟩
       · exfalso
@@ -596,11 +596,11 @@ private theorem r4_hall_X_stars {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWor
   intro i hi
   exact hwalk (hinv.hsconn (.inr ⟨j_st, hj_lt⟩) (.inl i) hYj_st hi) i rfl
 
-private theorem r4_star_ends_Y {mY pY q : Nat} {Y : PWord mY q}
-    (hpY_pos : 0 < pY) (hpY_fm : FullMatch1 Y pY)
-    {j_st : Nat} (hj_st : j_st + pY < mY) (hYj_st : Y ⟨j_st, by omega⟩ = .star) :
-    (∃ j_first : Nat, ∃ h : j_first < pY ∧ j_first < mY, Y ⟨j_first, h.2⟩ = .star) ∧
-    (∃ j_last : Nat, ∃ h : mY - pY ≤ j_last ∧ j_st + pY ≤ j_last ∧ j_last < mY, Y ⟨j_last, h.2.2⟩ = .star) := by
+private theorem r4_star_ends_Y {mY pY q : Nat} {Y : MaskedWord mY q}
+    (hpY_pos : 0 < pY) (hpY_fm : SelfOverlap Y pY)
+    {j_st : Nat} (hj_st : j_st + pY < mY) (hYj_st : Y ⟨j_st, by omega⟩ = .target) :
+    (∃ j_first : Nat, ∃ h : j_first < pY ∧ j_first < mY, Y ⟨j_first, h.2⟩ = .target) ∧
+    (∃ j_last : Nat, ∃ h : mY - pY ≤ j_last ∧ j_st + pY ≤ j_last ∧ j_last < mY, Y ⟨j_last, h.2.2⟩ = .target) := by
   constructor
   · let q0 := j_st / pY
     let jf := j_st % pY
@@ -628,17 +628,17 @@ private theorem r4_star_ends_Y {mY pY q : Nat} {Y : PWord mY q}
     have he := fullMatch1_mul_eq hpY_fm q1 j_st hjl_lt
     exact ⟨jl, ⟨by dsimp [jl, q1, rem] at hd1 ⊢; omega, hj_ge, hjl_lt⟩, he.trans hYj_st⟩
 
-private theorem r4_gap_cross_no {mX mY q d0N pY : Nat} {X : PWord mX q} {Y : PWord mY q}
+private theorem r4_gap_cross_no {mX mY q d0N pY : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     (hmy : mY ≤ mX) (d₀ : Int) (hd0_int : (d0N : Int) = d₀) (hd0N_M : d0N + mY ≤ mX)
-    (huniq : ∀ d : Int, StarCrossShift X Y d → d = d₀)
-    (hpY_fm : FullMatch1 Y pY) {j_st : Nat} (hj_st : j_st + pY < mY) (hYj_st : Y ⟨j_st, by omega⟩ = .star)
-    {d : Int} (hd_ne : d ≠ d₀) (hfc : FullMatchCross X Y d) :
+    (huniq : ∀ d : Int, TargetCrossShift X Y d → d = d₀)
+    (hpY_fm : SelfOverlap Y pY) {j_st : Nat} (hj_st : j_st + pY < mY) (hYj_st : Y ⟨j_st, by omega⟩ = .target)
+    {d : Int} (hd_ne : d ≠ d₀) (hfc : CrossOverlap X Y d) :
     (∀ i : Fin mX, d0N + (mY - pY) ≤ i.val → i.val < d0N + pY → ∀ j : Fin mY, (i.val : Int) - d = j.val → False) ∧
     (∀ j : Fin mY, mY - pY ≤ j.val → j.val < pY → ∀ i : Fin mX, (i.val : Int) - d = j.val → False) := by
-  have hY_jst2 : Y ⟨j_st + pY, hj_st⟩ = .star := (hpY_fm j_st hj_st).symm.trans hYj_st
-  have hno_cross : ∀ (j : Fin mY) (i : Fin mX), Y j = .star → (i.val : Int) - d = j.val → False := by
+  have hY_jst2 : Y ⟨j_st + pY, hj_st⟩ = .target := (hpY_fm j_st hj_st).symm.trans hYj_st
+  have hno_cross : ∀ (j : Fin mY) (i : Fin mX), Y j = .target → (i.val : Int) - d = j.val → False := by
     intro j i hj_st' hrel
-    have hXi_st : X i = .star := (hfc.2 i.val i.isLt j.val j.isLt hrel).trans hj_st'
+    have hXi_st : X i = .target := (hfc.2 i.val i.isLt j.val j.isLt hrel).trans hj_st'
     exact hd_ne (huniq d ⟨hfc, i, j, by omega, hXi_st, hj_st'⟩)
   have hbounds : (∀ i : Nat, d0N + (mY - pY) ≤ i → i < d0N + pY → ∀ j : Nat, j < mY → (i : Int) - d = j → False) ∧
       (∀ j : Nat, mY - pY ≤ j → j < pY → ∀ i : Nat, i < mX → (i : Int) - d = j → False) := by
@@ -671,25 +671,25 @@ private theorem r4_gap_cross_no {mX mY q d0N pY : Nat} {X : PWord mX q} {Y : PWo
   exact ⟨fun i h1 h2 j hrel => hbounds.1 i.val h1 h2 j.val j.isLt hrel,
     fun j h1 h2 i hrel => hbounds.2 j.val h1 h2 i.val i.isLt hrel⟩
 
-private theorem r4_gap_nostar {mX mY q dstar d0N pY : Nat} {X : PWord mX q} {Y : PWord mY q}
+private theorem r4_gap_nostar {mX mY q dstar d0N pY : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     {c₀ c₁ c₂ c₃ : Fin q}
-    (hinv : RectTwoSidedInv X Y dstar c₀ c₁ c₂ c₃) (hmy : mY ≤ mX)
-    (hnoXX : ¬ ∃ p : Nat, StarXXShift X dstar p)
+    (hinv : TwoSidedInv X Y dstar c₀ c₁ c₂ c₃) (hmy : mY ≤ mX)
+    (hnoXX : ¬ ∃ p : Nat, TargetSelfShiftX X dstar p)
     (d₀ : Int) (hd0_int : (d0N : Int) = d₀) (hd0N_M : d0N + mY ≤ mX)
-    (huniq : ∀ d : Int, StarCrossShift X Y d → d = d₀)
-    (hpY_pos : 0 < pY) (hpY_fm : FullMatch1 Y pY)
-    (hpY_min : ∀ p : Nat, 0 < p → p < pY → ¬ FullMatch1 Y p)
-    {j_st : Nat} (hj_st : j_st + pY < mY) (hYj_st : Y ⟨j_st, by omega⟩ = .star)
+    (huniq : ∀ d : Int, TargetCrossShift X Y d → d = d₀)
+    (hpY_pos : 0 < pY) (hpY_fm : SelfOverlap Y pY)
+    (hpY_min : ∀ p : Nat, 0 < p → p < pY → ¬ SelfOverlap Y p)
+    {j_st : Nat} (hj_st : j_st + pY < mY) (hYj_st : Y ⟨j_st, by omega⟩ = .target)
     (_hmY' : 2 * dstar + 1 ≤ mY - pY)
-    (v : VSlot mX mY) (hv : r4InGap mX mY d0N pY v) : pairAt X Y v ≠ .star := by
-  have hminX : ∀ i : Fin mX, X i = .star → dstar ≤ slotDist mX i := fun i hi => hinv.hmin.2 (.inl i) hi
-  have hwalk_no_gap : ∀ {w : VSlot mX mY}, StarConn X Y (.inr ⟨j_st, by omega⟩) w → ¬ r4InGap mX mY d0N pY w := by
+    (v : PairPos mX mY) (hv : r4InGap mX mY d0N pY v) : pairAt X Y v ≠ .target := by
+  have hminX : ∀ i : Fin mX, X i = .target → dstar ≤ posDist mX i := fun i hi => hinv.hmin.2 (.inl i) hi
+  have hwalk_no_gap : ∀ {w : PairPos mX mY}, TargetConn X Y (.inr ⟨j_st, by omega⟩) w → ¬ r4InGap mX mY d0N pY w := by
     intro w hc
     induction hc with
     | refl _ => dsimp [r4InGap]; omega
     | @step a b hc_a hedge hwb ih_w =>
       intro hgb
-      have ha_st : pairAt X Y a = .star := hc_a.dst_star
+      have ha_st : pairAt X Y a = .target := hc_a.dst_target
       rcases hedge with ⟨ia, ib, p, hp0, hfm, hib, hpair⟩ |
           ⟨ja, jb, p, hp0, hfm, hjb, hpair⟩ | ⟨ia, jb, d, hfc, hrel, hpair⟩
       · rcases hpair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
@@ -711,65 +711,65 @@ private theorem r4_gap_nostar {mX mY q dstar d0N pY : Nat} {X : PWord mX q} {Y :
   intro hst
   exact hwalk_no_gap (hinv.hsconn (.inr ⟨j_st, by omega⟩) v hYj_st hst) hv
 
-private theorem r4_X_fm_clear {mX mY q dstar d0N pY : Nat} {X : PWord mX q} {Y : PWord mY q}
-    (hminX : ∀ i : Fin mX, X i = .star → dstar ≤ slotDist mX i)
-    (hstarX : ∃ i : Fin mX, X i = .star)
-    (hnoXX : ¬ ∃ p : Nat, StarXXShift X dstar p)
+private theorem r4_X_fm_clear {mX mY q dstar d0N pY : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+    (hminX : ∀ i : Fin mX, X i = .target → dstar ≤ posDist mX i)
+    (hstarX : ∃ i : Fin mX, X i = .target)
+    (hnoXX : ¬ ∃ p : Nat, TargetSelfShiftX X dstar p)
     (d₀ : Int) (hd0_int : (d0N : Int) = d₀) (hd0N_M : d0N + mY ≤ mX)
-    (hfc0 : FullMatchCross X Y d₀)
-    (hpY_pos : 0 < pY) (hpY_fm : FullMatch1 Y pY)
-    {j_st : Nat} (hj_st : j_st + pY < mY) (hYj_st : Y ⟨j_st, by omega⟩ = .star)
-    (hgap_Y : ∀ j : Fin mY, mY - pY ≤ j.val → j.val < pY → Y j ≠ .star)
-    {p : Nat} (hp0 : 0 < p) (hfm : FullMatch1 X p) :
+    (hfc0 : CrossOverlap X Y d₀)
+    (hpY_pos : 0 < pY) (hpY_fm : SelfOverlap Y pY)
+    {j_st : Nat} (hj_st : j_st + pY < mY) (hYj_st : Y ⟨j_st, by omega⟩ = .target)
+    (hgap_Y : ∀ j : Fin mY, mY - pY ≤ j.val → j.val < pY → Y j ≠ .target)
+    {p : Nat} (hp0 : 0 < p) (hfm : SelfOverlap X p) :
     d0N + (mY - pY) < p ∧ d0N + pY < p ∧ mX - p < d0N + (mY - pY) := by
   rcases r4_star_ends_Y hpY_pos hpY_fm hj_st hYj_st with ⟨⟨jf, hjf, hYjf⟩, ⟨jl, hjl, hYjl⟩⟩
   have hjf_mY : jf < mY := hjf.2
   have hjf_lt : jf < mY - pY := Classical.byContradiction fun hge =>
     hgap_Y ⟨jf, hjf_mY⟩ (by dsimp; omega) hjf.1 hYjf
   have hjl_mY : jl < mY := hjl.2.2
-  have hXf : X ⟨d0N + jf, by omega⟩ = .star :=
+  have hXf : X ⟨d0N + jf, by omega⟩ = .target :=
     (hfc0.2 (d0N + jf) (by omega) jf hjf_mY (by omega)).trans hYjf
-  have hXl : X ⟨d0N + jl, by omega⟩ = .star :=
+  have hXl : X ⟨d0N + jl, by omega⟩ = .target :=
     (hfc0.2 (d0N + jl) (by omega) jl hjl_mY (by omega)).trans hYjl
   have hge : dstar + 1 ≤ p := Classical.byContradiction fun hlt =>
     fullMatch1_no_short_period_of_star hminX hstarX hp0 (by omega) hfm
   have hlt1 : d0N + jl < p := Classical.byContradiction fun hle => by
-    have hp_st : X ⟨d0N + jl - p, by omega⟩ = .star := by
+    have hp_st : X ⟨d0N + jl - p, by omega⟩ = .target := by
       have h := hfm (d0N + jl - p) (by omega)
       have hidx : (⟨(d0N + jl - p) + p, by omega⟩ : Fin mX) = ⟨d0N + jl, by omega⟩ := Fin.ext (by dsimp; omega)
       rw [hidx] at h; exact h.trans hXl
     have hds := hminX ⟨d0N + jl - p, by omega⟩ hp_st
     have hd_l := hminX ⟨d0N + jl, by omega⟩ hXl
-    dsimp [slotDist] at hds hd_l
+    dsimp [posDist] at hds hd_l
     exact hnoXX ⟨p, hge, by omega, hfm, d0N + jl - p, by omega, hp_st⟩
   have hlt2 : mX - p ≤ d0N + jf := Classical.byContradiction fun hlt => by
     have hlt' : d0N + jf + p < mX := by omega
-    have hp_st : X ⟨d0N + jf + p, hlt'⟩ = .star := (hfm (d0N + jf) hlt').symm.trans hXf
+    have hp_st : X ⟨d0N + jf + p, hlt'⟩ = .target := (hfm (d0N + jf) hlt').symm.trans hXf
     have hds := hminX ⟨d0N + jf, by omega⟩ hXf
     have hd_r := hminX ⟨d0N + jf + p, hlt'⟩ hp_st
-    dsimp [slotDist] at hds hd_r
+    dsimp [posDist] at hds hd_r
     exact hnoXX ⟨p, hge, by omega, hfm, d0N + jf, hlt', hXf⟩
   have h1 := hjl.1; have h2 := hjl.2.1; omega
 
-private theorem r4_gap_reach_no {mX mY q dstar d0N pY : Nat} {X : PWord mX q} {Y : PWord mY q}
+private theorem r4_gap_reach_no {mX mY q dstar d0N pY : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     {c₀ c₁ c₂ c₃ : Fin q}
-    (hinv : RectTwoSidedInv X Y dstar c₀ c₁ c₂ c₃) (hmy : mY ≤ mX)
-    (hnoXX : ¬ ∃ p : Nat, StarXXShift X dstar p)
+    (hinv : TwoSidedInv X Y dstar c₀ c₁ c₂ c₃) (hmy : mY ≤ mX)
+    (hnoXX : ¬ ∃ p : Nat, TargetSelfShiftX X dstar p)
     (d₀ : Int) (hd0_int : (d0N : Int) = d₀) (hd0N_M : d0N + mY ≤ mX)
-    (hfc0 : FullMatchCross X Y d₀) (huniq : ∀ d : Int, StarCrossShift X Y d → d = d₀)
-    (hpY_ge : dstar + 1 ≤ pY) (hpY_pos : 0 < pY) (hpY_fm : FullMatch1 Y pY)
-    (hpY_min : ∀ p : Nat, 0 < p → p < pY → ¬ FullMatch1 Y p)
-    {j_st : Nat} (hj_st : j_st + pY < mY) (hYj_st : Y ⟨j_st, by omega⟩ = .star)
+    (hfc0 : CrossOverlap X Y d₀) (huniq : ∀ d : Int, TargetCrossShift X Y d → d = d₀)
+    (hpY_ge : dstar + 1 ≤ pY) (hpY_pos : 0 < pY) (hpY_fm : SelfOverlap Y pY)
+    (hpY_min : ∀ p : Nat, 0 < p → p < pY → ¬ SelfOverlap Y p)
+    {j_st : Nat} (hj_st : j_st + pY < mY) (hYj_st : Y ⟨j_st, by omega⟩ = .target)
     (hmY' : 2 * dstar + 1 ≤ mY - pY)
-    {v : VSlot mX mY} (hrv : Reach2 X Y dstar v) : ¬ r4InGap mX mY d0N pY v := by
-  have hminX : ∀ i : Fin mX, X i = .star → dstar ≤ slotDist mX i := fun i hi => hinv.hmin.2 (.inl i) hi
-  have hgap_Y : ∀ j : Fin mY, mY - pY ≤ j.val → j.val < pY → Y j ≠ .star := fun j h1 h2 =>
+    {v : PairPos mX mY} (hrv : ShellReach2 X Y dstar v) : ¬ r4InGap mX mY d0N pY v := by
+  have hminX : ∀ i : Fin mX, X i = .target → dstar ≤ posDist mX i := fun i hi => hinv.hmin.2 (.inl i) hi
+  have hgap_Y : ∀ j : Fin mY, mY - pY ≤ j.val → j.val < pY → Y j ≠ .target := fun j h1 h2 =>
     r4_gap_nostar hinv hmy hnoXX d₀ hd0_int hd0N_M huniq hpY_pos hpY_fm hpY_min hj_st hYj_st hmY' (.inr j) ⟨h1, h2⟩
   induction hrv with
   | shell u _ hle =>
     cases u with
-    | inl i => dsimp [vslotDist2, slotDist] at hle; dsimp [r4InGap]; omega
-    | inr j => dsimp [vslotDist2, slotDist] at hle; dsimp [r4InGap]; omega
+    | inl i => dsimp [pairPosDist, posDist] at hle; dsimp [r4InGap]; omega
+    | inr j => dsimp [pairPosDist, posDist] at hle; dsimp [r4InGap]; omega
   | step a b _ hedge _ ih =>
     intro hgb
     rcases hedge with ⟨i₁, i₂, p, hp0, hfm, hi2, hpair⟩ |
@@ -792,21 +792,21 @@ private theorem r4_gap_reach_no {mX mY q dstar d0N pY : Nat} {X : PWord mX q} {Y
         · exact hgc.2 j hgb.1 hgb.2 i hrel
         · exact hgc.1 i hgb.1 hgb.2 j hrel
 
-private theorem r4_X_to_Xp_fm {mX mY q dstar d0N pY : Nat} {X : PWord mX q} {Y : PWord mY q}
+private theorem r4_X_to_Xp_fm {mX mY q dstar d0N pY : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     {c₀ c₁ c₂ c₃ : Fin q}
-    (hinv : RectTwoSidedInv X Y dstar c₀ c₁ c₂ c₃) (hmy : mY ≤ mX)
-    (hnoXX : ¬ ∃ p : Nat, StarXXShift X dstar p)
+    (hinv : TwoSidedInv X Y dstar c₀ c₁ c₂ c₃) (hmy : mY ≤ mX)
+    (hnoXX : ¬ ∃ p : Nat, TargetSelfShiftX X dstar p)
     (d₀ : Int) (hd0_int : (d0N : Int) = d₀) (hd0N_M : d0N + mY ≤ mX) (hpY_le : pY ≤ mY)
-    (hfc0 : FullMatchCross X Y d₀) (huniq : ∀ d : Int, StarCrossShift X Y d → d = d₀)
-    (hpY_pos : 0 < pY) (hpY_fm : FullMatch1 Y pY)
-    (hpY_min : ∀ p : Nat, 0 < p → p < pY → ¬ FullMatch1 Y p)
-    {j_st : Nat} (hj_st : j_st + pY < mY) (hYj_st : Y ⟨j_st, by omega⟩ = .star)
+    (hfc0 : CrossOverlap X Y d₀) (huniq : ∀ d : Int, TargetCrossShift X Y d → d = d₀)
+    (hpY_pos : 0 < pY) (hpY_fm : SelfOverlap Y pY)
+    (hpY_min : ∀ p : Nat, 0 < p → p < pY → ¬ SelfOverlap Y p)
+    {j_st : Nat} (hj_st : j_st + pY < mY) (hYj_st : Y ⟨j_st, by omega⟩ = .target)
     (hmY' : 2 * dstar + 1 ≤ mY - pY)
-    {p : Nat} (hp0 : 0 < p) (hfm : FullMatch1 X p) :
+    {p : Nat} (hp0 : 0 < p) (hfm : SelfOverlap X p) :
     d0N + (mY - pY) < p ∧ d0N + pY < p ∧ mX - p < d0N + (mY - pY) ∧
-      FullMatch1 (r4X' d0N pY hd0N_M hpY_le X) (p - pY) := by
-  have hminX : ∀ i : Fin mX, X i = .star → dstar ≤ slotDist mX i := fun i hi => hinv.hmin.2 (.inl i) hi
-  have hgap_Y : ∀ j : Fin mY, mY - pY ≤ j.val → j.val < pY → Y j ≠ .star := fun j h1 h2 =>
+      SelfOverlap (r4X' d0N pY hd0N_M hpY_le X) (p - pY) := by
+  have hminX : ∀ i : Fin mX, X i = .target → dstar ≤ posDist mX i := fun i hi => hinv.hmin.2 (.inl i) hi
+  have hgap_Y : ∀ j : Fin mY, mY - pY ≤ j.val → j.val < pY → Y j ≠ .target := fun j h1 h2 =>
     r4_gap_nostar hinv hmy hnoXX d₀ hd0_int hd0N_M huniq hpY_pos hpY_fm hpY_min hj_st hYj_st hmY' (.inr j) ⟨h1, h2⟩
   have hcl := r4_X_fm_clear hminX hinv.hstarX hnoXX d₀ hd0_int hd0N_M hfc0 hpY_pos hpY_fm hj_st hYj_st hgap_Y hp0 hfm
   have hlt_pY : pY < p := by omega
@@ -826,80 +826,80 @@ private theorem r4_X_to_Xp_fm {mX mY q dstar d0N pY : Nat} {X : PWord mX q} {Y :
       rw [hX_eq]; exact h
   · omega
 
-private theorem r4_min_new {mX mY q dstar d0N pY : Nat} {X : PWord mX q} {Y : PWord mY q}
+private theorem r4_min_new {mX mY q dstar d0N pY : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     {c₀ c₁ c₂ c₃ : Fin q}
-    (hinv : RectTwoSidedInv X Y dstar c₀ c₁ c₂ c₃) (hmy : mY ≤ mX)
-    (hnoXX : ¬ ∃ p : Nat, StarXXShift X dstar p)
+    (hinv : TwoSidedInv X Y dstar c₀ c₁ c₂ c₃) (hmy : mY ≤ mX)
+    (hnoXX : ¬ ∃ p : Nat, TargetSelfShiftX X dstar p)
     (d₀ : Int) (hd0_int : (d0N : Int) = d₀) (hd0N_M : d0N + mY ≤ mX) (hpY_le : pY ≤ mY)
-    (hfc0 : FullMatchCross X Y d₀) (huniq : ∀ d : Int, StarCrossShift X Y d → d = d₀)
-    (hpY_ge : dstar + 1 ≤ pY) (hpY_pos : 0 < pY) (hpY_fm : FullMatch1 Y pY)
-    (hpY_min : ∀ p : Nat, 0 < p → p < pY → ¬ FullMatch1 Y p)
-    {j_st : Nat} (hj_st : j_st + pY < mY) (hYj_st : Y ⟨j_st, by omega⟩ = .star)
+    (hfc0 : CrossOverlap X Y d₀) (huniq : ∀ d : Int, TargetCrossShift X Y d → d = d₀)
+    (hpY_ge : dstar + 1 ≤ pY) (hpY_pos : 0 < pY) (hpY_fm : SelfOverlap Y pY)
+    (hpY_min : ∀ p : Nat, 0 < p → p < pY → ¬ SelfOverlap Y p)
+    {j_st : Nat} (hj_st : j_st + pY < mY) (hYj_st : Y ⟨j_st, by omega⟩ = .target)
     (hmY' : 2 * dstar + 1 ≤ mY - pY) :
-    HasMinStarDist2 (r4X' d0N pY hd0N_M hpY_le X) (r4Y' pY Y) dstar := by
-  have hminX : ∀ i : Fin mX, X i = .star → dstar ≤ slotDist mX i := fun i hi => hinv.hmin.2 (.inl i) hi
-  have hminY : ∀ j : Fin mY, Y j = .star → dstar ≤ slotDist mY j := fun j hj => hinv.hmin.2 (.inr j) hj
+    HasMinTargetDist (r4X' d0N pY hd0N_M hpY_le X) (r4Y' pY Y) dstar := by
+  have hminX : ∀ i : Fin mX, X i = .target → dstar ≤ posDist mX i := fun i hi => hinv.hmin.2 (.inl i) hi
+  have hminY : ∀ j : Fin mY, Y j = .target → dstar ≤ posDist mY j := fun j hj => hinv.hmin.2 (.inr j) hj
   have hall := r4_hall_X_stars hinv hnoXX hd0_int hd0N_M huniq (by omega) hYj_st
-  have hge_dstar : ∀ u : VSlot (mX - pY) (mY - pY),
-      pairAt (r4X' d0N pY hd0N_M hpY_le X) (r4Y' pY Y) u = .star →
-      dstar ≤ vslotDist2 (mX - pY) (mY - pY) u := by
+  have hge_dstar : ∀ u : PairPos (mX - pY) (mY - pY),
+      pairAt (r4X' d0N pY hd0N_M hpY_le X) (r4Y' pY Y) u = .target →
+      dstar ≤ pairPosDist (mX - pY) (mY - pY) u := by
     intro u hu
     cases u with
     | inl i =>
       dsimp [pairAt, r4X'] at hu
       split at hu
       · rcases hall ⟨i.val, by omega⟩ hu with ⟨_, _, hYst⟩
-        have hY2 : Y ⟨i.val - d0N + pY, by omega⟩ = .star := (hpY_fm (i.val - d0N) (by omega)).symm.trans hYst
+        have hY2 : Y ⟨i.val - d0N + pY, by omega⟩ = .target := (hpY_fm (i.val - d0N) (by omega)).symm.trans hYst
         have h1 := hminX ⟨i.val, by omega⟩ hu
         have h2 := hminY ⟨i.val - d0N + pY, by omega⟩ hY2
-        dsimp [vslotDist2, slotDist] at h1 h2 ⊢; omega
-      · have hX_jst : X ⟨d0N + j_st, by omega⟩ = .star :=
+        dsimp [pairPosDist, posDist] at h1 h2 ⊢; omega
+      · have hX_jst : X ⟨d0N + j_st, by omega⟩ = .target :=
           (hfc0.2 (d0N + j_st) (by omega) j_st (by omega) (by omega)).trans hYj_st
         have h1 := hminX ⟨i.val + pY, by omega⟩ hu
         have h2 := hminX ⟨d0N + j_st, by omega⟩ hX_jst
-        dsimp [vslotDist2, slotDist] at h1 h2 ⊢; omega
+        dsimp [pairPosDist, posDist] at h1 h2 ⊢; omega
     | inr j =>
       have h1 := hminY ⟨j.val, by omega⟩ hu
-      have hY2 : Y ⟨j.val + pY, by omega⟩ = .star := (hpY_fm j.val (by omega)).symm.trans hu
+      have hY2 : Y ⟨j.val + pY, by omega⟩ = .target := (hpY_fm j.val (by omega)).symm.trans hu
       have h2 := hminY ⟨j.val + pY, by omega⟩ hY2
-      dsimp [vslotDist2, slotDist] at h1 h2 ⊢; omega
+      dsimp [pairPosDist, posDist] at h1 h2 ⊢; omega
   refine ⟨?_, hge_dstar⟩
   rcases hinv.hmin.1 with ⟨u, hust, hud⟩
   have hnu : ¬ r4InGap mX mY d0N pY u :=
     r4_gap_reach_no hinv hmy hnoXX d₀ hd0_int hd0N_M hfc0 huniq hpY_ge hpY_pos hpY_fm hpY_min hj_st hYj_st hmY'
-      (Reach2.shell u (by rw [hust]; intro h; cases h) (Nat.le_of_eq hud))
-  have hust' : pairAt (r4X' d0N pY hd0N_M hpY_le X) (r4Y' pY Y) (r4Pi hd0N_M hpY_le u hnu) = .star := by
+      (ShellReach2.shell u (by rw [hust]; intro h; cases h) (Nat.le_of_eq hud))
+  have hust' : pairAt (r4X' d0N pY hd0N_M hpY_le X) (r4Y' pY Y) (r4Pi hd0N_M hpY_le u hnu) = .target := by
     rw [r4_pi_pairAt hd0N_M hpY_le d₀ hd0_int hfc0 hpY_fm]; exact hust
   exact ⟨r4Pi hd0N_M hpY_le u hnu, hust',
     Nat.le_antisymm (Nat.le_trans (r4_pi_dist_le hd0N_M hpY_le u hnu) (Nat.le_of_eq hud)) (hge_dstar _ hust')⟩
-private theorem r4_hsfc_d0 {mX mY q d0N pY : Nat} {X : PWord mX q} {Y : PWord mY q}
+private theorem r4_hsfc_d0 {mX mY q d0N pY : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     (d₀ : Int) (hd0_int : (d0N : Int) = d₀) (hd0N_M : d0N + mY ≤ mX) (hpY_le : pY ≤ mY)
-    (hfc0 : FullMatchCross X Y d₀) :
-    SoftFullMatchCross (r4X' d0N pY hd0N_M hpY_le X) (r4Y' pY Y) d₀ := by
+    (hfc0 : CrossOverlap X Y d₀) :
+    SoftCrossOverlap (r4X' d0N pY hd0N_M hpY_le X) (r4Y' pY Y) d₀ := by
   intro x hx y hy hrel
   have hx_lt : x < d0N + (mY - pY) := by omega
   dsimp [r4X', r4Y']; split
   · exact hfc0.2 x (by omega) y (by omega) hrel
   · omega
 
-private theorem r4_hsfc_L {mX mY q d0N pY : Nat} {X : PWord mX q} {Y : PWord mY q}
+private theorem r4_hsfc_L {mX mY q d0N pY : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     (hd0N_M : d0N + mY ≤ mX) (hpY_le : pY ≤ mY)
-    {d : Int} (hd_neg : d < 0) (hfc : FullMatchCross X Y d) :
-    SoftFullMatchCross (r4X' d0N pY hd0N_M hpY_le X) (r4Y' pY Y) d := by
+    {d : Int} (hd_neg : d < 0) (hfc : CrossOverlap X Y d) :
+    SoftCrossOverlap (r4X' d0N pY hd0N_M hpY_le X) (r4Y' pY Y) d := by
   intro x hx y hy hrel
   have hx_lt : x < d0N + (mY - pY) := by omega
   dsimp [r4X', r4Y']; split
   · exact hfc.2 x (by omega) y (by omega) hrel
   · omega
 
-private theorem r4_hsfc_L_add {mX mY q d0N pY : Nat} {X : PWord mX q} {Y : PWord mY q}
+private theorem r4_hsfc_L_add {mX mY q d0N pY : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     (_hmy : mY ≤ mX) (d₀ : Int) (hd0_int : (d0N : Int) = d₀) (hd0N_M : d0N + mY ≤ mX) (hpY_le : pY ≤ mY)
-    (hfc0 : FullMatchCross X Y d₀) (_hpY_pos : 0 < pY) (hpY_fm : FullMatch1 Y pY)
-    (hpY_min : ∀ p : Nat, 0 < p → p < pY → ¬ FullMatch1 Y p)
-    {d : Int} (hd_neg : d < 0) (hfc : FullMatchCross X Y d) :
-    SoftFullMatchCross (r4X' d0N pY hd0N_M hpY_le X) (r4Y' pY Y) (d + pY) := by
+    (hfc0 : CrossOverlap X Y d₀) (_hpY_pos : 0 < pY) (hpY_fm : SelfOverlap Y pY)
+    (hpY_min : ∀ p : Nat, 0 < p → p < pY → ¬ SelfOverlap Y p)
+    {d : Int} (hd_neg : d < 0) (hfc : CrossOverlap X Y d) :
+    SoftCrossOverlap (r4X' d0N pY hd0N_M hpY_le X) (r4Y' pY Y) (d + pY) := by
   intro x hx y hy hrel
-  have hfm_diff : FullMatch1 Y (d₀ - d).toNat :=
+  have hfm_diff : SelfOverlap Y (d₀ - d).toNat :=
     fullMatchCross_diff_region_makes_fmY (by omega) hfc hfc0 (fun hsr => by
       rcases hsr with ⟨_, h2⟩ | ⟨h1, _⟩ | ⟨h1, _⟩ <;> omega)
   have hpY_ge : pY ≤ (d₀ - d).toNat := Classical.byContradiction fun hlt => hpY_min _ (by omega) (by omega) hfm_diff
@@ -909,14 +909,14 @@ private theorem r4_hsfc_L_add {mX mY q d0N pY : Nat} {X : PWord mX q} {Y : PWord
     exact (hfc.2 x (by omega) (y + pY) hyp_lt (by omega)).trans (hpY_fm y hyp_lt).symm
   · omega
 
-private theorem r4_hsfc_R_sub {mX mY q d0N pY : Nat} {X : PWord mX q} {Y : PWord mY q}
+private theorem r4_hsfc_R_sub {mX mY q d0N pY : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     (_hmy : mY ≤ mX) (d₀ : Int) (hd0_int : (d0N : Int) = d₀) (hd0N_M : d0N + mY ≤ mX) (hpY_le : pY ≤ mY)
-    (hfc0 : FullMatchCross X Y d₀) (hpY_pos : 0 < pY) (hpY_fm : FullMatch1 Y pY)
-    (hpY_min : ∀ p : Nat, 0 < p → p < pY → ¬ FullMatch1 Y p)
-    {d : Int} (hd_R : (mX : Int) - mY < d) (hfc : FullMatchCross X Y d) :
-    SoftFullMatchCross (r4X' d0N pY hd0N_M hpY_le X) (r4Y' pY Y) (d - pY) := by
+    (hfc0 : CrossOverlap X Y d₀) (hpY_pos : 0 < pY) (hpY_fm : SelfOverlap Y pY)
+    (hpY_min : ∀ p : Nat, 0 < p → p < pY → ¬ SelfOverlap Y p)
+    {d : Int} (hd_R : (mX : Int) - mY < d) (hfc : CrossOverlap X Y d) :
+    SoftCrossOverlap (r4X' d0N pY hd0N_M hpY_le X) (r4Y' pY Y) (d - pY) := by
   intro x hx y hy hrel
-  have hfm_diff : FullMatch1 Y (d - d₀).toNat :=
+  have hfm_diff : SelfOverlap Y (d - d₀).toNat :=
     fullMatchCross_diff_region_makes_fmY (by omega) hfc0 hfc (fun hsr => by
       rcases hsr with ⟨_, h2⟩ | ⟨_, _, _, h4⟩ | ⟨h1, _⟩ <;> omega)
   have hpY_ge : pY ≤ (d - d₀).toNat := Classical.byContradiction fun hlt => hpY_min _ (by omega) (by omega) hfm_diff
@@ -925,11 +925,11 @@ private theorem r4_hsfc_R_sub {mX mY q d0N pY : Nat} {X : PWord mX q} {Y : PWord
   dsimp [r4Y']
   exact hfc.2 (x + pY) (by omega) y (by omega) (by omega)
 
-private theorem r4_hsfc_R {mX mY q d0N pY : Nat} {X : PWord mX q} {Y : PWord mY q}
+private theorem r4_hsfc_R {mX mY q d0N pY : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     (_hmy : mY ≤ mX) (d₀ : Int) (hd0_int : (d0N : Int) = d₀) (hd0N_M : d0N + mY ≤ mX) (hpY_le : pY ≤ mY)
-    (hfc0 : FullMatchCross X Y d₀) (hpY_fm : FullMatch1 Y pY)
-    {d : Int} (hd_R : (mX : Int) - mY < d) (hfc : FullMatchCross X Y d) :
-    SoftFullMatchCross (r4X' d0N pY hd0N_M hpY_le X) (r4Y' pY Y) d := by
+    (hfc0 : CrossOverlap X Y d₀) (hpY_fm : SelfOverlap Y pY)
+    {d : Int} (hd_R : (mX : Int) - mY < d) (hfc : CrossOverlap X Y d) :
+    SoftCrossOverlap (r4X' d0N pY hd0N_M hpY_le X) (r4Y' pY Y) d := by
   intro x hx y hy hrel
   have hx_ge : d0N ≤ x := by omega
   rw [r4_X_alt hd0N_M hpY_le d₀ hd0_int hfc0 hpY_fm ⟨x, hx⟩ hx_ge]
@@ -937,35 +937,35 @@ private theorem r4_hsfc_R {mX mY q d0N pY : Nat} {X : PWord mX q} {Y : PWord mY 
   dsimp [r4Y']
   exact (hfc.2 (x + pY) (by omega) (y + pY) hyp_lt (by omega)).trans (hpY_fm y hyp_lt).symm
 
-private theorem r4_edge_to_softPath {mX mY q dstar d0N pY : Nat} {X : PWord mX q} {Y : PWord mY q}
+private theorem r4_edge_to_softPath {mX mY q dstar d0N pY : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     {c₀ c₁ c₂ c₃ : Fin q}
-    (hinv : RectTwoSidedInv X Y dstar c₀ c₁ c₂ c₃) (hnoXX : ¬ ∃ p : Nat, StarXXShift X dstar p)
+    (hinv : TwoSidedInv X Y dstar c₀ c₁ c₂ c₃) (hnoXX : ¬ ∃ p : Nat, TargetSelfShiftX X dstar p)
     (hmy : mY ≤ mX) (d₀ : Int) (hd0_int : (d0N : Int) = d₀) (hd0N_M : d0N + mY ≤ mX) (hpY_le : pY ≤ mY)
-    (hfc0 : FullMatchCross X Y d₀) (huniq : ∀ d : Int, StarCrossShift X Y d → d = d₀)
-    (hpY_pos : 0 < pY) (hpY_fm : FullMatch1 Y pY)
-    (hpY_min : ∀ p : Nat, 0 < p → p < pY → ¬ FullMatch1 Y p)
-    {j_st : Nat} (hj_st : j_st + pY < mY) (hYj_st : Y ⟨j_st, by omega⟩ = .star)
+    (hfc0 : CrossOverlap X Y d₀) (huniq : ∀ d : Int, TargetCrossShift X Y d → d = d₀)
+    (hpY_pos : 0 < pY) (hpY_fm : SelfOverlap Y pY)
+    (hpY_min : ∀ p : Nat, 0 < p → p < pY → ¬ SelfOverlap Y p)
+    {j_st : Nat} (hj_st : j_st + pY < mY) (hYj_st : Y ⟨j_st, by omega⟩ = .target)
     (hmY' : 2 * dstar + 1 ≤ mY - pY)
-    {a b : VSlot mX mY} (ha : ¬ r4InGap mX mY d0N pY a) (hb : ¬ r4InGap mX mY d0N pY b)
-    (hedge : FullMatchEdge X Y a b) :
-    SoftPath (r4X' d0N pY hd0N_M hpY_le X) (r4Y' pY Y)
+    {a b : PairPos mX mY} (ha : ¬ r4InGap mX mY d0N pY a) (hb : ¬ r4InGap mX mY d0N pY b)
+    (hedge : OverlapEdge X Y a b) :
+    SoftOverlapPath (r4X' d0N pY hd0N_M hpY_le X) (r4Y' pY Y)
       (r4Pi hd0N_M hpY_le a ha) (r4Pi hd0N_M hpY_le b hb) := by
-  have hYp_fm_pY : FullMatch1 (r4Y' pY Y) pY := fun j hj => hpY_fm j (by omega)
+  have hYp_fm_pY : SelfOverlap (r4Y' pY Y) pY := fun j hj => hpY_fm j (by omega)
   have hsfc_d0 := r4_hsfc_d0 d₀ hd0_int hd0N_M hpY_le hfc0
-  have mk_dir : ∀ {i₁ i₂ : Fin mX} {p : Nat} (hp0 : 0 < p) (hfm : FullMatch1 X p) (hi2 : i₂.val = i₁.val + p)
+  have mk_dir : ∀ {i₁ i₂ : Fin mX} {p : Nat} (hp0 : 0 < p) (hfm : SelfOverlap X p) (hi2 : i₂.val = i₁.val + p)
       (h1 : ¬ r4InGap mX mY d0N pY (.inl i₁)) (h2 : ¬ r4InGap mX mY d0N pY (.inl i₂)),
-      SoftPath (r4X' d0N pY hd0N_M hpY_le X) (r4Y' pY Y)
+      SoftOverlapPath (r4X' d0N pY hd0N_M hpY_le X) (r4Y' pY Y)
         (r4Pi hd0N_M hpY_le (.inl i₁) h1) (r4Pi hd0N_M hpY_le (.inl i₂) h2) := fun {i₁ i₂ p} hp0 hfm hi2 h1 h2 => by
     rcases r4_X_to_Xp_fm hinv hmy hnoXX d₀ hd0_int hd0N_M hpY_le hfc0 huniq hpY_pos hpY_fm hpY_min hj_st hYj_st hmY' hp0 hfm with
       ⟨hp_gt, hp_gt_pY, _, hXp_fm⟩
     have := i₂.isLt
     rw [r4_pi_inl_lt hd0N_M hpY_le i₁ h1 (by dsimp [r4InGap] at h1; omega),
         r4_pi_inl_ge hd0N_M hpY_le i₂ h2 (by omega)]
-    exact SoftPath.single (Or.inl ⟨⟨i₁.val, by omega⟩, ⟨i₂.val - pY, by omega⟩, p - pY, by omega, hXp_fm,
+    exact SoftOverlapPath.single (Or.inl ⟨⟨i₁.val, by omega⟩, ⟨i₂.val - pY, by omega⟩, p - pY, by omega, hXp_fm,
       by dsimp [r4InGap] at h2 ⊢; omega, Or.inl ⟨rfl, rfl⟩⟩)
-  have mk_Y : ∀ {j₁ j₂ : Fin mY} {p : Nat} (hp0 : 0 < p) (hfm : FullMatch1 Y p) (hj2 : j₂.val = j₁.val + p)
+  have mk_Y : ∀ {j₁ j₂ : Fin mY} {p : Nat} (hp0 : 0 < p) (hfm : SelfOverlap Y p) (hj2 : j₂.val = j₁.val + p)
       (h1 : ¬ r4InGap mX mY d0N pY (.inr j₁)) (h2 : ¬ r4InGap mX mY d0N pY (.inr j₂)),
-      SoftPath (r4X' d0N pY hd0N_M hpY_le X) (r4Y' pY Y)
+      SoftOverlapPath (r4X' d0N pY hd0N_M hpY_le X) (r4Y' pY Y)
         (r4Pi hd0N_M hpY_le (.inr j₁) h1) (r4Pi hd0N_M hpY_le (.inr j₂) h2) := fun {j₁ j₂ p} hp0 hfm hj2 h1 h2 => by
     have := j₂.isLt
     rcases fullMatch1_prefix_decomp hpY_pos hpY_fm hpY_min hp0 (by omega) hfm with hp_eq | ⟨hppY, hpm', hYp_fm⟩ | ⟨hppY, hpm', k, hpk⟩
@@ -974,13 +974,13 @@ private theorem r4_edge_to_softPath {mX mY q dstar d0N pY : Nat} {X : PWord mX q
       rw [r4_pi_inr_lt hd0N_M hpY_le j₁ h1 hj1_lt]
       by_cases hj2_lt : j₂.val < mY - p
       · rw [r4_pi_inr_lt hd0N_M hpY_le j₂ h2 hj2_lt]
-        exact SoftPath.single (Or.inr (Or.inl ⟨⟨j₁.val, hj1_lt⟩, ⟨j₂.val, hj2_lt⟩, p, hp0, hYp_fm_pY, hj2, Or.inl ⟨rfl, rfl⟩⟩))
+        exact SoftOverlapPath.single (Or.inr (Or.inl ⟨⟨j₁.val, hj1_lt⟩, ⟨j₂.val, hj2_lt⟩, p, hp0, hYp_fm_pY, hj2, Or.inl ⟨rfl, rfl⟩⟩))
       · rw [r4_pi_inr_ge hd0N_M hpY_le j₂ h2 hj2_lt]
         rw [(Fin.ext (by dsimp; omega) : (⟨j₂.val - p, by dsimp [r4InGap] at h2; omega⟩ : Fin (mY - p)) = ⟨j₁.val, hj1_lt⟩)]
-        exact SoftPath.refl _
+        exact SoftOverlapPath.refl _
     · rw [r4_pi_inr_lt hd0N_M hpY_le j₁ h1 (by omega),
           r4_pi_inr_ge hd0N_M hpY_le j₂ h2 (by omega)]
-      exact SoftPath.single (Or.inr (Or.inl ⟨⟨j₁.val, by omega⟩, ⟨j₂.val - pY, by omega⟩, p - pY, by omega, hYp_fm,
+      exact SoftOverlapPath.single (Or.inr (Or.inl ⟨⟨j₁.val, by omega⟩, ⟨j₂.val - pY, by omega⟩, p - pY, by omega, hYp_fm,
         by dsimp [r4InGap] at h2 ⊢; omega, Or.inl ⟨rfl, rfl⟩⟩))
     · have hpk' : k * pY = p := by rw [Nat.mul_comm]; exact hpk.symm
       by_cases hj1_lt : j₁.val < mY - pY
@@ -997,17 +997,17 @@ private theorem r4_edge_to_softPath {mX mY q dstar d0N pY : Nat} {X : PWord mX q
             r4_pi_inr_ge hd0N_M hpY_le j₂ h2 (by omega),
             ← (Fin.ext (by dsimp [r4InGap] at h1 h2 ⊢; omega) : (⟨(j₁.val - pY) + k * pY, by omega⟩ : Fin (mY - pY)) = ⟨j₂.val - pY, by dsimp [r4InGap] at h2; omega⟩)]
         exact softPath_walk_Y hpY_pos hYp_fm_pY k (j₁.val - pY) (by omega)
-  have mk_XY : ∀ {i : Fin mX} {j : Fin mY} {d : Int} (hfc : FullMatchCross X Y d) (hrel : (i.val : Int) - d = j.val)
+  have mk_XY : ∀ {i : Fin mX} {j : Fin mY} {d : Int} (hfc : CrossOverlap X Y d) (hrel : (i.val : Int) - d = j.val)
       (h1 : ¬ r4InGap mX mY d0N pY (.inl i)) (h2 : ¬ r4InGap mX mY d0N pY (.inr j)),
-      SoftPath (r4X' d0N pY hd0N_M hpY_le X) (r4Y' pY Y)
+      SoftOverlapPath (r4X' d0N pY hd0N_M hpY_le X) (r4Y' pY Y)
         (r4Pi hd0N_M hpY_le (.inl i) h1) (r4Pi hd0N_M hpY_le (.inr j) h2) := fun {i j d} hfc hrel h1 h2 => by
     by_cases hd0 : d = d₀
     · have hi_eq : i.val = d0N + j.val := by omega
       by_cases hj_lt : j.val < mY - pY
       · rw [r4_pi_inl_lt hd0N_M hpY_le i h1 (by omega), r4_pi_inr_lt hd0N_M hpY_le j h2 hj_lt]
-        exact SoftPath.single (Or.inr (Or.inr ⟨⟨i.val, by omega⟩, ⟨j.val, hj_lt⟩, d₀, hsfc_d0, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩))
+        exact SoftOverlapPath.single (Or.inr (Or.inr ⟨⟨i.val, by omega⟩, ⟨j.val, hj_lt⟩, d₀, hsfc_d0, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩))
       · rw [r4_pi_inl_ge hd0N_M hpY_le i h1 (by omega), r4_pi_inr_ge hd0N_M hpY_le j h2 hj_lt]
-        exact SoftPath.single (Or.inr (Or.inr ⟨⟨i.val - pY, by dsimp [r4InGap] at h1; omega⟩, ⟨j.val - pY, by dsimp [r4InGap] at h2; omega⟩, d₀, hsfc_d0, by dsimp [r4InGap] at h1 h2 ⊢; omega, Or.inl ⟨rfl, rfl⟩⟩))
+        exact SoftOverlapPath.single (Or.inr (Or.inr ⟨⟨i.val - pY, by dsimp [r4InGap] at h1; omega⟩, ⟨j.val - pY, by dsimp [r4InGap] at h2; omega⟩, d₀, hsfc_d0, by dsimp [r4InGap] at h1 h2 ⊢; omega, Or.inl ⟨rfl, rfl⟩⟩))
     · have hnotM : ¬ (0 ≤ d ∧ d ≤ (mX : Int) - mY) := fun ⟨hlo, hhi⟩ => by
         have hi_lt : j_st + d.toNat < mX := by omega
         exact hd0 (huniq d ⟨hfc, ⟨j_st + d.toNat, hi_lt⟩, ⟨j_st, by omega⟩, by dsimp; omega,
@@ -1017,17 +1017,17 @@ private theorem r4_edge_to_softPath {mX mY q dstar d0N pY : Nat} {X : PWord mX q
         have hsfcLa := r4_hsfc_L_add hmy d₀ hd0_int hd0N_M hpY_le hfc0 hpY_pos hpY_fm hpY_min hL hfc
         by_cases hj_lt : j.val < mY - pY
         · rw [r4_pi_inl_lt hd0N_M hpY_le i h1 (by omega), r4_pi_inr_lt hd0N_M hpY_le j h2 hj_lt]
-          exact SoftPath.single (Or.inr (Or.inr ⟨⟨i.val, by omega⟩, ⟨j.val, hj_lt⟩, d, hsfcL, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩))
+          exact SoftOverlapPath.single (Or.inr (Or.inr ⟨⟨i.val, by omega⟩, ⟨j.val, hj_lt⟩, d, hsfcL, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩))
         · rw [r4_pi_inr_ge hd0N_M hpY_le j h2 hj_lt]
           by_cases hi_lt : i.val < d0N + (mY - pY)
           · rw [r4_pi_inl_lt hd0N_M hpY_le i h1 hi_lt]
-            exact SoftPath.single (Or.inr (Or.inr ⟨⟨i.val, by omega⟩, ⟨j.val - pY, by dsimp [r4InGap] at h2; omega⟩, d + pY, hsfcLa, by dsimp [r4InGap] at h2 ⊢; omega, Or.inl ⟨rfl, rfl⟩⟩))
+            exact SoftOverlapPath.single (Or.inr (Or.inr ⟨⟨i.val, by omega⟩, ⟨j.val - pY, by dsimp [r4InGap] at h2; omega⟩, d + pY, hsfcLa, by dsimp [r4InGap] at h2 ⊢; omega, Or.inl ⟨rfl, rfl⟩⟩))
           · rw [r4_pi_inl_ge hd0N_M hpY_le i h1 hi_lt]
-            exact SoftPath.single (Or.inr (Or.inr ⟨⟨i.val - pY, by dsimp [r4InGap] at h1; omega⟩, ⟨j.val - pY, by dsimp [r4InGap] at h2; omega⟩, d, hsfcL, by dsimp [r4InGap] at h1 h2 ⊢; omega, Or.inl ⟨rfl, rfl⟩⟩))
+            exact SoftOverlapPath.single (Or.inr (Or.inr ⟨⟨i.val - pY, by dsimp [r4InGap] at h1; omega⟩, ⟨j.val - pY, by dsimp [r4InGap] at h2; omega⟩, d, hsfcL, by dsimp [r4InGap] at h1 h2 ⊢; omega, Or.inl ⟨rfl, rfl⟩⟩))
       · have hR : (mX : Int) - mY < d := by omega
         by_cases hi_lt : i.val < d0N + (mY - pY)
         · have hk_ex : ∃ k : Nat, 1 ≤ k ∧ (d - d₀).toNat = k * pY := by
-            have hfm_diff : FullMatch1 Y (d - d₀).toNat :=
+            have hfm_diff : SelfOverlap Y (d - d₀).toNat :=
               fullMatchCross_diff_region_makes_fmY (by omega) hfc0 hfc (fun hsr => by
                 rcases hsr with ⟨_, h2'⟩ | ⟨_, _, _, h4'⟩ | ⟨h1', _⟩ <;> omega)
             rcases fullMatch1_prefix_decomp hpY_pos hpY_fm hpY_min (by omega) (by omega) hfm_diff with
@@ -1037,9 +1037,9 @@ private theorem r4_edge_to_softPath {mX mY q dstar d0N pY : Nat} {X : PWord mX q
             · refine ⟨k, ?_, by rw [Nat.mul_comm]; exact hk⟩
               cases k with | zero => simp at hk; omega | succ _ => omega
           rcases hk_ex with ⟨k, _, hsk⟩
-          have hX_to_Y : SoftPath (r4X' d0N pY hd0N_M hpY_le X) (r4Y' pY Y)
+          have hX_to_Y : SoftOverlapPath (r4X' d0N pY hd0N_M hpY_le X) (r4Y' pY Y)
               (.inl ⟨i.val, by omega⟩) (.inr ⟨i.val - d0N, by omega⟩) :=
-            SoftPath.single (Or.inr (Or.inr ⟨⟨i.val, by omega⟩, ⟨i.val - d0N, by omega⟩, d₀, hsfc_d0, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩))
+            SoftOverlapPath.single (Or.inr (Or.inr ⟨⟨i.val, by omega⟩, ⟨i.val - d0N, by omega⟩, d₀, hsfc_d0, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩))
           rw [r4_pi_inl_lt hd0N_M hpY_le i h1 hi_lt]
           by_cases hj_lt : j.val < mY - pY
           · rw [r4_pi_inr_lt hd0N_M hpY_le j h2 hj_lt]
@@ -1054,10 +1054,10 @@ private theorem r4_edge_to_softPath {mX mY q dstar d0N pY : Nat} {X : PWord mX q
         · rw [r4_pi_inl_ge hd0N_M hpY_le i h1 hi_lt]
           by_cases hj_lt : j.val < mY - pY
           · rw [r4_pi_inr_lt hd0N_M hpY_le j h2 hj_lt]
-            exact SoftPath.single (Or.inr (Or.inr ⟨⟨i.val - pY, by dsimp [r4InGap] at h1; omega⟩, ⟨j.val, hj_lt⟩, d - pY,
+            exact SoftOverlapPath.single (Or.inr (Or.inr ⟨⟨i.val - pY, by dsimp [r4InGap] at h1; omega⟩, ⟨j.val, hj_lt⟩, d - pY,
               r4_hsfc_R_sub hmy d₀ hd0_int hd0N_M hpY_le hfc0 hpY_pos hpY_fm hpY_min hR hfc, by dsimp [r4InGap] at h1 ⊢; omega, Or.inl ⟨rfl, rfl⟩⟩))
           · rw [r4_pi_inr_ge hd0N_M hpY_le j h2 hj_lt]
-            exact SoftPath.single (Or.inr (Or.inr ⟨⟨i.val - pY, by dsimp [r4InGap] at h1; omega⟩, ⟨j.val - pY, by dsimp [r4InGap] at h2; omega⟩, d,
+            exact SoftOverlapPath.single (Or.inr (Or.inr ⟨⟨i.val - pY, by dsimp [r4InGap] at h1; omega⟩, ⟨j.val - pY, by dsimp [r4InGap] at h2; omega⟩, d,
               r4_hsfc_R hmy d₀ hd0_int hd0N_M hpY_le hfc0 hpY_fm hR hfc, by dsimp [r4InGap] at h1 h2 ⊢; omega, Or.inl ⟨rfl, rfl⟩⟩))
   rcases hedge with ⟨i₁, i₂, p, hp0, hfm, hi2, ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩⟩ |
       ⟨j₁, j₂, p, hp0, hfm, hj2, ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩⟩ |
@@ -1069,13 +1069,13 @@ private theorem r4_edge_to_softPath {mX mY q dstar d0N pY : Nat} {X : PWord mX q
   · exact mk_XY hfc hrel ha hb
   · exact (mk_XY hfc hrel hb ha).symm
 
-/-- **`R4_SimSplice` (`T5`)**: simultaneous splice of `X` and prefix truncation of `Y`. -/
-theorem rect_r4_sim_splice_contract {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
+/-- **`SimultaneousPeriodTrigger`**: simultaneous-period contraction of `X` and prefix truncation of `Y`. -/
+theorem simultaneous_period_contract {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     {c₀ c₁ c₂ c₃ : Fin q}
-    (hinv : RectTwoSidedInv X Y dstar c₀ c₁ c₂ c₃) (hmy : mY ≤ mX)
-    (htrig : TriggerR4_SimSplice X Y dstar) :
-    False ∨ ∃ (mX' mY' : Nat) (X' : PWord mX' q) (Y' : PWord mY' q),
-      mX' + mY' < mX + mY ∧ RectTwoSidedInv X' Y' dstar c₀ c₁ c₂ c₃ := by
+    (hinv : TwoSidedInv X Y dstar c₀ c₁ c₂ c₃) (hmy : mY ≤ mX)
+    (htrig : SimultaneousPeriodTrigger X Y dstar) :
+    False ∨ ∃ (mX' mY' : Nat) (X' : MaskedWord mX' q) (Y' : MaskedWord mY' q),
+      mX' + mY' < mX + mY ∧ TwoSidedInv X' Y' dstar c₀ c₁ c₂ c₃ := by
   rcases htrig with ⟨hnoXX, ⟨d₀, hd0_0, hd0_M, hsc0, huniq⟩, ⟨pY, hpY_sh, hpY_min⟩⟩
   rcases hsc0 with ⟨hfc0, i₀, j₀, hrel0, hXi0, hYj0⟩
   rcases hpY_sh with ⟨hpY_ge, hpY_le, hpY_fm, j_st, hj_st, hYj_st⟩
@@ -1087,7 +1087,7 @@ theorem rect_r4_sim_splice_contract {mX mY q dstar : Nat} {X : PWord mX q} {Y : 
   have hmX' : 2 * dstar + 1 ≤ mX - pY := by omega
   let X' := r4X' d0N pY hd0N_M (by omega) X
   let Y' := r4Y' (pY := pY) Y
-  have hnq_new : ∀ u : VSlot (mX - pY) (mY - pY), pairAt X' Y' u ≠ .qmark := fun u => by
+  have hnq_new : ∀ u : PairPos (mX - pY) (mY - pY), pairAt X' Y' u ≠ .hole := fun u => by
     cases u with
     | inl i => dsimp [pairAt, X', r4X']; split <;> exact hinv.hnq (.inl ⟨_, by omega⟩)
     | inr j => exact hinv.hnq (.inr ⟨j.val, by omega⟩)
@@ -1095,8 +1095,8 @@ theorem rect_r4_sim_splice_contract {mX mY q dstar : Nat} {X : PWord mX q} {Y : 
   have hgap_nostar := r4_gap_nostar hinv hmy hnoXX d₀ hd0_int hd0N_M huniq hpY_pos hpY_fm hpY_min hj_st hYj_st hmY'
   have hpi_pairAt := r4_pi_pairAt hd0N_M (by omega) d₀ hd0_int hfc0 hpY_fm
   have hpi_dist_le := r4_pi_dist_le (mX := mX) (mY := mY) (d0N := d0N) (pY := pY) hd0N_M (by omega)
-  have hslot_src : ∀ w : VSlot (mX - pY) (mY - pY),
-      ∃ (a : VSlot mX mY) (ha : ¬ r4InGap mX mY d0N pY a),
+  have hslot_src : ∀ w : PairPos (mX - pY) (mY - pY),
+      ∃ (a : PairPos mX mY) (ha : ¬ r4InGap mX mY d0N pY a),
         r4Pi hd0N_M (by omega) a ha = w ∧ pairAt X Y a = pairAt X' Y' w := fun w => by
     cases w with
     | inl i =>
@@ -1113,17 +1113,17 @@ theorem rect_r4_sim_splice_contract {mX mY q dstar : Nat} {X : PWord mX q} {Y : 
       have ha : ¬ r4InGap mX mY d0N pY (.inr ⟨j.val, by omega⟩) := by dsimp [r4InGap]; omega
       have hpa := r4_pi_inr_lt hd0N_M (by omega) ⟨j.val, by omega⟩ ha j.isLt
       exact ⟨.inr ⟨j.val, by omega⟩, ha, hpa, by rw [← hpi_pairAt _ ha, hpa]⟩
-  have hreach_new : ∀ u : VSlot (mX - pY) (mY - pY),
+  have hreach_new : ∀ u : PairPos (mX - pY) (mY - pY),
       (pairAt X' Y' u = .col c₀ ∨ pairAt X' Y' u = .col c₁ ∨
        pairAt X' Y' u = .col c₂ ∨ pairAt X' Y' u = .col c₃) →
-      SoftReach2 X' Y' dstar u := by
-    have haux : ∀ {v : VSlot mX mY}, Reach2 X Y dstar v →
-        ∀ hv : ¬ r4InGap mX mY d0N pY v, SoftReach2 X' Y' dstar (r4Pi hd0N_M (by omega) v hv) := by
+      SoftShellReach2 X' Y' dstar u := by
+    have haux : ∀ {v : PairPos mX mY}, ShellReach2 X Y dstar v →
+        ∀ hv : ¬ r4InGap mX mY d0N pY v, SoftShellReach2 X' Y' dstar (r4Pi hd0N_M (by omega) v hv) := by
       intro v hrv
       induction hrv with
       | shell u hnq_u hle =>
         intro hv
-        exact SoftReach2.shell (r4Pi hd0N_M (by omega) u hv) (by rw [hpi_pairAt]; exact hnq_u)
+        exact SoftShellReach2.shell (r4Pi hd0N_M (by omega) u hv) (by rw [hpi_pairAt]; exact hnq_u)
           (Nat.le_trans (hpi_dist_le u hv) hle)
       | step a b hra_orig hedge _ ih =>
         intro hb
@@ -1135,17 +1135,17 @@ theorem rect_r4_sim_splice_contract {mX mY q dstar : Nat} {X : PWord mX q} {Y : 
     rcases hslot_src u with ⟨a, ha, hpa, hpeq⟩
     rw [← hpa]
     exact haux (hinv.hreach a (by rwa [hpeq])) ha
-  have hsconn_new : ∀ u v : VSlot (mX - pY) (mY - pY),
-      pairAt X' Y' u = .star → pairAt X' Y' v = .star → SoftStarConn X' Y' u v := by
-    have haux : ∀ (u₀ : VSlot (mX - pY) (mY - pY)) (hu0 : pairAt X' Y' u₀ = .star) {a b : VSlot mX mY}
-        (ha : ¬ r4InGap mX mY d0N pY a), r4Pi hd0N_M (by omega) a ha = u₀ → StarConn X Y a b →
-        ∀ hb : ¬ r4InGap mX mY d0N pY b, SoftStarConn X' Y' u₀ (r4Pi hd0N_M (by omega) b hb) := by
+  have hsconn_new : ∀ u v : PairPos (mX - pY) (mY - pY),
+      pairAt X' Y' u = .target → pairAt X' Y' v = .target → SoftTargetConn X' Y' u v := by
+    have haux : ∀ (u₀ : PairPos (mX - pY) (mY - pY)) (hu0 : pairAt X' Y' u₀ = .target) {a b : PairPos mX mY}
+        (ha : ¬ r4InGap mX mY d0N pY a), r4Pi hd0N_M (by omega) a ha = u₀ → TargetConn X Y a b →
+        ∀ hb : ¬ r4InGap mX mY d0N pY b, SoftTargetConn X' Y' u₀ (r4Pi hd0N_M (by omega) b hb) := by
       intro u₀ hu0 a b ha hpi_a hsc
       induction hsc with
-      | refl _ => intro hb; rw [hpi_a]; exact SoftStarConn.refl u₀ hu0
+      | refl _ => intro hb; rw [hpi_a]; exact SoftTargetConn.refl u₀ hu0
       | @step x y hcx hedge _ ih =>
         intro hy
-        have hx : ¬ r4InGap mX mY d0N pY x := fun hgx => hgap_nostar x hgx hcx.dst_star
+        have hx : ¬ r4InGap mX mY d0N pY x := fun hgx => hgap_nostar x hgx hcx.dst_target
         exact (r4_edge_to_softPath hinv hnoXX hmy d₀ hd0_int hd0N_M (by omega) hfc0 huniq hpY_pos hpY_fm hpY_min
           hj_st hYj_st hmY' hx hy hedge).elim softStarConn_step_of_softEdge (ih hx)
     intro u v hu hv
@@ -1154,15 +1154,15 @@ theorem rect_r4_sim_splice_contract {mX mY q dstar : Nat} {X : PWord mX q} {Y : 
     rw [← hpb]
     exact haux u hu ha hpa (hinv.hsconn a b (hpa_eq.trans hu) (hpb_eq.trans hv)) hb
   have hX_alt := r4_X_alt hd0N_M (by omega) d₀ hd0_int hfc0 hpY_fm
-  have hstarM : ∃ sL sR : VSlot mX mY,
-      pairAt X Y sL = .star ∧ pairAt X Y sR = .star ∧
-      leftLen mX mY sL + rightLen mX mY sR + 1 ≤ mY - pY :=
+  have hstarM : ∃ sL sR : PairPos mX mY,
+      pairAt X Y sL = .target ∧ pairAt X Y sR = .target ∧
+      leftSpan mX mY sL + rightSpan mX mY sR + 1 ≤ mY - pY :=
     ⟨.inr ⟨j_st, by omega⟩, .inr ⟨j_st + pY, hj_st⟩, hYj_st,
-      (hpY_fm j_st hj_st).symm.trans hYj_st, by dsimp [leftLen, rightLen]; omega⟩
+      (hpY_fm j_st hj_st).symm.trans hYj_st, by dsimp [leftSpan, rightSpan]; omega⟩
   have hb_reduce : ∀ {c : Fin q},
-      (∀ u : VSlot mX mY, pairAt X Y u = .col c → Reach2 X Y dstar u) →
-      Blocks2 X Y c → Blocks2 X' Y' c :=
-    fun hrc hb => universal_blocks2_transfer (M := mY - pY)
+      (∀ u : PairPos mX mY, pairAt X Y u = .col c → ShellReach2 X Y dstar u) →
+      Blocks X Y c → Blocks X' Y' c :=
+    fun hrc hb => universal_blocks_transfer (M := mY - pY)
       hinv.hmin hnq_new hinv.hsconn
       (by omega) (by omega) (fun i hi => by dsimp [X', r4X']; split; rfl; omega)
       (fun k hk => by
@@ -1173,7 +1173,7 @@ theorem rect_r4_sim_splice_contract {mX mY q dstar : Nat} {X : PWord mX q} {Y : 
         have h := hpY_fm (mY - pY - 1 - k) (by omega)
         rwa [(Fin.ext (by dsimp; omega) : (⟨mY - pY - 1 - k + pY, by omega⟩ : Fin mY) = ⟨mY - 1 - k, by omega⟩)] at h)
       hstarM hrc hb
-  have hs_inv : SoftRectInv X' Y' dstar c₀ c₁ c₂ c₃ :=
+  have hs_inv : SoftTwoSidedInv X' Y' dstar c₀ c₁ c₂ c₃ :=
     { hd1 := hinv.hd1
       hmX := hmX'
       hmY := hmY'
@@ -1198,7 +1198,7 @@ theorem rect_r4_sim_splice_contract {mX mY q dstar : Nat} {X : PWord mX q} {Y : 
       hb1 := hb_reduce (fun u hu => hinv.hreach u (Or.inr (Or.inl hu))) hinv.hb1
       hb2 := hb_reduce (fun u hu => hinv.hreach u (Or.inr (Or.inr (Or.inl hu)))) hinv.hb2
       hb3 := hb_reduce (fun u hu => hinv.hreach u (Or.inr (Or.inr (Or.inr hu)))) hinv.hb3 }
-  rcases softRectInv_to_inv_or_false hs_inv with hf | hstrict
+  rcases softTwoSidedInv_to_inv_or_false hs_inv with hf | hstrict
   · exact Or.inl hf
   · exact Or.inr ⟨mX - pY, mY - pY, X', Y', by omega, hstrict⟩
 

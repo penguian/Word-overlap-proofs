@@ -1,18 +1,18 @@
 /-
-  Formalization of the elementary pure-word visibility-horizon theorems:
+  Formalization of the elementary masked-word boundary-shell theorems:
     1. `two_word_dstar_zero_of_blk_reach`: `d* = 0` ceiling (`≤ 3` colours total).
     2. `two_word_1h_at_most_three`: complete `1H` theorem (single `*`, arbitrary `mX, mY`).
     3. `two_word_ccenter_at_most_three`: complete `C_center` theorem (`mX, mY ≤ 2*d* + 2`).
   Zero external dependencies (Lean 4 core only).
 -/
-import WordOverlapProofs.Pair.OneWord2HMin
+import WordOverlapProofs.Pair.SelfPush
 
 namespace WordOverlapProofs.Pair
 
 /-! ### Part 1: Two-Word `d* = 0` Theorem -/
 
-theorem fullMatchEdge_eq {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
-    {u v : VSlot mX mY} (he : FullMatchEdge X Y u v) :
+theorem fullMatchEdge_eq {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+    {u v : PairPos mX mY} (he : OverlapEdge X Y u v) :
     pairAt X Y u = pairAt X Y v := by
   rcases he with ⟨i₁, i₂, p, _, hfm, hi, ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩⟩ |
       ⟨j₁, j₂, p, _, hfm, hj, ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩⟩ |
@@ -36,9 +36,9 @@ theorem fullMatchEdge_eq {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
   · exact hfm.2 i.val i.isLt j.val j.isLt hrel
   · exact (hfm.2 i.val i.isLt j.val j.isLt hrel).symm
 
-theorem reach2_preserves_sym {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
-    {u : VSlot mX mY} (hr : Reach2 X Y dstar u) :
-    ∃ v : VSlot mX mY, vslotDist2 mX mY v ≤ dstar ∧ pairAt X Y v = pairAt X Y u := by
+theorem reach2_preserves_sym {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+    {u : PairPos mX mY} (hr : ShellReach2 X Y dstar u) :
+    ∃ v : PairPos mX mY, pairPosDist mX mY v ≤ dstar ∧ pairAt X Y v = pairAt X Y u := by
   induction hr with
   | shell u _ hle =>
     exact ⟨u, hle, rfl⟩
@@ -46,14 +46,14 @@ theorem reach2_preserves_sym {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord m
     rcases ih with ⟨w, hw_le, hweq⟩
     exact ⟨w, hw_le, hweq.trans (fullMatchEdge_eq hedge)⟩
 
-theorem blocks1_color_occurs {m q s : Nat} {X : PWord m q} {c : Fin q}
-    (hb : Blocks1 X c s) : ∃ i : Fin m, X i = .col c := by
+theorem blocks1_color_occurs {m q s : Nat} {X : MaskedWord m q} {c : Fin q}
+    (hb : SelfBlocks X c s) : ∃ i : Fin m, X i = .col c := by
   rcases hb.2.2.2 with ⟨j, hj, ⟨_, hc⟩ | ⟨hc, _⟩⟩
   · exact ⟨⟨j + s, hj⟩, hc⟩
   · exact ⟨⟨j, by omega⟩, hc⟩
 
-theorem blocks2_color_occurs {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q} {c : Fin q}
-    (hb : Blocks2 X Y c) : ∃ u : VSlot mX mY, pairAt X Y u = .col c := by
+theorem blocks2_color_occurs {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q} {c : Fin q}
+    (hb : Blocks X Y c) : ∃ u : PairPos mX mY, pairAt X Y u = .col c := by
   rcases hb with ⟨s, hx⟩ | ⟨s, hy⟩ | ⟨delta, hxy⟩
   · rcases blocks1_color_occurs hx with ⟨i, hi⟩
     exact ⟨.inl i, hi⟩
@@ -63,23 +63,23 @@ theorem blocks2_color_occurs {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q} {
     · exact ⟨.inr ⟨y, hy⟩, hc⟩
     · exact ⟨.inl ⟨x, hx⟩, hc⟩
 
-/-- Boundary pigeonhole for `d* = 0`, requiring `Reach2` only on slots carrying the
+/-- Boundary pigeonhole for `d* = 0`, requiring `ShellReach2` only on slots carrying the
     four blocked colours `c₀, c₁, c₂, c₃`. -/
-theorem two_word_dstar_zero_of_blk_reach {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
-    (hmin : HasMinStarDist2 X Y 0)
+theorem two_word_dstar_zero_of_blk_reach {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+    (hmin : HasMinTargetDist X Y 0)
     {c₀ c₁ c₂ c₃ : Fin q}
     (h01 : c₀ ≠ c₁) (h02 : c₀ ≠ c₂) (h03 : c₀ ≠ c₃)
     (h12 : c₁ ≠ c₂) (h13 : c₁ ≠ c₃) (h23 : c₂ ≠ c₃)
-    (hr0 : ∀ u : VSlot mX mY, pairAt X Y u = .col c₀ → Reach2 X Y 0 u)
-    (hr1 : ∀ u : VSlot mX mY, pairAt X Y u = .col c₁ → Reach2 X Y 0 u)
-    (hr2 : ∀ u : VSlot mX mY, pairAt X Y u = .col c₂ → Reach2 X Y 0 u)
-    (hr3 : ∀ u : VSlot mX mY, pairAt X Y u = .col c₃ → Reach2 X Y 0 u)
-    (hb0 : Blocks2 X Y c₀) (hb1 : Blocks2 X Y c₁)
-    (hb2 : Blocks2 X Y c₂) (hb3 : Blocks2 X Y c₃) : False := by
+    (hr0 : ∀ u : PairPos mX mY, pairAt X Y u = .col c₀ → ShellReach2 X Y 0 u)
+    (hr1 : ∀ u : PairPos mX mY, pairAt X Y u = .col c₁ → ShellReach2 X Y 0 u)
+    (hr2 : ∀ u : PairPos mX mY, pairAt X Y u = .col c₂ → ShellReach2 X Y 0 u)
+    (hr3 : ∀ u : PairPos mX mY, pairAt X Y u = .col c₃ → ShellReach2 X Y 0 u)
+    (hb0 : Blocks X Y c₀) (hb1 : Blocks X Y c₁)
+    (hb2 : Blocks X Y c₂) (hb3 : Blocks X Y c₃) : False := by
   have hcol_shell : ∀ {c : Fin q},
-      (∀ u : VSlot mX mY, pairAt X Y u = .col c → Reach2 X Y 0 u) →
-      Blocks2 X Y c →
-      ∃ v : VSlot mX mY, vslotDist2 mX mY v = 0 ∧ pairAt X Y v = .col c := by
+      (∀ u : PairPos mX mY, pairAt X Y u = .col c → ShellReach2 X Y 0 u) →
+      Blocks X Y c →
+      ∃ v : PairPos mX mY, pairPosDist mX mY v = 0 ∧ pairAt X Y v = .col c := by
     intro c hrc hbc
     rcases blocks2_color_occurs hbc with ⟨u, hu⟩
     rcases reach2_preserves_sym (hrc u hu) with ⟨v, hv0, hveq⟩
@@ -89,18 +89,18 @@ theorem two_word_dstar_zero_of_blk_reach {mX mY q : Nat} {X : PWord mX q} {Y : P
   rcases hcol_shell hr1 hb1 with ⟨v₁, hv1_d, hv1_c⟩
   rcases hcol_shell hr2 hb2 with ⟨v₂, hv2_d, hv2_c⟩
   rcases hcol_shell hr3 hb3 with ⟨v₃, hv3_d, hv3_c⟩
-  let toB : VSlot mX mY → Nat
+  let toB : PairPos mX mY → Nat
     | .inl i => if i.val = 0 then 0 else 1
     | .inr j => if j.val = 0 then 2 else 3
   have toB_lt : ∀ v, toB v < 4 := fun v => by cases v <;> (dsimp [toB]; split <;> omega)
-  have toB_eq_imp : ∀ {v w : VSlot mX mY},
-      vslotDist2 mX mY v = 0 → vslotDist2 mX mY w = 0 → toB v = toB w → v = w := by
+  have toB_eq_imp : ∀ {v w : PairPos mX mY},
+      pairPosDist mX mY v = 0 → pairPosDist mX mY w = 0 → toB v = toB w → v = w := by
     intro v w hv hw heq
     cases v with
     | inl iv =>
       cases w with
       | inl iw =>
-        dsimp [vslotDist2, slotDist, toB] at hv hw heq
+        dsimp [pairPosDist, posDist, toB] at hv hw heq
         by_cases h1 : iv.val = 0 <;> by_cases h2 : iw.val = 0 <;> simp [h1, h2] at heq
         · exact congrArg Sum.inl (Fin.ext (by omega))
         · exact congrArg Sum.inl (Fin.ext (by omega))
@@ -109,19 +109,19 @@ theorem two_word_dstar_zero_of_blk_reach {mX mY q : Nat} {X : PWord mX q} {Y : P
       cases w with
       | inl iw => dsimp [toB] at heq; split at heq <;> split at heq <;> omega
       | inr jw =>
-        dsimp [vslotDist2, slotDist, toB] at hv hw heq
+        dsimp [pairPosDist, posDist, toB] at hv hw heq
         by_cases h1 : jv.val = 0 <;> by_cases h2 : jw.val = 0 <;> simp [h1, h2] at heq
         · exact congrArg Sum.inr (Fin.ext (by omega))
         · exact congrArg Sum.inr (Fin.ext (by omega))
-  have hs_ne : ∀ {w : VSlot mX mY} {c : Fin q},
-      vslotDist2 mX mY w = 0 → pairAt X Y w = .col c → toB vstar ≠ toB w := by
+  have hs_ne : ∀ {w : PairPos mX mY} {c : Fin q},
+      pairPosDist mX mY w = 0 → pairAt X Y w = .col c → toB vstar ≠ toB w := by
     intro w c hw hwc heq
-    have := toB_eq_imp hvstar_d0 hw heq; subst this; rw [hvstar_st] at hwc; exact Sym.star_ne_col hwc
-  have hc_ne : ∀ {v w : VSlot mX mY} {ca cb : Fin q},
-      vslotDist2 mX mY v = 0 → vslotDist2 mX mY w = 0 →
+    have := toB_eq_imp hvstar_d0 hw heq; subst this; rw [hvstar_st] at hwc; exact MaskedSym.target_ne_col hwc
+  have hc_ne : ∀ {v w : PairPos mX mY} {ca cb : Fin q},
+      pairPosDist mX mY v = 0 → pairPosDist mX mY w = 0 →
       ca ≠ cb → pairAt X Y v = .col ca → pairAt X Y w = .col cb → toB v ≠ toB w := by
     intro v w ca cb hv hw hne hvc hwc heq
-    have := toB_eq_imp hv hw heq; subst this; exact hne (Sym.col_inj (hvc.symm.trans hwc))
+    have := toB_eq_imp hv hw heq; subst this; exact hne (MaskedSym.col_inj (hvc.symm.trans hwc))
   have := toB_lt vstar; have := toB_lt v₀; have := toB_lt v₁; have := toB_lt v₂; have := toB_lt v₃
   have := hs_ne hv0_d hv0_c; have := hs_ne hv1_d hv1_c; have := hs_ne hv2_d hv2_c; have := hs_ne hv3_d hv3_c
   have := hc_ne hv0_d hv1_d h01 hv0_c hv1_c; have := hc_ne hv0_d hv2_d h02 hv0_c hv2_c
@@ -129,11 +129,11 @@ theorem two_word_dstar_zero_of_blk_reach {mX mY q : Nat} {X : PWord mX q} {Y : P
   have := hc_ne hv1_d hv3_d h13 hv1_c hv3_c; have := hc_ne hv2_d hv3_d h23 hv2_c hv3_c
   omega
 
-/-! ### Part 2: Symmetries for `Blocks1`, `BlocksCross`, `Blocks2` -/
+/-! ### Part 2: Symmetries for `SelfBlocks`, `CrossBlocks`, `Blocks` -/
 
-theorem blocksCross_swap {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
-    {c : Fin q} {delta : Int} (hb : BlocksCross X Y c delta) :
-    BlocksCross Y X c (-delta) := by
+theorem blocksCross_swap {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+    {c : Fin q} {delta : Int} (hb : CrossBlocks X Y c delta) :
+    CrossBlocks Y X c (-delta) := by
   constructor
   · intro y hy x hx hrel
     have h := hb.1 x hx y hy (by omega)
@@ -149,16 +149,16 @@ theorem blocksCross_swap {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
     · exact Or.inr ⟨h2, h1⟩
     · exact Or.inl ⟨h2, h1⟩
 
-theorem blocksCross_reverse {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
-    {c : Fin q} {delta : Int} (hb : BlocksCross X Y c delta) :
-    BlocksCross X.reverse Y.reverse c ((mX : Int) - (mY : Int) - delta) := by
+theorem blocksCross_reverse {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+    {c : Fin q} {delta : Int} (hb : CrossBlocks X Y c delta) :
+    CrossBlocks X.reverse Y.reverse c ((mX : Int) - (mY : Int) - delta) := by
   constructor
   · intro x hx y hy hrel
-    dsimp [PWord.reverse]
+    dsimp [MaskedWord.reverse]
     exact hb.1 (mX - 1 - x) (by omega) (mY - 1 - y) (by omega) (by omega)
   · rcases hb.2 with ⟨x, hx, y, hy, hrel, hw⟩
     refine ⟨mX - 1 - x, by omega, mY - 1 - y, by omega, by omega, ?_⟩
-    dsimp [PWord.reverse]
+    dsimp [MaskedWord.reverse]
     have ha : (⟨mX - 1 - (mX - 1 - x), by omega⟩ : Fin mX) = ⟨x, hx⟩ :=
       Fin.ext (by dsimp; omega)
     have hb_idx : (⟨mY - 1 - (mY - 1 - y), by omega⟩ : Fin mY) = ⟨y, hy⟩ :=
@@ -166,36 +166,36 @@ theorem blocksCross_reverse {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
     rw [ha, hb_idx]
     exact hw
 
-theorem blocks2_swap {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q} {c : Fin q}
-    (hb : Blocks2 X Y c) : Blocks2 Y X c := by
+theorem blocks2_swap {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q} {c : Fin q}
+    (hb : Blocks X Y c) : Blocks Y X c := by
   rcases hb with h | h | ⟨delta, h⟩
   · exact Or.inr (Or.inl h)
   · exact Or.inl h
   · exact Or.inr (Or.inr ⟨-delta, blocksCross_swap h⟩)
 
-theorem blocks2_reverse {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q} {c : Fin q}
-    (hb : Blocks2 X Y c) : Blocks2 X.reverse Y.reverse c := by
+theorem blocks2_reverse {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q} {c : Fin q}
+    (hb : Blocks X Y c) : Blocks X.reverse Y.reverse c := by
   rcases hb with ⟨s, h⟩ | ⟨s, h⟩ | ⟨delta, h⟩
   · exact Or.inl ⟨s, blocks1_reverse h⟩
   · exact Or.inr (Or.inl ⟨s, blocks1_reverse h⟩)
   · exact Or.inr (Or.inr ⟨(mX : Int) - (mY : Int) - delta, blocksCross_reverse h⟩)
 
-theorem blocksCross_same_eq_col {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
+theorem blocksCross_same_eq_col {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     {delta : Int} {c₁ c₂ : Fin q}
-    (hb₁ : BlocksCross X Y c₁ delta) (hb₂ : BlocksCross X Y c₂ delta) : c₁ = c₂ := by
+    (hb₁ : CrossBlocks X Y c₁ delta) (hb₂ : CrossBlocks X Y c₂ delta) : c₁ = c₂ := by
   rcases hb₁.2 with ⟨x, hx, y, hy, hrel, ⟨hst, hc⟩ | ⟨hc, hst⟩⟩
   · have h2 := (hb₂.1 x hx y hy hrel).2.2
     rw [hst, hc] at h2
     rcases h2 with h | ⟨_, hcc⟩ | ⟨_, hcs⟩
-    · exact absurd h Sym.star_ne_col
-    · exact Sym.col_inj hcc
-    · exact absurd hcs Sym.col_ne_star
+    · exact absurd h MaskedSym.target_ne_col
+    · exact MaskedSym.col_inj hcc
+    · exact absurd hcs MaskedSym.col_ne_target
   · have h2 := (hb₂.1 x hx y hy hrel).2.2
     rw [hc, hst] at h2
     rcases h2 with h | ⟨hcs, _⟩ | ⟨hcc, _⟩
-    · exact absurd h Sym.col_ne_star
-    · exact absurd hcs Sym.col_ne_star
-    · exact Sym.col_inj hcc
+    · exact absurd h MaskedSym.col_ne_target
+    · exact absurd hcs MaskedSym.col_ne_target
+    · exact MaskedSym.col_inj hcc
 
 /-! ### Part 3: Complete Proof of `1H` -/
 
@@ -207,32 +207,32 @@ private theorem mod_gcd_eq_of_eq {a b g x y : Nat}
   have h2 := Nat.add_mul_mod_self_right b kb g
   rw [← h1, ← h2, Nat.mul_comm ka g, ← hka, Nat.mul_comm kb g, ← hkb, heq]
 
-private structure Canon1H {mX mY q : Nat} (X : PWord mX q) (Y : PWord mY q) (dstar : Nat) : Prop where
+private structure Canon1H {mX mY q : Nat} (X : MaskedWord mX q) (Y : MaskedWord mY q) (dstar : Nat) : Prop where
   hmX : 2 * dstar + 1 ≤ mX
-  xstar : X ⟨dstar, by omega⟩ = .star
-  uniq : ∀ u : VSlot mX mY, pairAt X Y u = .star → u = .inl ⟨dstar, by omega⟩
-  outer : ∀ u : VSlot mX mY, dstar < vslotDist2 mX mY u → pairAt X Y u = .qmark
+  xstar : X ⟨dstar, by omega⟩ = .target
+  uniq : ∀ u : PairPos mX mY, pairAt X Y u = .target → u = .inl ⟨dstar, by omega⟩
+  outer : ∀ u : PairPos mX mY, dstar < pairPosDist mX mY u → pairAt X Y u = .hole
 
-private theorem canon1h_star_only_X {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
-    (hc : Canon1H X Y dstar) {i : Fin mX} (h : X i = .star) : i.val = dstar := by
+private theorem canon1h_star_only_X {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+    (hc : Canon1H X Y dstar) {i : Fin mX} (h : X i = .target) : i.val = dstar := by
   have heq := hc.uniq (.inl i) h
   cases heq
   rfl
 
-private theorem canon1h_no_star_Y {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
-    (hc : Canon1H X Y dstar) (j : Fin mY) : Y j ≠ .star := by
+private theorem canon1h_no_star_Y {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+    (hc : Canon1H X Y dstar) (j : Fin mY) : Y j ≠ .target := by
   intro h
   have heq := hc.uniq (.inr j) h
   cases heq
 
-private theorem canon1h_no_blocks1_Y {mX mY q dstar s : Nat} {X : PWord mX q} {Y : PWord mY q}
-    (hc : Canon1H X Y dstar) (c : Fin q) (hb : Blocks1 Y c s) : False := by
+private theorem canon1h_no_blocks1_Y {mX mY q dstar s : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+    (hc : Canon1H X Y dstar) (c : Fin q) (hb : SelfBlocks Y c s) : False := by
   rcases hb.2.2.2 with ⟨j, hj, ⟨hst, _⟩ | ⟨_, hst⟩⟩
   · exact canon1h_no_star_Y hc _ hst
   · exact canon1h_no_star_Y hc _ hst
 
-private theorem canon1h_cross_k {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
-    (hc : Canon1H X Y dstar) {c : Fin q} {delta : Int} (hb : BlocksCross X Y c delta) :
+private theorem canon1h_cross_k {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+    (hc : Canon1H X Y dstar) {c : Fin q} {delta : Int} (hb : CrossBlocks X Y c delta) :
     ∃ (k : Nat) (hk : k < mY),
       (dstar : Int) - delta = (k : Int) ∧ Y ⟨k, hk⟩ = .col c := by
   rcases hb.2 with ⟨x, hx, y, hy, hrel, ⟨hx_st, hy_c⟩ | ⟨hx_c, hy_st⟩⟩
@@ -241,8 +241,8 @@ private theorem canon1h_cross_k {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWor
     exact ⟨y, hy, hrel, hy_c⟩
   · exact absurd hy_st (canon1h_no_star_Y hc ⟨y, hy⟩)
 
-private theorem canon1h_cross_agree {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
-    {c : Fin q} {delta : Int} (hb : BlocksCross X Y c delta)
+private theorem canon1h_cross_agree {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+    {c : Fin q} {delta : Int} (hb : CrossBlocks X Y c delta)
     (x : Nat) (hx : x < mX) (y : Nat) (hy : y < mY) (hrel : (x : Int) - delta = (y : Int))
     (hx_ne : x ≠ dstar) (hc_canon : Canon1H X Y dstar) :
     X ⟨x, hx⟩ = Y ⟨y, hy⟩ := by
@@ -251,8 +251,8 @@ private theorem canon1h_cross_agree {mX mY q dstar : Nat} {X : PWord mX q} {Y : 
   · exact absurd (canon1h_star_only_X hc_canon hst) hx_ne
   · exact absurd hst (canon1h_no_star_Y hc_canon ⟨y, hy⟩)
 
-private theorem canon1h_blocks1_agree {mX mY q dstar s : Nat} {X : PWord mX q} {Y : PWord mY q}
-    {c : Fin q} (hb : Blocks1 X c s) (hc_canon : Canon1H X Y dstar)
+private theorem canon1h_blocks1_agree {mX mY q dstar s : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+    {c : Fin q} (hb : SelfBlocks X c s) (hc_canon : Canon1H X Y dstar)
     (j : Nat) (hj : j + s < mX) (h1 : j ≠ dstar) (h2 : j + s ≠ dstar) :
     X ⟨j, by omega⟩ = X ⟨j + s, hj⟩ := by
   rcases blocks1_pair_rel hb hj with heq | ⟨hst, _⟩ | ⟨_, hst⟩
@@ -260,13 +260,13 @@ private theorem canon1h_blocks1_agree {mX mY q dstar s : Nat} {X : PWord mX q} {
   · exact absurd (canon1h_star_only_X hc_canon hst) h1
   · exact absurd (canon1h_star_only_X hc_canon hst) h2
 
-private theorem canon1h_three_cross_comm {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
+private theorem canon1h_three_cross_comm {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     (hc : Canon1H X Y dstar) (_hmX_le : mX ≤ 2 * dstar + 2)
     {d₁ d₂ d₃ : Int} {c₁ c₂ c₃ : Fin q}
     (h12 : d₁ < d₂) (h23 : d₂ < d₃)
     (hp : d₂ - d₁ ≤ (mX - 1 - dstar : Int))
     (hq : d₃ - d₂ ≤ (dstar : Int))
-    (hb₁ : BlocksCross X Y c₁ d₁) (hb₂ : BlocksCross X Y c₂ d₂) (hb₃ : BlocksCross X Y c₃ d₃) :
+    (hb₁ : CrossBlocks X Y c₁ d₁) (hb₂ : CrossBlocks X Y c₂ d₂) (hb₃ : CrossBlocks X Y c₃ d₃) :
     c₁ = c₃ := by
   rcases canon1h_cross_k hc hb₁ with ⟨k₁, hk₁, hk₁_rel, hk₁_col⟩
   rcases canon1h_cross_k hc hb₂ with ⟨k₂, hk₂, hk₂_rel, hk₂_col⟩
@@ -289,16 +289,16 @@ private theorem canon1h_three_cross_comm {mX mY q dstar : Nat} {X : PWord mX q} 
     have h := canon1h_cross_agree hb₂ (dstar + pn) (by omega) k₁ hk₁ (by omega) (by omega) hc
     rw [hk₁_col] at h
     exact h
-  exact Sym.col_inj (hXdp_Y1.symm.trans (hXdp_Yp.trans (hXdq_Yp.symm.trans hXdq_Y3)))
+  exact MaskedSym.col_inj (hXdp_Y1.symm.trans (hXdp_Yp.trans (hXdq_Yp.symm.trans hXdq_Y3)))
 
-private theorem canon1h_four_cross_absurd {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
+private theorem canon1h_four_cross_absurd {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     (hc : Canon1H X Y dstar) (hd_pos : 1 ≤ dstar)
     (hmX_le : mX ≤ 2 * dstar + 2) (hmY_le : mY ≤ 2 * dstar + 2)
     {d₁ d₂ d₃ d₄ : Int} {c₁ c₂ c₃ c₄ : Fin q}
     (h12 : d₁ < d₂) (h23 : d₂ < d₃) (h34 : d₃ < d₄)
     (h13 : c₁ ≠ c₃) (h24 : c₂ ≠ c₄)
-    (hb₁ : BlocksCross X Y c₁ d₁) (hb₂ : BlocksCross X Y c₂ d₂)
-    (hb₃ : BlocksCross X Y c₃ d₃) (hb₄ : BlocksCross X Y c₄ d₄) : False := by
+    (hb₁ : CrossBlocks X Y c₁ d₁) (hb₂ : CrossBlocks X Y c₂ d₂)
+    (hb₃ : CrossBlocks X Y c₃ d₃) (hb₄ : CrossBlocks X Y c₄ d₄) : False := by
   rcases canon1h_cross_k hc hb₁ with ⟨k₁, hk₁, hk₁_rel, hk₁_col⟩
   rcases canon1h_cross_k hc hb₂ with ⟨k₂, hk₂, hk₂_rel, hk₂_col⟩
   rcases canon1h_cross_k hc hb₃ with ⟨k₃, hk₃, hk₃_rel, hk₃_col⟩
@@ -344,7 +344,7 @@ private theorem canon1h_four_cross_absurd {mX mY q dstar : Nat} {X : PWord mX q}
         (by dsimp [yL]; omega) (by omega) hc
       have h2 := canon1h_cross_agree hb₁ j (by omega) (yL + (g₁ + j)) (by omega)
         (by dsimp [yL]; omega) (by omega) hc
-      exact congrArg Sym.toFin (h2.symm.trans h1)
+      exact congrArg MaskedSym.toFin (h2.symm.trans h1)
     have hO_p3 : HasPeriod O g₃ := by
       intro j hj
       dsimp [O]
@@ -354,7 +354,7 @@ private theorem canon1h_four_cross_absurd {mX mY q dstar : Nat} {X : PWord mX q}
         (yL + j) (by omega) (by dsimp [yL]; omega) (by omega) hc
       have h2 := canon1h_cross_agree hb₃ (yL + j - k₄ + dstar) hx_lt
         (yL + (g₃ + j)) (by omega) (by dsimp [yL]; omega) (by omega) hc
-      exact congrArg Sym.toFin (h2.symm.trans h1)
+      exact congrArg MaskedSym.toFin (h2.symm.trans h1)
     have hO_fw : HasPeriod O (Nat.gcd g₁ g₃) :=
       fine_wilf hO_p1 hO_p3 hg₁_pos hg₃_pos (by
         have : Nat.gcd g₁ g₃ ≤ g₁ := Nat.le_of_dvd hg₁_pos (Nat.gcd_dvd_left g₁ g₃)
@@ -406,13 +406,13 @@ private theorem canon1h_four_cross_absurd {mX mY q dstar : Nat} {X : PWord mX q}
       have hx2 := canon1h_cross_agree hb₃ (dstar + g₁) (by omega) (k₃ + g₁) (by omega) (by omega) (by omega) hc
       rw [hk₁_col] at hx1
       exact hx2.symm.trans hx1
-    have hO3 : O i₃ = (Sym.col c₃ : Sym q).toFin := by
+    have hO3 : O i₃ = (MaskedSym.col c₃ : MaskedSym q).toFin := by
       dsimp [O]
       have h1 := hstep_g3 t₃ k₃ (Nat.le_refl _) hi₃_R
       have hidx : (⟨yL + i₃.val, by omega⟩ : Fin mY) = ⟨k₃ + t₃ * g₃, by omega⟩ :=
         Fin.ext (by dsimp; exact hi₃_eq)
       rw [hidx, ← h1, hk₃_col]
-    have hO1 : O i₁ = (Sym.col c₁ : Sym q).toFin := by
+    have hO1 : O i₁ = (MaskedSym.col c₁ : MaskedSym q).toFin := by
       dsimp [O]
       have h1 := hstep_g3 t₁ (k₃ + g₁) (by omega) hi₁_R
       have hidx : (⟨yL + i₁.val, by omega⟩ : Fin mY) = ⟨k₃ + g₁ + t₁ * g₃, by omega⟩ :=
@@ -427,23 +427,23 @@ private theorem canon1h_four_cross_absurd {mX mY q dstar : Nat} {X : PWord mX q}
         (by omega)
     have hO_eq := hasPeriod_eq_of_mod_eq hO_fw i₃ i₁ hmod_eq
     rw [hO3, hO1] at hO_eq
-    exact h13 (Sym.col_inj (Sym.toFin_injective hO_eq)).symm
+    exact h13 (MaskedSym.col_inj (MaskedSym.toFin_injective hO_eq)).symm
 
-private theorem canon1h_xx_three_cross_absurd {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
+private theorem canon1h_xx_three_cross_absurd {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     (hc : Canon1H X Y dstar) (hd_pos : 1 ≤ dstar)
     (hmX_le : mX ≤ 2 * dstar + 2) (hmY_le : mY ≤ 2 * dstar + 2)
     {t : Nat} {d₁ d₂ d₃ : Int} {c₀ c₁ c₂ c₃ : Fin q}
     (h01 : c₀ ≠ c₁) (h02 : c₀ ≠ c₂) (h03 : c₀ ≠ c₃) (h13 : c₁ ≠ c₃)
     (h12 : d₁ < d₂) (h23 : d₂ < d₃)
-    (hb_xx : Blocks1 X c₀ t)
-    (hb₁ : BlocksCross X Y c₁ d₁) (hb₂ : BlocksCross X Y c₂ d₂) (hb₃ : BlocksCross X Y c₃ d₃) :
+    (hb_xx : SelfBlocks X c₀ t)
+    (hb₁ : CrossBlocks X Y c₁ d₁) (hb₂ : CrossBlocks X Y c₂ d₂) (hb₃ : CrossBlocks X Y c₃ d₃) :
     False := by
   have ht_pos : 0 < t := hb_xx.1
   have hmX_ge := hc.hmX
   have ht_le : t ≤ mX - 1 - dstar := by
     refine blocks1_le_sub_dstar hb_xx ?_
     intro u hu
-    dsimp [slotDist]
+    dsimp [posDist]
     rw [canon1h_star_only_X hc hu]
     omega
   have hX_plus_t : X ⟨dstar + t, by omega⟩ = .col c₀ := by
@@ -453,7 +453,7 @@ private theorem canon1h_xx_three_cross_absurd {mX mY q dstar : Nat} {X : PWord m
       dsimp at heq_idx
       omega
     · exact hc0
-    · exact absurd (hc.xstar.symm.trans hcol) Sym.star_ne_col
+    · exact absurd (hc.xstar.symm.trans hcol) MaskedSym.target_ne_col
   rcases canon1h_cross_k hc hb₁ with ⟨k₁, hk₁, hk₁_rel, hk₁_col⟩
   rcases canon1h_cross_k hc hb₂ with ⟨k₂, hk₂, hk₂_rel, hk₂_col⟩
   rcases canon1h_cross_k hc hb₃ with ⟨k₃, hk₃, hk₃_rel, hk₃_col⟩
@@ -474,7 +474,7 @@ private theorem canon1h_xx_three_cross_absurd {mX mY q dstar : Nat} {X : PWord m
     by_cases htq : t = qn
     · have hk_eq : (⟨k₃ + t, by omega⟩ : Fin mY) = ⟨k₂, hk₂⟩ := Fin.ext (by dsimp; omega)
       rw [hk_eq, hk₂_col] at hY3t_c0
-      exact h02 (Sym.col_inj hY3t_c0.symm)
+      exact h02 (MaskedSym.col_inj hY3t_c0.symm)
     · have hXdq_Y3t : X ⟨dstar + t - qn, by omega⟩ = Y ⟨k₃ + t, by omega⟩ :=
         canon1h_cross_agree hb₂ (dstar + t - qn) (by omega) (k₃ + t) (by omega)
           (by omega) (by omega) hc
@@ -488,7 +488,7 @@ private theorem canon1h_xx_three_cross_absurd {mX mY q dstar : Nat} {X : PWord m
         have h := canon1h_cross_agree hb₂ (dstar - qn) (by omega) k₃ hk₃ (by omega) (by omega) hc
         rw [hk₃_col] at h
         exact h
-      exact h03 (Sym.col_inj (hY3t_c0.symm.trans (hXdq_Y3t.symm.trans (hXdq_step.symm.trans hXdq_Y3))))
+      exact h03 (MaskedSym.col_inj (hY3t_c0.symm.trans (hXdq_Y3t.symm.trans (hXdq_step.symm.trans hXdq_Y3))))
   · have hpn_le : pn ≤ mX - 1 - dstar := by omega
     have hqn_gt : dstar + 1 ≤ qn := by
       exact Classical.byContradiction fun hnot =>
@@ -508,7 +508,7 @@ private theorem canon1h_xx_three_cross_absurd {mX mY q dstar : Nat} {X : PWord m
             have hidx : (⟨(dstar - t) + t, by omega⟩ : Fin mX) = ⟨dstar, by omega⟩ :=
               Fin.ext (by dsimp; omega)
             rw [← hidx]
-            exact hcol)) Sym.star_ne_col
+            exact hcol)) MaskedSym.target_ne_col
         · exact hcol
       have hk1t_gt : k₃ < k₁ - t := by omega
       have hY1t_c0 : Y ⟨k₁ - t, by omega⟩ = .col c₀ := by
@@ -519,7 +519,7 @@ private theorem canon1h_xx_three_cross_absurd {mX mY q dstar : Nat} {X : PWord m
       by_cases htp : t = pn
       · have hk_eq : (⟨k₁ - t, by omega⟩ : Fin mY) = ⟨k₂, hk₂⟩ := Fin.ext (by dsimp; omega)
         rw [hk_eq, hk₂_col] at hY1t_c0
-        exact h02 (Sym.col_inj hY1t_c0.symm)
+        exact h02 (MaskedSym.col_inj hY1t_c0.symm)
       · have hXdp_Y1t : X ⟨dstar - t + pn, by omega⟩ = Y ⟨k₁ - t, by omega⟩ :=
           canon1h_cross_agree hb₂ (dstar - t + pn) (by omega) (k₁ - t) (by omega)
             (by omega) (by omega) hc
@@ -535,13 +535,13 @@ private theorem canon1h_xx_three_cross_absurd {mX mY q dstar : Nat} {X : PWord m
           have h := canon1h_cross_agree hb₂ (dstar + pn) (by omega) k₁ hk₁ (by omega) (by omega) hc
           rw [hk₁_col] at h
           exact h
-        exact h01 (Sym.col_inj (hY1t_c0.symm.trans (hXdp_Y1t.symm.trans (hXdp_step.trans hXdp_Y1))))
+        exact h01 (MaskedSym.col_inj (hY1t_c0.symm.trans (hXdp_Y1t.symm.trans (hXdp_step.trans hXdp_Y1))))
     · have ht_eq : t = dstar + 1 := by omega
       have hmX_eq : mX = 2 * dstar + 2 := by omega
       by_cases hqt : qn = t
       · have h := canon1h_cross_agree hb₃ (dstar + t) (by omega) k₂ hk₂ (by omega) (by omega) hc
         rw [hX_plus_t, hk₂_col] at h
-        exact h02 (Sym.col_inj h)
+        exact h02 (MaskedSym.col_inj h)
       · have hr_pos : 1 ≤ qn - t := by omega
         let rn := qn - t
         have hpr_le : pn + rn ≤ dstar := by dsimp [rn]; omega
@@ -554,7 +554,7 @@ private theorem canon1h_xx_three_cross_absurd {mX mY q dstar : Nat} {X : PWord m
             (by omega) (by omega) hc
           have h2 := canon1h_cross_agree hb₁ j (by omega) (k₁ - dstar + j) (by omega)
             (by omega) (by omega) hc
-          exact congrArg Sym.toFin (h1.trans h2.symm)
+          exact congrArg MaskedSym.toFin (h1.trans h2.symm)
         have hP_r : HasPeriod P rn := by
           intro j hj
           dsimp [P]
@@ -563,31 +563,31 @@ private theorem canon1h_xx_three_cross_absurd {mX mY q dstar : Nat} {X : PWord m
             (by omega) (by omega) hc
           have h3 := canon1h_cross_agree hb₂ j (by omega) (k₃ + rn + j + 1) (by omega)
             (by dsimp [rn]; omega) (by omega) hc
-          exact congrArg Sym.toFin (h1.trans (h2.trans h3.symm))
+          exact congrArg MaskedSym.toFin (h1.trans (h2.trans h3.symm))
         have hP_fw : HasPeriod P (Nat.gcd pn rn) :=
           fine_wilf hP_p hP_r hpn_pos hr_pos (by
             have : Nat.gcd pn rn ≤ pn := Nat.le_of_dvd hpn_pos (Nat.gcd_dvd_left pn rn)
             omega)
-        have hP_dp : P ⟨dstar - pn, by omega⟩ = (Sym.col c₂ : Sym q).toFin := by
+        have hP_dp : P ⟨dstar - pn, by omega⟩ = (MaskedSym.col c₂ : MaskedSym q).toFin := by
           dsimp [P]
           have h := canon1h_cross_agree hb₁ (dstar - pn) (by omega) k₂ hk₂ (by omega) (by omega) hc
           rw [hk₂_col] at h
-          exact congrArg Sym.toFin h
-        have hP_dr : P ⟨dstar - rn, by omega⟩ = (Sym.col c₀ : Sym q).toFin := by
+          exact congrArg MaskedSym.toFin h
+        have hP_dr : P ⟨dstar - rn, by omega⟩ = (MaskedSym.col c₀ : MaskedSym q).toFin := by
           dsimp [P]
           have h1 := canon1h_cross_agree hb₃ (dstar + t) (by omega) (k₃ + t) (by omega)
             (by omega) (by omega) hc
           have h2 := canon1h_cross_agree hb₂ (dstar - rn) (by omega) (k₃ + t) (by omega)
             (by dsimp [rn]; omega) (by omega) hc
           rw [hX_plus_t] at h1
-          exact congrArg Sym.toFin (h2.trans h1.symm)
+          exact congrArg MaskedSym.toFin (h2.trans h1.symm)
         have hmod_eq : (⟨dstar - pn, by omega⟩ : Fin dstar).val % Nat.gcd pn rn =
             (⟨dstar - rn, by omega⟩ : Fin dstar).val % Nat.gcd pn rn :=
           mod_gcd_eq_of_eq (Nat.gcd_dvd_left pn rn) (Nat.gcd_dvd_right pn rn)
             (by dsimp; omega)
         have hP_eq := hasPeriod_eq_of_mod_eq hP_fw ⟨dstar - pn, by omega⟩ ⟨dstar - rn, by omega⟩ hmod_eq
         rw [hP_dp, hP_dr] at hP_eq
-        exact h02 (Sym.col_inj (Sym.toFin_injective hP_eq)).symm
+        exact h02 (MaskedSym.col_inj (MaskedSym.toFin_injective hP_eq)).symm
 
 private theorem atMostTwo_absurd {q : Nat} {P₁ P₂ : Fin q → Prop}
     (huniq₁ : ∀ a b, P₁ a → P₁ b → a = b)
@@ -638,10 +638,10 @@ private theorem atMostThree_absurd {q : Nat} {P₁ P₂ P₃ : Fin q → Prop}
       (hc₂.elim (Or.inr ∘ Or.inl) (·.elim (Or.inr ∘ Or.inr) Or.inl))
       (hc₃.elim (Or.inr ∘ Or.inl) (·.elim (Or.inr ∘ Or.inr) Or.inl))
 
-private theorem blocks1_unique_of_le_2d2 {m q dstar : Nat} {X : PWord m q}
+private theorem blocks1_unique_of_le_2d2 {m q dstar : Nat} {X : MaskedWord m q}
     (hm : m ≤ 2 * dstar + 2)
-    (hmin : ∀ u : Fin m, X u = .star → dstar ≤ slotDist m u)
-    {ca cb : Fin q} (ha : ∃ s, Blocks1 X ca s) (hb : ∃ s, Blocks1 X cb s) :
+    (hmin : ∀ u : Fin m, X u = .target → dstar ≤ posDist m u)
+    {ca cb : Fin q} (ha : ∃ s, SelfBlocks X ca s) (hb : ∃ s, SelfBlocks X cb s) :
     ca = cb := by
   rcases ha with ⟨sa, hba⟩
   rcases hb with ⟨sb, hbb⟩
@@ -699,53 +699,53 @@ theorem sort4_int {q : Nat} {P : Fin q → Int → Prop}
     · exact ⟨u₁, a₄, u₂, u₃, z₁, x₄, z₂, z₃, hz1_lt, hz2_gt, hz23, hu12, Ne.symm hu34, hpu₁, hp₄, hpu₂, hpu₃⟩
   · exact ⟨a₄, u₁, u₂, u₃, x₄, z₁, z₂, z₃, hz1_gt, hz12, hz23, Ne.symm hu24, hu13, hp₄, hpu₁, hpu₂, hpu₃⟩
 
-private theorem canon1h_at_most_three {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
+private theorem canon1h_at_most_three {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     (hc : Canon1H X Y dstar) {c₀ c₁ c₂ c₃ : Fin q}
     (h01 : c₀ ≠ c₁) (h02 : c₀ ≠ c₂) (h03 : c₀ ≠ c₃)
     (h12 : c₁ ≠ c₂) (h13 : c₁ ≠ c₃) (h23 : c₂ ≠ c₃)
-    (hb0 : Blocks2 X Y c₀) (hb1 : Blocks2 X Y c₁)
-    (hb2 : Blocks2 X Y c₂) (hb3 : Blocks2 X Y c₃) : False := by
-  have classify : ∀ {c : Fin q}, Blocks2 X Y c →
-      (∃ s, Blocks1 X c s) ∨ (∃ d : Int, BlocksCross X Y c d) := by
+    (hb0 : Blocks X Y c₀) (hb1 : Blocks X Y c₁)
+    (hb2 : Blocks X Y c₂) (hb3 : Blocks X Y c₃) : False := by
+  have classify : ∀ {c : Fin q}, Blocks X Y c →
+      (∃ s, SelfBlocks X c s) ∨ (∃ d : Int, CrossBlocks X Y c d) := by
     intro c hb
     rcases hb with h | ⟨s, hy⟩ | h
     · exact Or.inl h
     · exact absurd hy (canon1h_no_blocks1_Y hc c)
     · exact Or.inr h
-  have hminX : ∀ u : Fin mX, X u = .star → dstar ≤ slotDist mX u := by
+  have hminX : ∀ u : Fin mX, X u = .target → dstar ≤ posDist mX u := by
     intro u hu
     have heq := canon1h_star_only_X hc hu
-    dsimp [slotDist]
+    dsimp [posDist]
     have := hc.hmX
     omega
   by_cases hd0 : dstar = 0
   · subst hd0
-    have hmin2 : HasMinStarDist2 X Y 0 :=
-      ⟨⟨.inl ⟨0, hc.hmX⟩, hc.xstar, by dsimp [vslotDist2, slotDist]; omega⟩,
-       fun u hu => by have := hc.uniq u hu; subst this; dsimp [vslotDist2, slotDist]; omega⟩
-    have hr : ∀ {c : Fin q} (u : VSlot mX mY), pairAt X Y u = .col c → Reach2 X Y 0 u :=
-      fun u hu => Reach2.shell u (by rw [hu]; intro h; cases h)
+    have hmin2 : HasMinTargetDist X Y 0 :=
+      ⟨⟨.inl ⟨0, hc.hmX⟩, hc.xstar, by dsimp [pairPosDist, posDist]; omega⟩,
+       fun u hu => by have := hc.uniq u hu; subst this; dsimp [pairPosDist, posDist]; omega⟩
+    have hr : ∀ {c : Fin q} (u : PairPos mX mY), pairAt X Y u = .col c → ShellReach2 X Y 0 u :=
+      fun u hu => ShellReach2.shell u (by rw [hu]; intro h; cases h)
         (Classical.byContradiction fun hgt => by
           have := hc.outer u (by omega); rw [hu] at this; cases this)
     exact two_word_dstar_zero_of_blk_reach hmin2 h01 h02 h03 h12 h13 h23
       hr hr hr hr hb0 hb1 hb2 hb3
   · have hd_pos : 1 ≤ dstar := by omega
     by_cases hmX_big : 2 * dstar + 3 ≤ mX
-    · have hX_qm : X ⟨dstar + 1, by omega⟩ = .qmark :=
-        hc.outer (.inl ⟨dstar + 1, by omega⟩) (by dsimp [vslotDist2, slotDist]; omega)
-      have hxx_len : ∀ {c : Fin q} {s : Nat}, Blocks1 X c s → s = mX - 1 - dstar := by
+    · have hX_qm : X ⟨dstar + 1, by omega⟩ = .hole :=
+        hc.outer (.inl ⟨dstar + 1, by omega⟩) (by dsimp [pairPosDist, posDist]; omega)
+      have hxx_len : ∀ {c : Fin q} {s : Nat}, SelfBlocks X c s → s = mX - 1 - dstar := by
         intro c s ha
         have hs_le : s ≤ mX - 1 - dstar := blocks1_le_sub_dstar ha hminX
         by_cases hlt : s < mX - 1 - dstar
         · exact absurd hX_qm (blocks1_not_qmark_left ha (j := dstar + 1) (by omega))
         · omega
-      have hxx_uniq : ∀ ca cb, (∃ s, Blocks1 X ca s) → (∃ s, Blocks1 X cb s) → ca = cb := by
+      have hxx_uniq : ∀ ca cb, (∃ s, SelfBlocks X ca s) → (∃ s, SelfBlocks X cb s) → ca = cb := by
         intro ca cb ⟨sa, ha⟩ ⟨sb, hb⟩
         have hsa := hxx_len ha
         have hsb := hxx_len hb
         subst hsa; subst hsb
         exact blocks1_same_shift_eq_col ha hb
-      have hcr_one : ∀ {c : Fin q} {d : Int}, BlocksCross X Y c d →
+      have hcr_one : ∀ {c : Fin q} {d : Int}, CrossBlocks X Y c d →
           d = (dstar : Int) - ((mY - 1 : Nat) : Int) := by
         intro c d hd
         rcases canon1h_cross_k hc hd with ⟨k, hk, hk_rel, _⟩
@@ -753,8 +753,8 @@ private theorem canon1h_at_most_three {mX mY q dstar : Nat} {X : PWord mX q} {Y 
         by_cases hkend : k = mY - 1
         · omega
         · exact absurd hX_qm (hd.1 (dstar + 1) (by omega) (k + 1) (by omega) (by omega)).1
-      have hmem : ∀ {c : Fin q}, Blocks2 X Y c →
-          (∃ s, Blocks1 X c s) ∨ BlocksCross X Y c ((dstar : Int) - ((mY - 1 : Nat) : Int)) ∨ False := by
+      have hmem : ∀ {c : Fin q}, Blocks X Y c →
+          (∃ s, SelfBlocks X c s) ∨ CrossBlocks X Y c ((dstar : Int) - ((mY - 1 : Nat) : Int)) ∨ False := by
         intro c hb
         rcases classify hb with h | ⟨d, hd⟩
         · exact Or.inl h
@@ -766,10 +766,10 @@ private theorem canon1h_at_most_three {mX mY q dstar : Nat} {X : PWord mX q} {Y 
         h01 h02 h03 h12 h13 h23
         (hmem hb0) (hmem hb1) (hmem hb2) (hmem hb3)
     · have hmX_le : mX ≤ 2 * dstar + 2 := by omega
-      have hxx_uniq : ∀ ca cb, (∃ s, Blocks1 X ca s) → (∃ s, Blocks1 X cb s) → ca = cb :=
+      have hxx_uniq : ∀ ca cb, (∃ s, SelfBlocks X ca s) → (∃ s, SelfBlocks X cb s) → ca = cb :=
         fun _ _ ha hb => blocks1_unique_of_le_2d2 hmX_le hminX ha hb
       by_cases hmY_big : 2 * dstar + 3 ≤ mY
-      · have hcr_two : ∀ {c : Fin q} {d : Int}, BlocksCross X Y c d →
+      · have hcr_two : ∀ {c : Fin q} {d : Int}, CrossBlocks X Y c d →
             d = (dstar : Int) ∨ d = (dstar : Int) - ((mY - 1 : Nat) : Int) := by
           intro c d hd
           have hmX_ge := hc.hmX
@@ -779,24 +779,24 @@ private theorem canon1h_at_most_three {mX mY q dstar : Nat} {X : PWord mX q} {Y 
           · by_cases hkend : k = mY - 1
             · right; omega
             · by_cases hk_low : k ≤ dstar
-              · have hqm : Y ⟨dstar + 1, by omega⟩ = .qmark :=
-                  hc.outer (.inr ⟨dstar + 1, by omega⟩) (by dsimp [vslotDist2, slotDist]; omega)
+              · have hqm : Y ⟨dstar + 1, by omega⟩ = .hole :=
+                  hc.outer (.inr ⟨dstar + 1, by omega⟩) (by dsimp [pairPosDist, posDist]; omega)
                 have hbad := (hd.1 (dstar + (dstar + 1 - k)) (by omega) (dstar + 1) (by omega) (by omega)).2.1
                 exact absurd hqm hbad
               · by_cases hk_mid : k ≤ mY - 2 - dstar
-                · have hqm : Y ⟨k, hk⟩ = .qmark :=
-                    hc.outer (.inr ⟨k, hk⟩) (by dsimp [vslotDist2, slotDist]; omega)
+                · have hqm : Y ⟨k, hk⟩ = .hole :=
+                    hc.outer (.inr ⟨k, hk⟩) (by dsimp [pairPosDist, posDist]; omega)
                   exact absurd hqm (hd.1 dstar (by omega) k hk hk_rel).2.1
                 · let y := mY - 2 - dstar
                   have hy_lt : y < mY := by dsimp [y]; omega
-                  have hqm : Y ⟨y, hy_lt⟩ = .qmark :=
-                    hc.outer (.inr ⟨y, hy_lt⟩) (by dsimp [vslotDist2, slotDist, y]; omega)
+                  have hqm : Y ⟨y, hy_lt⟩ = .hole :=
+                    hc.outer (.inr ⟨y, hy_lt⟩) (by dsimp [pairPosDist, posDist, y]; omega)
                   have hbad := (hd.1 (dstar - (k - y)) (by dsimp [y]; omega) y hy_lt
                     (by dsimp [y]; omega)).2.1
                   exact absurd hqm hbad
-        have hmem : ∀ {c : Fin q}, Blocks2 X Y c →
-            (∃ s, Blocks1 X c s) ∨ BlocksCross X Y c (dstar : Int) ∨
-              BlocksCross X Y c ((dstar : Int) - ((mY - 1 : Nat) : Int)) := by
+        have hmem : ∀ {c : Fin q}, Blocks X Y c →
+            (∃ s, SelfBlocks X c s) ∨ CrossBlocks X Y c (dstar : Int) ∨
+              CrossBlocks X Y c ((dstar : Int) - ((mY - 1 : Nat) : Int)) := by
           intro c hb
           rcases classify hb with h | ⟨d, hd⟩
           · exact Or.inl h
@@ -812,15 +812,15 @@ private theorem canon1h_at_most_three {mX mY q dstar : Nat} {X : PWord mX q} {Y 
         have cross_three : ∀ {ca : Fin q} {b₁ b₂ b₃ : Fin q}
             (h12' : b₁ ≠ b₂) (h13' : b₁ ≠ b₃) (h23' : b₂ ≠ b₃)
             (ha1 : ca ≠ b₁) (ha2 : ca ≠ b₂) (ha3 : ca ≠ b₃)
-            {t : Nat}, Blocks1 X ca t →
-            (∃ d, BlocksCross X Y b₁ d) → (∃ d, BlocksCross X Y b₂ d) →
-            (∃ d, BlocksCross X Y b₃ d) → False := by
+            {t : Nat}, SelfBlocks X ca t →
+            (∃ d, CrossBlocks X Y b₁ d) → (∃ d, CrossBlocks X Y b₂ d) →
+            (∃ d, CrossBlocks X Y b₃ d) → False := by
           intro ca b₁ b₂ b₃ h12' h13' h23' ha1 ha2 ha3 t hbt
             ⟨d₁, hd₁⟩ ⟨d₂, hd₂⟩ ⟨d₃, hd₃⟩
           have hd12 : d₁ ≠ d₂ := fun heq => h12' (blocksCross_same_eq_col hd₁ (heq ▸ hd₂))
           have hd13 : d₁ ≠ d₃ := fun heq => h13' (blocksCross_same_eq_col hd₁ (heq ▸ hd₃))
           have hd23 : d₂ ≠ d₃ := fun heq => h23' (blocksCross_same_eq_col hd₂ (heq ▸ hd₃))
-          let P' : Fin q → Int → Prop := fun c d => BlocksCross X Y c d ∧ ca ≠ c
+          let P' : Fin q → Int → Prop := fun c d => CrossBlocks X Y c d ∧ ca ≠ c
           rcases sort3_int (P := P') h12' h13' h23' hd12 hd13 hd23
             ⟨hd₁, ha1⟩ ⟨hd₂, ha2⟩ ⟨hd₃, ha3⟩ with
             ⟨e₁, e₂, e₃, s₁, s₂, s₃, hs12, hs23, _, he13, _,
@@ -828,8 +828,8 @@ private theorem canon1h_at_most_three {mX mY q dstar : Nat} {X : PWord mX q} {Y 
           exact canon1h_xx_three_cross_absurd hc hd_pos hmX_le hmY_le
             hcae1 hcae2 hcae3 he13 hs12 hs23 hbt hbe1 hbe2 hbe3
         have cross_four :
-            (∃ d, BlocksCross X Y c₀ d) → (∃ d, BlocksCross X Y c₁ d) →
-            (∃ d, BlocksCross X Y c₂ d) → (∃ d, BlocksCross X Y c₃ d) → False := by
+            (∃ d, CrossBlocks X Y c₀ d) → (∃ d, CrossBlocks X Y c₁ d) →
+            (∃ d, CrossBlocks X Y c₂ d) → (∃ d, CrossBlocks X Y c₃ d) → False := by
           intro ⟨d₀, hd₀⟩ ⟨d₁, hd₁⟩ ⟨d₂, hd₂⟩ ⟨d₃, hd₃⟩
           have hd01 : d₀ ≠ d₁ := fun heq => h01 (blocksCross_same_eq_col hd₀ (heq ▸ hd₁))
           have hd02 : d₀ ≠ d₂ := fun heq => h02 (blocksCross_same_eq_col hd₀ (heq ▸ hd₂))
@@ -837,7 +837,7 @@ private theorem canon1h_at_most_three {mX mY q dstar : Nat} {X : PWord mX q} {Y 
           have hd12 : d₁ ≠ d₂ := fun heq => h12 (blocksCross_same_eq_col hd₁ (heq ▸ hd₂))
           have hd13 : d₁ ≠ d₃ := fun heq => h13 (blocksCross_same_eq_col hd₁ (heq ▸ hd₃))
           have hd23 : d₂ ≠ d₃ := fun heq => h23 (blocksCross_same_eq_col hd₂ (heq ▸ hd₃))
-          rcases sort4_int (P := BlocksCross X Y)
+          rcases sort4_int (P := CrossBlocks X Y)
             h01 h02 h03 h12 h13 h23 hd01 hd02 hd03 hd12 hd13 hd23
             hd₀ hd₁ hd₂ hd₃ with
             ⟨e₁, e₂, e₃, e₄, s₁, s₂, s₃, s₄,
@@ -866,29 +866,29 @@ private theorem canon1h_at_most_three {mX mY q dstar : Nat} {X : PWord mX q} {Y 
               · exact cross_three h01 h02 h12 (Ne.symm h03) (Ne.symm h13) (Ne.symm h23) hbt3 hc₀ hc₁ hc₂
               · exact cross_four hc₀ hc₁ hc₂ hc₃
 
-private theorem one_word_star_in_X_1h {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
-    (hmin : HasMinStarDist2 X Y dstar) (i0 : Fin mX)
-    (huniq : ∀ u : VSlot mX mY, pairAt X Y u = .star → u = .inl i0)
-    (houter : ∀ u : VSlot mX mY, dstar < vslotDist2 mX mY u → pairAt X Y u = .qmark)
+private theorem one_word_star_in_X_1h {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+    (hmin : HasMinTargetDist X Y dstar) (i0 : Fin mX)
+    (huniq : ∀ u : PairPos mX mY, pairAt X Y u = .target → u = .inl i0)
+    (houter : ∀ u : PairPos mX mY, dstar < pairPosDist mX mY u → pairAt X Y u = .hole)
     {c₀ c₁ c₂ c₃ : Fin q}
     (h01 : c₀ ≠ c₁) (h02 : c₀ ≠ c₂) (h03 : c₀ ≠ c₃)
     (h12 : c₁ ≠ c₂) (h13 : c₁ ≠ c₃) (h23 : c₂ ≠ c₃)
-    (hb0 : Blocks2 X Y c₀) (hb1 : Blocks2 X Y c₁)
-    (hb2 : Blocks2 X Y c₂) (hb3 : Blocks2 X Y c₃) : False := by
-  have hd_eq : slotDist mX i0 = dstar := by
+    (hb0 : Blocks X Y c₀) (hb1 : Blocks X Y c₁)
+    (hb2 : Blocks X Y c₂) (hb3 : Blocks X Y c₃) : False := by
+  have hd_eq : posDist mX i0 = dstar := by
     rcases hmin.1 with ⟨v, hvst, hvd⟩
     have hv : v = .inl i0 := huniq v hvst
     subst hv
     exact hvd
-  have hx_st : X i0 = .star := by
-    by_cases he : ∃ v : VSlot mX mY, pairAt X Y v = .star ∧ vslotDist2 mX mY v = dstar
+  have hx_st : X i0 = .target := by
+    by_cases he : ∃ v : PairPos mX mY, pairAt X Y v = .target ∧ pairPosDist mX mY v = dstar
     · rcases he with ⟨v, hvst, _⟩
       have hv : v = .inl i0 := huniq v hvst
       subst hv
       exact hvst
     · exact absurd hmin.1 he
   have hmX_ge : 2 * dstar + 1 ≤ mX := by
-    dsimp [slotDist] at hd_eq
+    dsimp [posDist] at hd_eq
     omega
   by_cases hi : i0.val = dstar
   · have hc : Canon1H X Y dstar := by
@@ -902,11 +902,11 @@ private theorem one_word_star_in_X_1h {mX mY q dstar : Nat} {X : PWord mX q} {Y 
     exact canon1h_at_most_three hc h01 h02 h03 h12 h13 h23 hb0 hb1 hb2 hb3
   · have hi0_lt := i0.isLt
     have hi_rev : mX - 1 - i0.val = dstar := by
-      dsimp [slotDist] at hd_eq
+      dsimp [posDist] at hd_eq
       omega
     have hc : Canon1H X.reverse Y.reverse dstar := by
       refine ⟨hmX_ge, ?_, ?_, ?_⟩
-      · dsimp [PWord.reverse]
+      · dsimp [MaskedWord.reverse]
         have hi_eq : (⟨mX - 1 - dstar, by omega⟩ : Fin mX) = i0 := Fin.ext (by dsimp; omega)
         rw [hi_eq]; exact hx_st
       · intro u hu
@@ -922,16 +922,16 @@ private theorem one_word_star_in_X_1h {mX mY q dstar : Nat} {X : PWord mX q} {Y 
 
 /-- **Two-Word `1H` Theorem**:
     If `W = (X, Y)` has a unique `*` at minimum boundary distance `d*` and every slot with
-    `vslotDist2 > d*` is `?`, then at most `3` distinct colours admit blocking shifts. -/
-theorem two_word_1h_at_most_three {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
-    (hmin : HasMinStarDist2 X Y dstar) (u0 : VSlot mX mY)
-    (huniq : ∀ u : VSlot mX mY, pairAt X Y u = .star → u = u0)
-    (houter : ∀ u : VSlot mX mY, dstar < vslotDist2 mX mY u → pairAt X Y u = .qmark)
+    `pairPosDist > d*` is `?`, then at most `3` distinct colours admit blocking shifts. -/
+theorem two_word_1h_at_most_three {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+    (hmin : HasMinTargetDist X Y dstar) (u0 : PairPos mX mY)
+    (huniq : ∀ u : PairPos mX mY, pairAt X Y u = .target → u = u0)
+    (houter : ∀ u : PairPos mX mY, dstar < pairPosDist mX mY u → pairAt X Y u = .hole)
     {c₀ c₁ c₂ c₃ : Fin q}
     (h01 : c₀ ≠ c₁) (h02 : c₀ ≠ c₂) (h03 : c₀ ≠ c₃)
     (h12 : c₁ ≠ c₂) (h13 : c₁ ≠ c₃) (h23 : c₂ ≠ c₃)
-    (hb0 : Blocks2 X Y c₀) (hb1 : Blocks2 X Y c₁)
-    (hb2 : Blocks2 X Y c₂) (hb3 : Blocks2 X Y c₃) : False := by
+    (hb0 : Blocks X Y c₀) (hb1 : Blocks X Y c₁)
+    (hb2 : Blocks X Y c₂) (hb3 : Blocks X Y c₃) : False := by
   cases u0 with
   | inl i0 =>
     exact one_word_star_in_X_1h hmin i0 huniq houter h01 h02 h03 h12 h13 h23 hb0 hb1 hb2 hb3
@@ -948,39 +948,39 @@ theorem two_word_1h_at_most_three {mX mY q dstar : Nat} {X : PWord mX q} {Y : PW
 
 /-! ### Part 4: Complete Proof of `C_center` -/
 
-private theorem ccenter_no_two_stars_X {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
+private theorem ccenter_no_two_stars_X {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     (hd_pos : 1 ≤ dstar)
-    (hminX : ∀ i : Fin mX, X i = .star → dstar ≤ slotDist mX i)
-    (hminY : ∀ j : Fin mY, Y j = .star → dstar ≤ slotDist mY j)
+    (hminX : ∀ i : Fin mX, X i = .target → dstar ≤ posDist mX i)
+    (hminY : ∀ j : Fin mY, Y j = .target → dstar ≤ posDist mY j)
     (hmX_le : mX ≤ 2 * dstar + 2) (hmY_le : mY ≤ 2 * dstar + 2)
-    (hsconn : ∀ u v : VSlot mX mY, pairAt X Y u = .star → pairAt X Y v = .star → StarConn X Y u v)
+    (hsconn : ∀ u v : PairPos mX mY, pairAt X Y u = .target → pairAt X Y v = .target → TargetConn X Y u v)
     (i₁ i₂ : Fin mX) (hne : i₁ ≠ i₂)
-    (hst₁ : X i₁ = .star) (hst₂ : X i₂ = .star) : False := by
-  have hi_bounds : ∀ {i : Fin mX}, X i = .star → i.val = dstar ∨ i.val = dstar + 1 := by
-    intro i hi; have hsd := hminX i hi; dsimp [slotDist] at hsd; omega
-  have hj_bounds : ∀ {j : Fin mY}, Y j = .star → j.val = dstar ∨ j.val = dstar + 1 := by
-    intro j hj; have hsd := hminY j hj; dsimp [slotDist] at hsd; omega
+    (hst₁ : X i₁ = .target) (hst₂ : X i₂ = .target) : False := by
+  have hi_bounds : ∀ {i : Fin mX}, X i = .target → i.val = dstar ∨ i.val = dstar + 1 := by
+    intro i hi; have hsd := hminX i hi; dsimp [posDist] at hsd; omega
+  have hj_bounds : ∀ {j : Fin mY}, Y j = .target → j.val = dstar ∨ j.val = dstar + 1 := by
+    intro j hj; have hsd := hminY j hj; dsimp [posDist] at hsd; omega
   have hx_len : 2 * dstar + 2 ≤ mX := by
-    have := hminX i₁ hst₁; have := hminX i₂ hst₂; dsimp [slotDist] at *
+    have := hminX i₁ hst₁; have := hminX i₂ hst₂; dsimp [posDist] at *
     rcases hi_bounds hst₁ with h1 | h1 <;> rcases hi_bounds hst₂ with h2 | h2
     · exact absurd (Fin.ext (by omega)) hne
     · omega
     · omega
     · exact absurd (Fin.ext (by omega)) hne
-  have hx_d : X ⟨dstar, by omega⟩ = .star := by
+  have hx_d : X ⟨dstar, by omega⟩ = .target := by
     rcases hi_bounds hst₁ with h1 | h1 <;> rcases hi_bounds hst₂ with h2 | h2
     · rw [show (⟨dstar, by omega⟩ : Fin mX) = i₁ from Fin.ext (by dsimp; omega)]; exact hst₁
     · rw [show (⟨dstar, by omega⟩ : Fin mX) = i₁ from Fin.ext (by dsimp; omega)]; exact hst₁
     · rw [show (⟨dstar, by omega⟩ : Fin mX) = i₂ from Fin.ext (by dsimp; omega)]; exact hst₂
     · exact absurd (Fin.ext (by omega)) hne
-  have hx_d1 : X ⟨dstar + 1, by omega⟩ = .star := by
+  have hx_d1 : X ⟨dstar + 1, by omega⟩ = .target := by
     rcases hi_bounds hst₁ with h1 | h1 <;> rcases hi_bounds hst₂ with h2 | h2
     · exact absurd (Fin.ext (by omega)) hne
     · rw [show (⟨dstar + 1, by omega⟩ : Fin mX) = i₂ from Fin.ext (by dsimp; omega)]; exact hst₂
     · rw [show (⟨dstar + 1, by omega⟩ : Fin mX) = i₁ from Fin.ext (by dsimp; omega)]; exact hst₁
     · exact absurd (Fin.ext (by omega)) hne
-  have hno_edge : ∀ {u : VSlot mX mY}, pairAt X Y u = .star →
-      FullMatchEdge X Y u (.inl ⟨dstar + 1, by omega⟩) → False := by
+  have hno_edge : ∀ {u : PairPos mX mY}, pairAt X Y u = .target →
+      OverlapEdge X Y u (.inl ⟨dstar + 1, by omega⟩) → False := by
     intro u hust hedge
     rcases hedge with ⟨ia, ib, p, hp0, hfm, hi_eq, ⟨rfl, hb⟩ | ⟨rfl, ha⟩⟩ |
         ⟨_, _, _, _, _, _, ⟨_, h⟩ | ⟨_, h⟩⟩ |
@@ -990,7 +990,7 @@ private theorem ccenter_no_two_stars_X {mX mY q dstar : Nat} {X : PWord mX q} {Y
       subst hp1
       have h2 := hfm (dstar - 1) (by omega)
       rw [show (⟨dstar - 1 + 1, by omega⟩ : Fin mX) = ⟨dstar, by omega⟩ from Fin.ext (by dsimp; omega), hx_d] at h2
-      have hbad := hminX ⟨dstar - 1, by omega⟩ h2; dsimp [slotDist] at hbad; omega
+      have hbad := hminX ⟨dstar - 1, by omega⟩ h2; dsimp [posDist] at hbad; omega
     · have hia : ia.val = dstar + 1 := (congrArg Fin.val (Sum.inl.inj ha)).symm
       rcases hi_bounds hust with h1 | h1 <;> omega
     · cases h
@@ -1000,28 +1000,28 @@ private theorem ccenter_no_two_stars_X {mX mY q dstar : Nat} {X : PWord mX q} {Y
       rcases hj_bounds hust with hjd | hjd1
       · have heq := hfc.2 dstar (by omega) (dstar - 1) (by omega) (by omega)
         rw [hx_d] at heq
-        have hbad := hminY ⟨dstar - 1, by omega⟩ heq.symm; dsimp [slotDist] at hbad; omega
+        have hbad := hminY ⟨dstar - 1, by omega⟩ heq.symm; dsimp [posDist] at hbad; omega
       · have hmY_eq : mY = 2 * dstar + 2 := by
-          have := hminY ja hust; dsimp [slotDist] at this; omega
+          have := hminY ja hust; dsimp [posDist] at this; omega
         exact hfc.1 (by omega) (by omega)
   cases hsc : hsconn (.inl ⟨dstar, by omega⟩) (.inl ⟨dstar + 1, by omega⟩) hx_d hx_d1 with
-  | step hprev hedge _ => exact hno_edge hprev.dst_star hedge
+  | step hprev hedge _ => exact hno_edge hprev.dst_target hedge
 
-private theorem ccenter_delta_zero {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
-    (hminX : ∀ i : Fin mX, X i = .star → dstar ≤ slotDist mX i)
-    (hminY : ∀ j : Fin mY, Y j = .star → dstar ≤ slotDist mY j)
+private theorem ccenter_delta_zero {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+    (hminX : ∀ i : Fin mX, X i = .target → dstar ≤ posDist mX i)
+    (hminY : ∀ j : Fin mY, Y j = .target → dstar ≤ posDist mY j)
     (hmY_ge : 2 * dstar + 1 ≤ mY) (hmX_le : mX ≤ 2 * dstar + 2) (hmY_le : mY ≤ 2 * dstar + 2)
-    (hmYX : mY < mX) (hfc : FullMatchCross X Y 0)
+    (hmYX : mY < mX) (hfc : CrossOverlap X Y 0)
     {c₀ c₁ c₂ c₃ : Fin q}
     (h01 : c₀ ≠ c₁) (h02 : c₀ ≠ c₂) (_h03 : c₀ ≠ c₃)
     (h12 : c₁ ≠ c₂) (_h13 : c₁ ≠ c₃) (_h23 : c₂ ≠ c₃)
-    (hb0 : Blocks2 X Y c₀) (hb1 : Blocks2 X Y c₁)
-    (hb2 : Blocks2 X Y c₂) (_hb3 : Blocks2 X Y c₃) : False := by
+    (hb0 : Blocks X Y c₀) (hb1 : Blocks X Y c₁)
+    (hb2 : Blocks X Y c₂) (_hb3 : Blocks X Y c₃) : False := by
   have hagree : ∀ (k : Nat) (hk : k < mY), X ⟨k, by omega⟩ = Y ⟨k, hk⟩ := by
     intro k hk
     exact hfc.2 k (by omega) k hk (by omega)
-  have hcr_to_self : ∀ {c : Fin q} {d : Int}, BlocksCross X Y c d →
-      (∃ s, Blocks1 X c s) ∨ (∃ s, Blocks1 Y c s) := by
+  have hcr_to_self : ∀ {c : Fin q} {d : Int}, CrossBlocks X Y c d →
+      (∃ s, SelfBlocks X c s) ∨ (∃ s, SelfBlocks Y c s) := by
     intro c d hbc
     rcases hbc.2 with ⟨xw, hxw, yw, hyw, hrelw, hw⟩
     by_cases hd0 : d = 0
@@ -1030,8 +1030,8 @@ private theorem ccenter_delta_zero {mX mY q dstar : Nat} {X : PWord mX q} {Y : P
       have hidx : (⟨yw, by omega⟩ : Fin mX) = ⟨xw, hxw⟩ := Fin.ext (by dsimp; omega)
       rw [hidx] at heq
       rcases hw with ⟨hst, hcol⟩ | ⟨hcol, hst⟩
-      · rw [heq] at hst; exact absurd (hst.symm.trans hcol) Sym.star_ne_col
-      · rw [heq] at hcol; exact absurd (hcol.symm.trans hst) Sym.col_ne_star
+      · rw [heq] at hst; exact absurd (hst.symm.trans hcol) MaskedSym.target_ne_col
+      · rw [heq] at hcol; exact absurd (hcol.symm.trans hst) MaskedSym.col_ne_target
     · by_cases hd_pos : 0 < d
       · left
         let s := d.toNat
@@ -1068,7 +1068,7 @@ private theorem ccenter_delta_zero {mX mY q dstar : Nat} {X : PWord mX q} {Y : P
             Fin.ext (by dsimp [s]; omega)
           rw [← heq, hidx]
           exact hw
-  have hmem : ∀ {c : Fin q}, Blocks2 X Y c → (∃ s, Blocks1 X c s) ∨ (∃ s, Blocks1 Y c s) := by
+  have hmem : ∀ {c : Fin q}, Blocks X Y c → (∃ s, SelfBlocks X c s) ∨ (∃ s, SelfBlocks Y c s) := by
     intro c hb
     rcases hb with h | h | ⟨d, hd⟩
     · exact Or.inl h
@@ -1079,52 +1079,52 @@ private theorem ccenter_delta_zero {mX mY q dstar : Nat} {X : PWord mX q} {Y : P
     (fun _ _ ha hb => blocks1_unique_of_le_2d2 hmY_le hminY ha hb)
     h01 h02 h12 (hmem hb0) (hmem hb1) (hmem hb2)
 
-private theorem ccenter_delta_one {mY q dstar : Nat} {X : PWord (2 * dstar + 2) q} {Y : PWord mY q}
+private theorem ccenter_delta_one {mY q dstar : Nat} {X : MaskedWord (2 * dstar + 2) q} {Y : MaskedWord mY q}
     (hd_pos : 1 ≤ dstar)
     (hmY_ge : 2 * dstar + 1 ≤ mY) (hmY_le : mY ≤ 2 * dstar + 2)
-    (hminX : ∀ i : Fin (2 * dstar + 2), X i = .star → dstar ≤ slotDist (2 * dstar + 2) i)
-    (hminY : ∀ j : Fin mY, Y j = .star → dstar ≤ slotDist mY j)
-    (hx_st : X ⟨dstar + 1, by omega⟩ = .star) (hy_st : Y ⟨dstar, by omega⟩ = .star)
-    (hx_uniq : ∀ i : Fin (2 * dstar + 2), X i = .star → i.val = dstar + 1)
-    (hy_uniq : ∀ j : Fin mY, Y j = .star → j.val = dstar)
-    (hfc : FullMatchCross X Y 1)
+    (hminX : ∀ i : Fin (2 * dstar + 2), X i = .target → dstar ≤ posDist (2 * dstar + 2) i)
+    (hminY : ∀ j : Fin mY, Y j = .target → dstar ≤ posDist mY j)
+    (hx_st : X ⟨dstar + 1, by omega⟩ = .target) (hy_st : Y ⟨dstar, by omega⟩ = .target)
+    (hx_uniq : ∀ i : Fin (2 * dstar + 2), X i = .target → i.val = dstar + 1)
+    (hy_uniq : ∀ j : Fin mY, Y j = .target → j.val = dstar)
+    (hfc : CrossOverlap X Y 1)
     {c₀ c₁ c₂ c₃ : Fin q}
     (h01 : c₀ ≠ c₁) (h02 : c₀ ≠ c₂) (h03 : c₀ ≠ c₃)
     (h12 : c₁ ≠ c₂) (h13 : c₁ ≠ c₃) (h23 : c₂ ≠ c₃)
-    (hb0 : Blocks2 X Y c₀) (hb1 : Blocks2 X Y c₁)
-    (hb2 : Blocks2 X Y c₂) (hb3 : Blocks2 X Y c₃) : False := by
+    (hb0 : Blocks X Y c₀) (hb1 : Blocks X Y c₁)
+    (hb2 : Blocks X Y c₂) (hb3 : Blocks X Y c₃) : False := by
   have hagree : ∀ (k : Nat) (hk : k < 2 * dstar + 1),
       X ⟨k + 1, by omega⟩ = Y ⟨k, by omega⟩ := by
     intro k hk
     exact hfc.2 (k + 1) (by omega) k (by omega) (by omega)
   by_cases hmY_eq : mY = 2 * dstar + 1
   · subst hmY_eq
-    have hfc_rev : FullMatchCross X.reverse Y.reverse 0 := by
+    have hfc_rev : CrossOverlap X.reverse Y.reverse 0 := by
       have h := hfc.rev
       rwa [show ((2 * dstar + 2 : Nat) : Int) - ((2 * dstar + 1 : Nat) : Int) - 1 = 0 by omega] at h
     exact ccenter_delta_zero
-      (fun i hi => by have := hminX _ hi; rwa [slotDist_reverse] at this)
-      (fun j hj => by have := hminY _ hj; rwa [slotDist_reverse] at this)
+      (fun i hi => by have := hminX _ hi; rwa [posDist_reverse] at this)
+      (fun j hj => by have := hminY _ hj; rwa [posDist_reverse] at this)
       (by omega) (by omega) (by omega) (by omega) hfc_rev
       h01 h02 h03 h12 h13 h23
       (blocks2_reverse hb0) (blocks2_reverse hb1) (blocks2_reverse hb2) (blocks2_reverse hb3)
   · have hmY_2 : mY = 2 * dstar + 2 := by omega
     subst hmY_2
-    let U : PWord (2 * dstar + 1) q := fun k => Y ⟨k.val, by omega⟩
+    let U : MaskedWord (2 * dstar + 1) q := fun k => Y ⟨k.val, by omega⟩
     have hU_eq_X : ∀ (k : Nat) (hk : k < 2 * dstar + 1),
         U ⟨k, hk⟩ = X ⟨k + 1, by omega⟩ := fun k hk => (hagree k hk).symm
-    have hU_min : ∀ k : Fin (2 * dstar + 1), U k = .star → dstar ≤ slotDist (2 * dstar + 1) k := by
-      intro k hk; have := hy_uniq ⟨k.val, by omega⟩ hk; dsimp at this; dsimp [slotDist]; omega
-    let P_U : Fin q → Prop := fun c => ∃ s, Blocks1 U c s
+    have hU_min : ∀ k : Fin (2 * dstar + 1), U k = .target → dstar ≤ posDist (2 * dstar + 1) k := by
+      intro k hk; have := hy_uniq ⟨k.val, by omega⟩ hk; dsimp at this; dsimp [posDist]; omega
+    let P_U : Fin q → Prop := fun c => ∃ s, SelfBlocks U c s
     let P_a : Fin q → Prop := fun c => X ⟨0, by omega⟩ = .col c
     let P_b : Fin q → Prop := fun c => Y ⟨2 * dstar + 1, by omega⟩ = .col c
-    have blocks1_X_mem : ∀ {A : PWord (2 * dstar + 2) q} {W : PWord (2 * dstar + 1) q}
+    have blocks1_X_mem : ∀ {A : MaskedWord (2 * dstar + 2) q} {W : MaskedWord (2 * dstar + 1) q}
         (hAW : ∀ (k : Nat) (hk : k < 2 * dstar + 1), W ⟨k, hk⟩ = A ⟨k + 1, by omega⟩)
-        (hAmin : ∀ i, A i = .star → dstar ≤ slotDist (2 * dstar + 2) i)
-        (hAst : A ⟨dstar + 1, by omega⟩ = .star)
-        (hAuniq : ∀ i, A i = .star → i.val = dstar + 1)
-        {c : Fin q} {s : Nat}, Blocks1 A c s →
-        (∃ s', Blocks1 W c s') ∨ A ⟨0, by omega⟩ = .col c := by
+        (hAmin : ∀ i, A i = .target → dstar ≤ posDist (2 * dstar + 2) i)
+        (hAst : A ⟨dstar + 1, by omega⟩ = .target)
+        (hAuniq : ∀ i, A i = .target → i.val = dstar + 1)
+        {c : Fin q} {s : Nat}, SelfBlocks A c s →
+        (∃ s', SelfBlocks W c s') ∨ A ⟨0, by omega⟩ = .col c := by
       intro A W hAW hAmin hAst hAuniq c s hbx
       have hs_le : s ≤ dstar + 1 := by have := blocks1_le_sub_dstar hbx hAmin; omega
       by_cases hs_top : s = dstar + 1
@@ -1152,7 +1152,7 @@ private theorem ccenter_delta_one {mY q dstar : Nat} {X : PWord (2 * dstar + 2) 
             show (⟨(j - 1 + s) + 1, by omega⟩ : Fin (2 * dstar + 2)) = ⟨j + s, hj⟩ from
               Fin.ext (by dsimp; omega)]
           exact hw
-    have walk_d0 : ∀ {A B : PWord (2 * dstar + 2) q} {c : Fin q},
+    have walk_d0 : ∀ {A B : MaskedWord (2 * dstar + 2) q} {c : Fin q},
         (∀ (k : Nat) (hk : k < 2 * dstar + 1), A ⟨k + 1, by omega⟩ = B ⟨k, by omega⟩) →
         (∀ (z : Nat) (hz : z < 2 * dstar + 2), z ≠ dstar → z ≠ dstar + 1 → A ⟨z, hz⟩ = B ⟨z, hz⟩) →
         B ⟨dstar + 1, by omega⟩ = .col c → B ⟨2 * dstar + 1, by omega⟩ = .col c := by
@@ -1171,7 +1171,7 @@ private theorem ccenter_delta_one {mY q dstar : Nat} {X : PWord (2 * dstar + 2) 
       have := hwalk dstar (Nat.le_refl _)
       rwa [show (⟨dstar + 1 + dstar, by omega⟩ : Fin (2 * dstar + 2)) =
           ⟨2 * dstar + 1, by omega⟩ from Fin.ext (by dsimp; omega)] at this
-    have hmem : ∀ {c : Fin q}, Blocks2 X Y c → P_U c ∨ P_a c ∨ P_b c := by
+    have hmem : ∀ {c : Fin q}, Blocks X Y c → P_U c ∨ P_a c ∨ P_b c := by
       intro c hb
       rcases hb with ⟨s, hbx⟩ | ⟨s, hby⟩ | ⟨d, hbc⟩
       · rcases blocks1_X_mem hU_eq_X hminX hx_st hx_uniq hbx with hu | ha
@@ -1182,13 +1182,13 @@ private theorem ccenter_delta_one {mY q dstar : Nat} {X : PWord (2 * dstar + 2) 
           change Y ⟨2 * dstar + 1 - 1 - k, _⟩ = Y ⟨2 * dstar + 2 - 1 - (k + 1), _⟩
           exact congrArg Y (Fin.ext (by dsimp; omega))
         rcases blocks1_X_mem hUr_eq
-          (fun j hj => by have := hminY _ hj; rwa [slotDist_reverse] at this)
-          (by change Y ⟨2 * dstar + 2 - 1 - (dstar + 1), _⟩ = .star
+          (fun j hj => by have := hminY _ hj; rwa [posDist_reverse] at this)
+          (by change Y ⟨2 * dstar + 2 - 1 - (dstar + 1), _⟩ = .target
               rw [show (⟨2 * dstar + 2 - 1 - (dstar + 1), by omega⟩ : Fin (2 * dstar + 2)) =
                 ⟨dstar, by omega⟩ from Fin.ext (by dsimp; omega)]; exact hy_st)
           (fun j hj => by have := hy_uniq _ hj; dsimp at this; omega)
           (blocks1_reverse hby) with ⟨s', hs'⟩ | hb'
-        · have hs'' := blocks1_reverse hs'; rw [PWord.reverse_reverse] at hs''; exact Or.inl ⟨s', hs''⟩
+        · have hs'' := blocks1_reverse hs'; rw [MaskedWord.reverse_reverse] at hs''; exact Or.inl ⟨s', hs''⟩
         · exact Or.inr (Or.inr hb')
       · rcases hbc.2 with ⟨xw, hxw, yw, hyw, hrelw, hw⟩
         have hbounds : -(dstar : Int) ≤ d ∧ d ≤ (dstar : Int) + 1 := by
@@ -1202,8 +1202,8 @@ private theorem ccenter_delta_one {mY q dstar : Nat} {X : PWord (2 * dstar + 2) 
           rw [show (⟨yw + 1, by omega⟩ : Fin (2 * dstar + 2)) = ⟨xw, hxw⟩ from
             Fin.ext (by dsimp; omega)] at heq
           rcases hw with ⟨hst, hcol⟩ | ⟨hcol, hst⟩
-          · rw [heq] at hst; exact absurd (hst.symm.trans hcol) Sym.star_ne_col
-          · rw [heq] at hcol; exact absurd (hcol.symm.trans hst) Sym.col_ne_star
+          · rw [heq] at hst; exact absurd (hst.symm.trans hcol) MaskedSym.target_ne_col
+          · rw [heq] at hcol; exact absurd (hcol.symm.trans hst) MaskedSym.col_ne_target
         · by_cases hd0 : d = 0
           · subst hd0
             have hxy0 : ∀ (z : Nat) (hz : z < 2 * dstar + 2), z ≠ dstar → z ≠ dstar + 1 →
@@ -1300,38 +1300,38 @@ private theorem ccenter_delta_one {mY q dstar : Nat} {X : PWord (2 * dstar + 2) 
                   rwa [hX_eq, hY_eq] at hw
     exact atMostThree_absurd
       (fun _ _ ha hb => blocks1_unique_of_le_2d2 (by omega) hU_min ha hb)
-      (fun _ _ ha hb => Sym.col_inj (ha.symm.trans hb))
-      (fun _ _ ha hb => Sym.col_inj (ha.symm.trans hb))
+      (fun _ _ ha hb => MaskedSym.col_inj (ha.symm.trans hb))
+      (fun _ _ ha hb => MaskedSym.col_inj (ha.symm.trans hb))
       h01 h02 h03 h12 h13 h23 (hmem hb0) (hmem hb1) (hmem hb2) (hmem hb3)
 
 /-- **Two-Word `C_center` Theorem**:
     If `mX, mY ≤ 2*d* + 2`, every non-`?` slot reaches `Shell(W)` through `G_F`, and all `*`
     slots lie in one connected component of `G_F`, then at most `3` distinct colours admit
     blocking shifts. -/
-theorem two_word_ccenter_at_most_three {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
-    (hmin : HasMinStarDist2 X Y dstar)
+theorem two_word_ccenter_at_most_three {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+    (hmin : HasMinTargetDist X Y dstar)
     (hmX_le : mX ≤ 2 * dstar + 2) (hmY_le : mY ≤ 2 * dstar + 2)
-    (hvis : ∀ u : VSlot mX mY, pairAt X Y u ≠ .qmark → Reach2 X Y dstar u)
-    (hsconn : ∀ u v : VSlot mX mY, pairAt X Y u = .star → pairAt X Y v = .star → StarConn X Y u v)
+    (hvis : ∀ u : PairPos mX mY, pairAt X Y u ≠ .hole → ShellReach2 X Y dstar u)
+    (hsconn : ∀ u v : PairPos mX mY, pairAt X Y u = .target → pairAt X Y v = .target → TargetConn X Y u v)
     {c₀ c₁ c₂ c₃ : Fin q}
     (h01 : c₀ ≠ c₁) (h02 : c₀ ≠ c₂) (h03 : c₀ ≠ c₃)
     (h12 : c₁ ≠ c₂) (h13 : c₁ ≠ c₃) (h23 : c₂ ≠ c₃)
-    (hb0 : Blocks2 X Y c₀) (hb1 : Blocks2 X Y c₁)
-    (hb2 : Blocks2 X Y c₂) (hb3 : Blocks2 X Y c₃) : False := by
+    (hb0 : Blocks X Y c₀) (hb1 : Blocks X Y c₁)
+    (hb2 : Blocks X Y c₂) (hb3 : Blocks X Y c₃) : False := by
   by_cases hd0 : dstar = 0
   · subst hd0
-    have hr : ∀ {c : Fin q} (u : VSlot mX mY), pairAt X Y u = .col c → Reach2 X Y 0 u :=
+    have hr : ∀ {c : Fin q} (u : PairPos mX mY), pairAt X Y u = .col c → ShellReach2 X Y 0 u :=
       fun u hu => hvis u (by rw [hu]; intro h; cases h)
     exact two_word_dstar_zero_of_blk_reach hmin h01 h02 h03 h12 h13 h23 hr hr hr hr hb0 hb1 hb2 hb3
   · have hd_pos : 1 ≤ dstar := by omega
-    have houter_vac : ∀ u : VSlot mX mY, dstar < vslotDist2 mX mY u → pairAt X Y u = .qmark := by
-      intro u hgt; cases u <;> (dsimp [vslotDist2, slotDist] at hgt; omega)
-    have hminX : ∀ i : Fin mX, X i = .star → dstar ≤ slotDist mX i := fun i hi => hmin.2 (.inl i) hi
-    have hminY : ∀ j : Fin mY, Y j = .star → dstar ≤ slotDist mY j := fun j hj => hmin.2 (.inr j) hj
-    have huniqX : ∀ i₁ i₂ : Fin mX, X i₁ = .star → X i₂ = .star → i₁ = i₂ :=
+    have houter_vac : ∀ u : PairPos mX mY, dstar < pairPosDist mX mY u → pairAt X Y u = .hole := by
+      intro u hgt; cases u <;> (dsimp [pairPosDist, posDist] at hgt; omega)
+    have hminX : ∀ i : Fin mX, X i = .target → dstar ≤ posDist mX i := fun i hi => hmin.2 (.inl i) hi
+    have hminY : ∀ j : Fin mY, Y j = .target → dstar ≤ posDist mY j := fun j hj => hmin.2 (.inr j) hj
+    have huniqX : ∀ i₁ i₂ : Fin mX, X i₁ = .target → X i₂ = .target → i₁ = i₂ :=
       fun i₁ i₂ hi₁ hi₂ => Classical.byContradiction fun hne =>
         ccenter_no_two_stars_X hd_pos hminX hminY hmX_le hmY_le hsconn i₁ i₂ hne hi₁ hi₂
-    have huniqY : ∀ j₁ j₂ : Fin mY, Y j₁ = .star → Y j₂ = .star → j₁ = j₂ :=
+    have huniqY : ∀ j₁ j₂ : Fin mY, Y j₁ = .target → Y j₂ = .target → j₁ = j₂ :=
       fun j₁ j₂ hj₁ hj₂ => Classical.byContradiction fun hne =>
         ccenter_no_two_stars_X hd_pos hminY hminX hmY_le hmX_le
           (fun u v hu hv => by
@@ -1339,12 +1339,12 @@ theorem two_word_ccenter_at_most_three {mX mY q dstar : Nat} {X : PWord mX q} {Y
               (by rw [pairAt_swap Y X]; exact hv)).swap
             rwa [u.swap_invol, v.swap_invol] at hc)
           j₁ j₂ hne hj₁ hj₂
-    by_cases hX_st : ∃ i : Fin mX, X i = .star
+    by_cases hX_st : ∃ i : Fin mX, X i = .target
     · rcases hX_st with ⟨i_st, hi_st⟩
-      by_cases hY_st : ∃ j : Fin mY, Y j = .star
+      by_cases hY_st : ∃ j : Fin mY, Y j = .target
       · rcases hY_st with ⟨j_st, hj_st⟩
-        have hconn_edge : ∀ w : VSlot mX mY, StarConn X Y (.inl i_st) w →
-            w = .inl i_st ∨ FullMatchEdge X Y (.inl i_st) (.inr j_st) := by
+        have hconn_edge : ∀ w : PairPos mX mY, TargetConn X Y (.inl i_st) w →
+            w = .inl i_st ∨ OverlapEdge X Y (.inl i_st) (.inr j_st) := by
           intro w hw
           induction hw with
           | refl _ => exact Or.inl rfl
@@ -1356,10 +1356,10 @@ theorem two_word_ccenter_at_most_three {mX mY q dstar : Nat} {X : PWord mX q} {Y
                 have : jw = j_st := huniqY jw j_st hw_st hj_st
                 subst this; exact Or.inr hedge
             · exact Or.inr h_done
-        have hedge_ij : FullMatchEdge X Y (.inl i_st) (.inr j_st) :=
+        have hedge_ij : OverlapEdge X Y (.inl i_st) (.inr j_st) :=
           (hconn_edge (.inr j_st) (hsconn (.inl i_st) (.inr j_st) hi_st hj_st)).elim
             (fun h => by cases h) id
-        have hfc_ij : FullMatchCross X Y ((i_st.val : Int) - (j_st.val : Int)) := by
+        have hfc_ij : CrossOverlap X Y ((i_st.val : Int) - (j_st.val : Int)) := by
           rcases hedge_ij with ⟨_, _, _, _, _, _, ⟨_, h⟩ | ⟨_, h⟩⟩ |
               ⟨_, _, _, _, _, _, ⟨h, _⟩ | ⟨h, _⟩⟩ |
               ⟨ia, ja, delta, hfc, hrel, ⟨ha, hb⟩ | ⟨_, hb⟩⟩
@@ -1371,16 +1371,16 @@ theorem two_word_ccenter_at_most_three {mX mY q dstar : Nat} {X : PWord mX q} {Y
             rwa [show delta = (i_st.val : Int) - (j_st.val : Int) by omega] at hfc
           · cases hb
         have hi_b : i_st.val = dstar ∨ i_st.val = dstar + 1 := by
-          have := hminX i_st hi_st; dsimp [slotDist] at this; omega
+          have := hminX i_st hi_st; dsimp [posDist] at this; omega
         have hj_b : j_st.val = dstar ∨ j_st.val = dstar + 1 := by
-          have := hminY j_st hj_st; dsimp [slotDist] at this; omega
+          have := hminY j_st hj_st; dsimp [posDist] at this; omega
         by_cases hij : i_st.val = j_st.val
         · rw [show (i_st.val : Int) - (j_st.val : Int) = 0 by omega] at hfc_ij
           have hm_ne : mX ≠ mY := fun h => hfc_ij.1 h rfl
           have hmX_ge : 2 * dstar + 1 ≤ mX := by
-            have := hminX i_st hi_st; dsimp [slotDist] at this; omega
+            have := hminX i_st hi_st; dsimp [posDist] at this; omega
           have hmY_ge : 2 * dstar + 1 ≤ mY := by
-            have := hminY j_st hj_st; dsimp [slotDist] at this; omega
+            have := hminY j_st hj_st; dsimp [posDist] at this; omega
           rcases Nat.lt_or_gt_of_ne hm_ne with hlt | hgt
           · exact ccenter_delta_zero hminY hminX hmX_ge hmY_le hmX_le hlt (by simpa using hfc_ij.swap)
               h01 h02 h03 h12 h13 h23
@@ -1390,11 +1390,11 @@ theorem two_word_ccenter_at_most_three {mX mY q dstar : Nat} {X : PWord mX q} {Y
         · rcases hi_b with hid | hid1 <;> rcases hj_b with hjd | hjd1
           · omega
           · have hmY_eq : mY = 2 * dstar + 2 := by
-              have := hminY j_st hj_st; dsimp [slotDist] at this; omega
+              have := hminY j_st hj_st; dsimp [posDist] at this; omega
             have hmX_ge : 2 * dstar + 1 ≤ mX := by
-              have := hminX i_st hi_st; dsimp [slotDist] at this; omega
+              have := hminX i_st hi_st; dsimp [posDist] at this; omega
             subst hmY_eq
-            have hfc_sw : FullMatchCross Y X 1 := by
+            have hfc_sw : CrossOverlap Y X 1 := by
               simpa [show -((i_st.val : Int) - (j_st.val : Int)) = 1 by omega] using hfc_ij.swap
             exact ccenter_delta_one hd_pos hmX_ge hmX_le hminY hminX
               (by rw [show (⟨dstar + 1, by omega⟩ : Fin (2 * dstar + 2)) = j_st from Fin.ext (by dsimp; omega)]; exact hj_st)
@@ -1404,11 +1404,11 @@ theorem two_word_ccenter_at_most_three {mX mY q dstar : Nat} {X : PWord mX q} {Y
               hfc_sw h01 h02 h03 h12 h13 h23
               (blocks2_swap hb0) (blocks2_swap hb1) (blocks2_swap hb2) (blocks2_swap hb3)
           · have hmX_eq : mX = 2 * dstar + 2 := by
-              have := hminX i_st hi_st; dsimp [slotDist] at this; omega
+              have := hminX i_st hi_st; dsimp [posDist] at this; omega
             have hmY_ge : 2 * dstar + 1 ≤ mY := by
-              have := hminY j_st hj_st; dsimp [slotDist] at this; omega
+              have := hminY j_st hj_st; dsimp [posDist] at this; omega
             subst hmX_eq
-            have hfc_1 : FullMatchCross X Y 1 := by
+            have hfc_1 : CrossOverlap X Y 1 := by
               rwa [show (i_st.val : Int) - (j_st.val : Int) = 1 by omega] at hfc_ij
             exact ccenter_delta_one hd_pos hmY_ge hmY_le hminX hminY
               (by rw [show (⟨dstar + 1, by omega⟩ : Fin (2 * dstar + 2)) = i_st from Fin.ext (by dsimp; omega)]; exact hi_st)
@@ -1420,7 +1420,7 @@ theorem two_word_ccenter_at_most_three {mX mY q dstar : Nat} {X : PWord mX q} {Y
       · exact two_word_1h_at_most_three hmin (.inl i_st)
           (fun u hu => by cases u with | inl i => exact congrArg Sum.inl (huniqX i i_st hu hi_st) | inr j => exact absurd ⟨j, hu⟩ hY_st)
           houter_vac h01 h02 h03 h12 h13 h23 hb0 hb1 hb2 hb3
-    · by_cases hY_st : ∃ j : Fin mY, Y j = .star
+    · by_cases hY_st : ∃ j : Fin mY, Y j = .target
       · rcases hY_st with ⟨j_st, hj_st⟩
         exact two_word_1h_at_most_three hmin (.inr j_st)
           (fun u hu => by cases u with | inl i => exact absurd ⟨i, hu⟩ hX_st | inr j => exact congrArg Sum.inr (huniqY j j_st hu hj_st))

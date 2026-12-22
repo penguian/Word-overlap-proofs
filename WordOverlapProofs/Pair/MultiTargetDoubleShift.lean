@@ -1,22 +1,22 @@
-import WordOverlapProofs.Pair.SegmentTransfer
+import WordOverlapProofs.Pair.FactorExcision
 
 /-!
-# Two-Sided Rectangular Multi-Star Reduction: R3_C2 Core Infrastructure
+# Two-Sided Arbitrary-Length Multi-Target Reduction: Double-Shift Core Infrastructure
 
-Helper lemmas for the right-region contraction `R3_C2` (`r3X' q0 X = r4Y' q0 X`),
+Helper lemmas for the overhanging double-shift contraction `DoubleShiftTrigger` (`r3X' q0 X = r4Y' q0 X`),
 where `(mX : Int) - mY < d₁ < d₂` and `q0 = d₂.toNat - d₁.toNat`.
 -/
 
 namespace WordOverlapProofs.Pair
 
-/-- Prefix contraction for `R3_C2`: keep `[0, mX - q0)` where `q0 = d₂.toNat - d₁.toNat`. -/
-abbrev r3X' {mX q : Nat} (q0 : Nat) (X : PWord mX q) : PWord (mX - q0) q :=
+/-- Prefix contraction for `DoubleShiftTrigger`: keep `[0, mX - q0)` where `q0 = d₂.toNat - d₁.toNat`. -/
+abbrev r3X' {mX q : Nat} (q0 : Nat) (X : MaskedWord mX q) : MaskedWord (mX - q0) q :=
   r4Y' q0 X
 
-theorem r3_rem_ge {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
-    (hmin : HasMinStarDist2 X Y dstar) (hmYX : mY ≤ mX)
+theorem r3_rem_ge {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+    (hmin : HasMinTargetDist X Y dstar) (hmYX : mY ≤ mX)
     {d₁ d₂ : Int} (hd1_M : (mX : Int) - mY < d₁) (hd12 : d₁ < d₂)
-    (hd2star : StarCrossShift X Y d₂) :
+    (hd2star : TargetCrossShift X Y d₂) :
     d₂.toNat < mX ∧
       2 * dstar + 1 ≤ mX - d₂.toNat ∧
       mX - d₂.toNat < mY ∧
@@ -25,10 +25,10 @@ theorem r3_rem_ge {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
       mX - (d₂.toNat - d₁.toNat) = d₁.toNat + (mX - d₂.toNat) :=
   cross_right_rem_ge hmin (by omega) hd12 (by omega) hd2star
 
-theorem r3_X_suffix_eq {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
+theorem r3_X_suffix_eq {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     (hmYX : mY ≤ mX)
     {d₁ d₂ : Int} (hd1_M : (mX : Int) - mY < d₁) (hd12 : d₁ < d₂)
-    (hfc1 : FullMatchCross X Y d₁) (hfc2 : FullMatchCross X Y d₂)
+    (hfc1 : CrossOverlap X Y d₁) (hfc2 : CrossOverlap X Y d₂)
     {i : Nat} (hi_ge : d₂.toNat ≤ i) (hi_lt : i < mX) :
     i - (d₂.toNat - d₁.toNat) < mX - (d₂.toNat - d₁.toNat) ∧
       r3X' (d₂.toNat - d₁.toNat) X ⟨i - (d₂.toNat - d₁.toNat), by omega⟩ = X ⟨i, hi_lt⟩ := by
@@ -40,11 +40,11 @@ theorem r3_X_suffix_eq {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
   dsimp [r3X', r4Y']
   exact h1.trans h2.symm
 
-theorem r3_no_cross_mid {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
-    (hstarY : ∃ j₀ : Fin mY, Y j₀ = .star)
-    (hno_mid : ∀ d : Int, 0 ≤ d → d ≤ (mX : Int) - mY → ¬ StarCrossShift X Y d)
+theorem r3_no_cross_mid {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+    (hstarY : ∃ j₀ : Fin mY, Y j₀ = .target)
+    (hno_mid : ∀ d : Int, 0 ≤ d → d ≤ (mX : Int) - mY → ¬ TargetCrossShift X Y d)
     {d : Int} (hd_0 : 0 ≤ d) (hd_M : d ≤ (mX : Int) - mY) :
-    ¬ FullMatchCross X Y d := by
+    ¬ CrossOverlap X Y d := by
   intro hfc
   rcases hstarY with ⟨j₀, hj₀⟩
   let i₀ : Nat := j₀.val + d.toNat
@@ -53,14 +53,14 @@ theorem r3_no_cross_mid {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
   have heq := hfc.2 i₀ hi0_lt j₀.val hj0_lt (by dsimp [i₀]; omega)
   exact hno_mid d hd_0 hd_M ⟨hfc, ⟨i₀, hi0_lt⟩, j₀, by dsimp [i₀]; omega, heq.trans hj₀, hj₀⟩
 
-theorem r3_fmX_transfer {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
+theorem r3_fmX_transfer {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     (hmYX : mY ≤ mX)
     {d₁ d₂ : Int} (hd1_M : (mX : Int) - mY < d₁) (hd12 : d₁ < d₂)
-    (hfc1 : FullMatchCross X Y d₁) (hfc2 : FullMatchCross X Y d₂)
-    (hp_bnd : ∀ p : Nat, 0 < p → FullMatch1 X p → d₂ < (p : Int))
-    {p : Nat} (hp0 : 0 < p) (hfm : FullMatch1 X p) :
+    (hfc1 : CrossOverlap X Y d₁) (hfc2 : CrossOverlap X Y d₂)
+    (hp_bnd : ∀ p : Nat, 0 < p → SelfOverlap X p → d₂ < (p : Int))
+    {p : Nat} (hp0 : 0 < p) (hfm : SelfOverlap X p) :
     0 < p - (d₂.toNat - d₁.toNat) ∧
-      FullMatch1 (r3X' (d₂.toNat - d₁.toNat) X) (p - (d₂.toNat - d₁.toNat)) := by
+      SelfOverlap (r3X' (d₂.toNat - d₁.toNat) X) (p - (d₂.toNat - d₁.toNat)) := by
   have hpb := hp_bnd p hp0 hfm
   let q0 := d₂.toNat - d₁.toNat
   refine ⟨by omega, ?_⟩
@@ -76,14 +76,14 @@ theorem r3_fmX_transfer {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
   dsimp [r3X', r4Y']
   exact heq.trans heq'.symm
 
-/-- Suffix contraction of `Y` for `R3_C2` Case 1: drop `[0, q0)` where `q0 = d₂.toNat - d₁.toNat`. -/
-def r3Y' {mY q : Nat} (q0 : Nat) (Y : PWord mY q) : PWord (mY - q0) q :=
+/-- Suffix contraction of `Y` for `DoubleShiftTrigger` Case 1: drop `[0, q0)` where `q0 = d₂.toNat - d₁.toNat`. -/
+def r3Y' {mY q : Nat} (q0 : Nat) (Y : MaskedWord mY q) : MaskedWord (mY - q0) q :=
   fun j => Y ⟨j.val + q0, by omega⟩
 
-theorem r3_Y_prefix_eq {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
+theorem r3_Y_prefix_eq {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     (hmYX : mY ≤ mX)
     {d₁ d₂ : Int} (hd1_M : (mX : Int) - mY < d₁) (hd12 : d₁ < d₂)
-    (hfc1 : FullMatchCross X Y d₁) (hfc2 : FullMatchCross X Y d₂)
+    (hfc1 : CrossOverlap X Y d₁) (hfc2 : CrossOverlap X Y d₂)
     {j : Nat} (hj_lt : j < mX - d₂.toNat) :
     j < mY - (d₂.toNat - d₁.toNat) ∧
       r3Y' (d₂.toNat - d₁.toNat) Y ⟨j, by omega⟩ = Y ⟨j, by omega⟩ := by
@@ -96,17 +96,17 @@ theorem r3_Y_prefix_eq {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
   dsimp [r3Y']
   exact h1.symm.trans h2
 
-private theorem r3_refine_min_pair_raw {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
+private theorem r3_refine_min_pair_raw {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     {d₁ d₂ : Int} (hd1_M : (mX : Int) - mY < d₁) (hd12 : d₁ < d₂)
-    (hd1star : StarCrossShift X Y d₁) (hd2star : StarCrossShift X Y d₂)
-    (hp_bnd : ∀ p : Nat, 0 < p → FullMatch1 X p → d₂ < (p : Int)) :
+    (hd1star : TargetCrossShift X Y d₁) (hd2star : TargetCrossShift X Y d₂)
+    (hp_bnd : ∀ p : Nat, 0 < p → SelfOverlap X p → d₂ < (p : Int)) :
     ∃ d₁' d₂' : Int, (mX : Int) - mY < d₁' ∧ d₁' < d₂' ∧
-      StarCrossShift X Y d₁' ∧ StarCrossShift X Y d₂' ∧
-      (∀ d : Int, (mX : Int) - mY < d → d < d₁' → ¬ StarCrossShift X Y d) ∧
-      (∀ d : Int, d₁' < d → d < d₂' → ¬ StarCrossShift X Y d) ∧
-      (∀ p : Nat, 0 < p → FullMatch1 X p → d₂' < (p : Int)) := by
+      TargetCrossShift X Y d₁' ∧ TargetCrossShift X Y d₂' ∧
+      (∀ d : Int, (mX : Int) - mY < d → d < d₁' → ¬ TargetCrossShift X Y d) ∧
+      (∀ d : Int, d₁' < d → d < d₂' → ¬ TargetCrossShift X Y d) ∧
+      (∀ p : Nat, 0 < p → SelfOverlap X p → d₂' < (p : Int)) := by
   let base : Int := (mX : Int) - mY
-  let P1 : Nat → Prop := fun k => 0 < k ∧ StarCrossShift X Y (base + (k : Int))
+  let P1 : Nat → Prop := fun k => 0 < k ∧ TargetCrossShift X Y (base + (k : Int))
   have hP1 : ∃ k : Nat, P1 k := ⟨(d₁ - base).toNat, by dsimp [base]; omega, by
     have heq : base + ((d₁ - base).toNat : Int) = d₁ := by dsimp [base]; omega
     rw [heq]; exact hd1star⟩
@@ -118,7 +118,7 @@ private theorem r3_refine_min_pair_raw {mX mY q : Nat} {X : PWord mX q} {Y : PWo
       have heq : base + ((d₁ - base).toNat : Int) = d₁ := by dsimp [base]; omega
       rw [heq]; exact hd1star⟩
     dsimp [d₁', base] at *; omega
-  let P2 : Nat → Prop := fun k => 0 < k ∧ StarCrossShift X Y (d₁' + (k : Int))
+  let P2 : Nat → Prop := fun k => 0 < k ∧ TargetCrossShift X Y (d₁' + (k : Int))
   have hP2 : ∃ k : Nat, P2 k := ⟨(d₂ - d₁').toNat, by omega, by
     have heq : d₁' + ((d₂ - d₁').toNat : Int) = d₂ := by omega
     rw [heq]; exact hd2star⟩
@@ -145,22 +145,22 @@ private theorem r3_refine_min_pair_raw {mX mY q : Nat} {X : PWord mX q} {Y : PWo
     have hpb := hp_bnd p hp0 hfm
     omega
 
-theorem r3_refine_min_pair {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
-    (_hmYX : mY ≤ mX) (ht : TriggerR3_C2 X Y) :
-    (∀ d : Int, 0 ≤ d → d ≤ (mX : Int) - mY → ¬ StarCrossShift X Y d) ∧
+theorem r3_refine_min_pair {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+    (_hmYX : mY ≤ mX) (ht : DoubleShiftTrigger X Y) :
+    (∀ d : Int, 0 ≤ d → d ≤ (mX : Int) - mY → ¬ TargetCrossShift X Y d) ∧
     ∃ d₁' d₂' : Int, (mX : Int) - mY < d₁' ∧ d₁' < d₂' ∧
-      StarCrossShift X Y d₁' ∧ StarCrossShift X Y d₂' ∧
-      (∀ d : Int, (mX : Int) - mY < d → d < d₁' → ¬ StarCrossShift X Y d) ∧
-      (∀ d : Int, d₁' < d → d < d₂' → ¬ StarCrossShift X Y d) ∧
-      (∀ p : Nat, 0 < p → FullMatch1 X p → d₂' < (p : Int)) := by
+      TargetCrossShift X Y d₁' ∧ TargetCrossShift X Y d₂' ∧
+      (∀ d : Int, (mX : Int) - mY < d → d < d₁' → ¬ TargetCrossShift X Y d) ∧
+      (∀ d : Int, d₁' < d → d < d₂' → ¬ TargetCrossShift X Y d) ∧
+      (∀ p : Nat, 0 < p → SelfOverlap X p → d₂' < (p : Int)) := by
   rcases ht with ⟨hno_mid, d₁, d₂, hd1_M, hd12, hd1star, hd2star, _hno_bet, hp_bnd⟩
   exact ⟨hno_mid, r3_refine_min_pair_raw hd1_M hd12 hd1star hd2star hp_bnd⟩
 
-theorem r3_fmX_of_neg_cross {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
+theorem r3_fmX_of_neg_cross {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     (hmYX : mY ≤ mX)
     {d₁ delta : Int} (hd1_M : (mX : Int) - mY < d₁) (hd_neg : delta < 0)
-    (hfc1 : FullMatchCross X Y d₁) (hfc : FullMatchCross X Y delta) :
-    FullMatch1 X (d₁ - delta).toNat := by
+    (hfc1 : CrossOverlap X Y d₁) (hfc : CrossOverlap X Y delta) :
+    SelfOverlap X (d₁ - delta).toNat := by
   let p : Nat := (d₁ - delta).toNat
   intro k hk
   let y : Nat := k + (-delta).toNat
@@ -171,26 +171,26 @@ theorem r3_fmX_of_neg_cross {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
 
 /-! ### Simultaneous Contraction `(r3X' q0 X, r3Y' q0 Y)` for R3_C2 Case 1 -/
 
-theorem r3_sim_min_new {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
-    (hmin : HasMinStarDist2 X Y dstar) (hmYX : mY ≤ mX)
+theorem r3_sim_min_new {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+    (hmin : HasMinTargetDist X Y dstar) (hmYX : mY ≤ mX)
     {d₁ d₂ : Int} (hd1_M : (mX : Int) - mY < d₁) (hd12 : d₁ < d₂)
-    (hd1star : StarCrossShift X Y d₁) (hd2star : StarCrossShift X Y d₂) :
-    HasMinStarDist2 (r3X' (d₂.toNat - d₁.toNat) X) (r3Y' (d₂.toNat - d₁.toNat) Y) dstar ∧
+    (hd1star : TargetCrossShift X Y d₁) (hd2star : TargetCrossShift X Y d₂) :
+    HasMinTargetDist (r3X' (d₂.toNat - d₁.toNat) X) (r3Y' (d₂.toNat - d₁.toNat) Y) dstar ∧
       2 * dstar + 1 ≤ mY - (d₂.toNat - d₁.toNat) := by
   let d1N := d₁.toNat
   let d2N := d₂.toNat
   let q0 := d2N - d1N
   have hrem := r3_rem_ge hmin hmYX hd1_M hd12 hd2star
   have hmYq : 2 * dstar + 1 ≤ mY - q0 := by dsimp [d1N, d2N, q0]; omega
-  have hge_dstar : ∀ u : VSlot (mX - q0) (mY - q0),
-      pairAt (r3X' q0 X) (r3Y' q0 Y) u = .star → dstar ≤ vslotDist2 (mX - q0) (mY - q0) u := by
+  have hge_dstar : ∀ u : PairPos (mX - q0) (mY - q0),
+      pairAt (r3X' q0 X) (r3Y' q0 Y) u = .target → dstar ≤ pairPosDist (mX - q0) (mY - q0) u := by
     intro u hust
     cases u with
     | inl i =>
       dsimp [pairAt, r3X', r4Y'] at hust
       have hi_lt := i.isLt
       have hx_dist := hmin.2 (.inl ⟨i.val, by omega⟩) hust
-      dsimp [vslotDist2, slotDist] at hx_dist ⊢
+      dsimp [pairPosDist, posDist] at hx_dist ⊢
       have hleft : dstar ≤ i.val := by omega
       have hright : dstar ≤ (mX - q0) - 1 - i.val := by
         by_cases hid1 : i.val < d1N
@@ -199,63 +199,63 @@ theorem r3_sim_min_new {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
           have hiq_lt : i.val + q0 < mX := by omega
           have hy_eq := hd1star.1.2 i.val (by omega) (i.val - d1N) hy_lt (by dsimp [d1N]; omega)
           have hx_eq := hd2star.1.2 (i.val + q0) hiq_lt (i.val - d1N) hy_lt (by dsimp [d1N, d2N, q0]; omega)
-          have hiq_st : X ⟨i.val + q0, hiq_lt⟩ = .star := by
+          have hiq_st : X ⟨i.val + q0, hiq_lt⟩ = .target := by
             rw [hx_eq, ← hy_eq]; exact hust
           have hx_dist2 := hmin.2 (.inl ⟨i.val + q0, hiq_lt⟩) hiq_st
-          dsimp [vslotDist2, slotDist] at hx_dist2
+          dsimp [pairPosDist, posDist] at hx_dist2
           omega
       omega
     | inr j =>
       dsimp [pairAt, r3Y'] at hust
       have hj_lt := j.isLt
       have hy_dist := hmin.2 (.inr ⟨j.val + q0, by omega⟩) hust
-      dsimp [vslotDist2, slotDist] at hy_dist ⊢
+      dsimp [pairPosDist, posDist] at hy_dist ⊢
       have hright : dstar ≤ (mY - q0) - 1 - j.val := by omega
       have hleft : dstar ≤ j.val := by
         by_cases hjd : j.val < mX - d2N
         · have hpf := r3_Y_prefix_eq hmYX hd1_M hd12 hd1star.1 hd2star.1 (j := j.val) (by dsimp [d2N] at hjd; omega)
-          have hst0 : Y ⟨j.val, by dsimp [d1N, d2N, q0] at *; omega⟩ = .star := by
+          have hst0 : Y ⟨j.val, by dsimp [d1N, d2N, q0] at *; omega⟩ = .target := by
             have heq := hpf.2
             dsimp [r3Y'] at heq
             have hidx : (⟨j.val + q0, by omega⟩ : Fin mY) = ⟨j.val + (d₂.toNat - d₁.toNat), by omega⟩ := rfl
             rw [← heq]; exact hust
           have hy_dist0 := hmin.2 (.inr ⟨j.val, by dsimp [d1N, d2N, q0] at *; omega⟩) hst0
-          dsimp [vslotDist2, slotDist] at hy_dist0
+          dsimp [pairPosDist, posDist] at hy_dist0
           omega
         · dsimp [d2N] at hjd; omega
       omega
   rcases hmin.1 with ⟨u₀, hu0st, hu0dist⟩
-  have hwit : ∃ u' : VSlot (mX - q0) (mY - q0),
-      pairAt (r3X' q0 X) (r3Y' q0 Y) u' = .star ∧ vslotDist2 (mX - q0) (mY - q0) u' ≤ dstar := by
+  have hwit : ∃ u' : PairPos (mX - q0) (mY - q0),
+      pairAt (r3X' q0 X) (r3Y' q0 Y) u' = .target ∧ pairPosDist (mX - q0) (mY - q0) u' ≤ dstar := by
     cases u₀ with
     | inl i =>
       have hi_lt := i.isLt
-      dsimp [vslotDist2, slotDist] at hu0dist
+      dsimp [pairPosDist, posDist] at hu0dist
       by_cases hi1 : i.val < mX - q0
       · by_cases hleft : i.val = dstar
         · refine ⟨.inl ⟨i.val, hi1⟩, hu0st, ?_⟩
-          dsimp [vslotDist2, slotDist]; omega
+          dsimp [pairPosDist, posDist]; omega
         · have hge_r := hge_dstar (.inl ⟨i.val, hi1⟩) hu0st
-          dsimp [vslotDist2, slotDist] at hge_r
+          dsimp [pairPosDist, posDist] at hge_r
           omega
       · by_cases hi2 : i.val < d2N
         · omega
         · have hsf := r3_X_suffix_eq hmYX hd1_M hd12 hd1star.1 hd2star.1 (i := i.val) (by omega) hi_lt
           refine ⟨.inl ⟨i.val - q0, hsf.1⟩, ?_, ?_⟩
           · dsimp [pairAt]
-            change r3X' q0 X ⟨i.val - (d₂.toNat - d₁.toNat), _⟩ = .star
+            change r3X' q0 X ⟨i.val - (d₂.toNat - d₁.toNat), _⟩ = .target
             rw [hsf.2]; exact hu0st
-          · dsimp [vslotDist2, slotDist]; omega
+          · dsimp [pairPosDist, posDist]; omega
     | inr j =>
       have hj_lt := j.isLt
-      dsimp [vslotDist2, slotDist] at hu0dist
+      dsimp [pairPosDist, posDist] at hu0dist
       by_cases hj1 : j.val < mX - d2N
       · have hpf := r3_Y_prefix_eq hmYX hd1_M hd12 hd1star.1 hd2star.1 (j := j.val) (by dsimp [d2N] at hj1; omega)
         refine ⟨.inr ⟨j.val, hpf.1⟩, ?_, ?_⟩
         · dsimp [pairAt]
-          change r3Y' q0 Y ⟨j.val, hpf.1⟩ = .star
+          change r3Y' q0 Y ⟨j.val, hpf.1⟩ = .target
           rw [hpf.2]; exact hu0st
-        · dsimp [vslotDist2, slotDist]; omega
+        · dsimp [pairPosDist, posDist]; omega
       · by_cases hj2 : j.val < q0
         · dsimp [d1N, d2N, q0] at hj1 hj2; omega
         · refine ⟨.inr ⟨j.val - q0, by omega⟩, ?_, ?_⟩
@@ -263,25 +263,25 @@ theorem r3_sim_min_new {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
             have hidx : (⟨j.val - q0 + q0, by omega⟩ : Fin mY) = j := Fin.ext (by dsimp; omega)
             rw [hidx]; exact hu0st
           · by_cases hright : mY - 1 - j.val = dstar
-            · dsimp [vslotDist2, slotDist]; omega
+            · dsimp [pairPosDist, posDist]; omega
             · have hleft : j.val = dstar := by omega
               have hge_l := hge_dstar (.inr ⟨j.val - q0, by omega⟩) (by
                 dsimp [pairAt, r3Y']
                 have hidx : (⟨j.val - q0 + q0, by omega⟩ : Fin mY) = j := Fin.ext (by dsimp; omega)
                 rw [hidx]; exact hu0st)
-              dsimp [vslotDist2, slotDist] at hge_l
+              dsimp [pairPosDist, posDist] at hge_l
               omega
   rcases hwit with ⟨u', hu'st, hu'le⟩
   exact ⟨⟨⟨u', hu'st, Nat.le_antisymm hu'le (hge_dstar u' hu'st)⟩, hge_dstar⟩, hmYq⟩
 
-theorem r3_sim_fmY_transfer {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
+theorem r3_sim_fmY_transfer {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     (hmYX : mY ≤ mX)
     {d₁ d₂ : Int} (hd1_M : (mX : Int) - mY < d₁) (hd12 : d₁ < d₂) (hd2_lt : d₂.toNat < mX)
-    (hfc1 : FullMatchCross X Y d₁) (hfc2 : FullMatchCross X Y d₂)
-    (hpY_bnd : ∀ p : Nat, 0 < p → FullMatch1 Y p → mY - (mX - d₂.toNat) ≤ p)
-    {p : Nat} (hp0 : 0 < p) (hfm : FullMatch1 Y p) :
+    (hfc1 : CrossOverlap X Y d₁) (hfc2 : CrossOverlap X Y d₂)
+    (hpY_bnd : ∀ p : Nat, 0 < p → SelfOverlap Y p → mY - (mX - d₂.toNat) ≤ p)
+    {p : Nat} (hp0 : 0 < p) (hfm : SelfOverlap Y p) :
     0 < p - (d₂.toNat - d₁.toNat) ∧
-      FullMatch1 (r3Y' (d₂.toNat - d₁.toNat) Y) (p - (d₂.toNat - d₁.toNat)) := by
+      SelfOverlap (r3Y' (d₂.toNat - d₁.toNat) Y) (p - (d₂.toNat - d₁.toNat)) := by
   have hpY := hpY_bnd p hp0 hfm
   let q0 := d₂.toNat - d₁.toNat
   refine ⟨by omega, ?_⟩
@@ -298,19 +298,19 @@ theorem r3_sim_fmY_transfer {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
   rw [heqL, heqR]
   exact heq
 
-theorem r3_sim_fmc_shift {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
-    {q0 : Nat} {delta : Int} (hfc : FullMatchCross X Y delta) :
-    SoftFullMatchCross (r3X' q0 X) (r3Y' q0 Y) (delta + (q0 : Int)) := by
+theorem r3_sim_fmc_shift {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+    {q0 : Nat} {delta : Int} (hfc : CrossOverlap X Y delta) :
+    SoftCrossOverlap (r3X' q0 X) (r3Y' q0 Y) (delta + (q0 : Int)) := by
   intro x hx y hy hrel
   dsimp [r3X', r4Y', r3Y']
   exact hfc.2 x (by omega) (y + q0) (by omega) (by omega)
 
-theorem r3_sim_fmc_R_same {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
+theorem r3_sim_fmc_R_same {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     (hmYX : mY ≤ mX)
     {d₁ d₂ : Int} (hd1_M : (mX : Int) - mY < d₁) (hd12 : d₁ < d₂)
-    (hfc1 : FullMatchCross X Y d₁) (hfc2 : FullMatchCross X Y d₂)
-    {delta : Int} (hd : d₁ ≤ delta) (hfc : FullMatchCross X Y delta) :
-    SoftFullMatchCross (r3X' (d₂.toNat - d₁.toNat) X) (r3Y' (d₂.toNat - d₁.toNat) Y) delta := by
+    (hfc1 : CrossOverlap X Y d₁) (hfc2 : CrossOverlap X Y d₂)
+    {delta : Int} (hd : d₁ ≤ delta) (hfc : CrossOverlap X Y delta) :
+    SoftCrossOverlap (r3X' (d₂.toNat - d₁.toNat) X) (r3Y' (d₂.toNat - d₁.toNat) Y) delta := by
   intro x hx y hy hrel
   have hy_rem : y < mX - d₂.toNat := by omega
   have heqR : r3Y' (d₂.toNat - d₁.toNat) Y ⟨y, hy⟩ = Y ⟨y, by omega⟩ :=
@@ -319,12 +319,12 @@ theorem r3_sim_fmc_R_same {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
   rw [heqR]
   exact hfc.2 x (by omega) y (by omega) hrel
 
-theorem r3_sim_fmc_R_sub {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
+theorem r3_sim_fmc_R_sub {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     (hmYX : mY ≤ mX)
     {d₁ d₂ : Int} (hd1_M : (mX : Int) - mY < d₁) (hd12 : d₁ < d₂)
-    (hfc1 : FullMatchCross X Y d₁) (hfc2 : FullMatchCross X Y d₂)
-    {delta : Int} (hd : d₂ ≤ delta) (hfc : FullMatchCross X Y delta) :
-    SoftFullMatchCross (r3X' (d₂.toNat - d₁.toNat) X) (r3Y' (d₂.toNat - d₁.toNat) Y)
+    (hfc1 : CrossOverlap X Y d₁) (hfc2 : CrossOverlap X Y d₂)
+    {delta : Int} (hd : d₂ ≤ delta) (hfc : CrossOverlap X Y delta) :
+    SoftCrossOverlap (r3X' (d₂.toNat - d₁.toNat) X) (r3Y' (d₂.toNat - d₁.toNat) Y)
       (delta - ((d₂.toNat - d₁.toNat : Nat) : Int)) := by
   intro x hx y hy hrel
   let q0 := d₂.toNat - d₁.toNat
@@ -339,33 +339,33 @@ theorem r3_sim_fmc_R_sub {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
   rw [heqL, heqR]
   exact hfc.2 (x + q0) hxq_lt y (by omega) (by dsimp [q0]; omega)
 
-private theorem r3_sim_bridge_X {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
+private theorem r3_sim_bridge_X {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     (hmYX : mY ≤ mX) {d₁ d₂ : Int} (hd1_M : (mX : Int) - mY < d₁) (hd12 : d₁ < d₂)
-    (hfc1 : FullMatchCross X Y d₁) (hfc2 : FullMatchCross X Y d₂)
+    (hfc1 : CrossOverlap X Y d₁) (hfc2 : CrossOverlap X Y d₂)
     {i : Nat} (hi_ge : d₂.toNat ≤ i) (hi_lt : i < mX - (d₂.toNat - d₁.toNat)) :
-    SoftPath (r3X' (d₂.toNat - d₁.toNat) X) (r3Y' (d₂.toNat - d₁.toNat) Y)
+    SoftOverlapPath (r3X' (d₂.toNat - d₁.toNat) X) (r3Y' (d₂.toNat - d₁.toNat) Y)
       (.inl ⟨i, hi_lt⟩) (.inl ⟨i - (d₂.toNat - d₁.toNat), by omega⟩) := by
   have hpf := r3_Y_prefix_eq hmYX hd1_M hd12 hfc1 hfc2 (j := i - d₂.toNat) (by omega)
-  exact (SoftPath.single (Or.inr (Or.inr ⟨⟨i, hi_lt⟩, ⟨i - d₂.toNat, hpf.1⟩, d₂,
+  exact (SoftOverlapPath.single (Or.inr (Or.inr ⟨⟨i, hi_lt⟩, ⟨i - d₂.toNat, hpf.1⟩, d₂,
       r3_sim_fmc_R_same hmYX hd1_M hd12 hfc1 hfc2 (by omega) hfc2, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩))).step
     (Or.inr (Or.inr ⟨⟨i - (d₂.toNat - d₁.toNat), by omega⟩, ⟨i - d₂.toNat, hpf.1⟩, d₁,
       r3_sim_fmc_R_same hmYX hd1_M hd12 hfc1 hfc2 (Int.le_refl d₁) hfc1, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩))
 
-private theorem r3_sim_bridge_Y {mX mY q : Nat} {X : PWord mX q} {Y : PWord mY q}
+private theorem r3_sim_bridge_Y {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     (hmYX : mY ≤ mX) {d₁ d₂ : Int} (hd1_M : (mX : Int) - mY < d₁) (hd12 : d₁ < d₂)
-    (hfc1 : FullMatchCross X Y d₁) (hfc2 : FullMatchCross X Y d₂)
+    (hfc1 : CrossOverlap X Y d₁) (hfc2 : CrossOverlap X Y d₂)
     {j : Nat} (hj_ge : d₂.toNat - d₁.toNat ≤ j) (hj_lt : j < mX - d₂.toNat)
     (hj_sub : j < mY - (d₂.toNat - d₁.toNat)) :
-    SoftPath (r3X' (d₂.toNat - d₁.toNat) X) (r3Y' (d₂.toNat - d₁.toNat) Y)
+    SoftOverlapPath (r3X' (d₂.toNat - d₁.toNat) X) (r3Y' (d₂.toNat - d₁.toNat) Y)
       (.inr ⟨j, hj_sub⟩) (.inr ⟨j - (d₂.toNat - d₁.toNat), by omega⟩) := by
   have hx_lt : j + d₁.toNat < mX - (d₂.toNat - d₁.toNat) := by omega
-  exact (SoftPath.single (Or.inr (Or.inr ⟨⟨j + d₁.toNat, hx_lt⟩, ⟨j, hj_sub⟩, d₁,
+  exact (SoftOverlapPath.single (Or.inr (Or.inr ⟨⟨j + d₁.toNat, hx_lt⟩, ⟨j, hj_sub⟩, d₁,
       r3_sim_fmc_R_same hmYX hd1_M hd12 hfc1 hfc2 (Int.le_refl d₁) hfc1, by dsimp; omega, Or.inr ⟨rfl, rfl⟩⟩))).step
     (Or.inr (Or.inr ⟨⟨j + d₁.toNat, hx_lt⟩, ⟨j - (d₂.toNat - d₁.toNat), by omega⟩, d₂,
       r3_sim_fmc_R_same hmYX hd1_M hd12 hfc1 hfc2 (by omega) hfc2, by dsimp; omega, Or.inl ⟨rfl, rfl⟩⟩))
 
 private def R3SimProp {mX mY : Nat} (d1N d2N : Nat) (hremY : mX - d2N ≤ mY - (d2N - d1N))
-    (P : VSlot (mX - (d2N - d1N)) (mY - (d2N - d1N)) → Prop) : VSlot mX mY → Prop
+    (P : PairPos (mX - (d2N - d1N)) (mY - (d2N - d1N)) → Prop) : PairPos mX mY → Prop
   | .inl i =>
     (∀ (hi1 : i.val < mX - (d2N - d1N)), P (.inl ⟨i.val, hi1⟩)) ∧
     (∀ (hi2 : d2N ≤ i.val), P (.inl ⟨i.val - (d2N - d1N), by omega⟩))
@@ -373,20 +373,20 @@ private def R3SimProp {mX mY : Nat} (d1N d2N : Nat) (hremY : mX - d2N ≤ mY - (
     (∀ (hj1 : j.val < mX - d2N), P (.inr ⟨j.val, by omega⟩)) ∧
     (∀ (hj2 : d2N - d1N ≤ j.val), P (.inr ⟨j.val - (d2N - d1N), by omega⟩))
 
-private theorem r3_sim_step_prop {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
+private theorem r3_sim_step_prop {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     {c₀ c₁ c₂ c₃ : Fin q}
-    (hinv : RectTwoSidedInv X Y dstar c₀ c₁ c₂ c₃) (hmYX : mY ≤ mX)
+    (hinv : TwoSidedInv X Y dstar c₀ c₁ c₂ c₃) (hmYX : mY ≤ mX)
     {d₁ d₂ : Int} (hd1_M : (mX : Int) - mY < d₁) (hd12 : d₁ < d₂)
-    (hd1star : StarCrossShift X Y d₁) (hd2star : StarCrossShift X Y d₂)
-    (hno_mid : ∀ d : Int, 0 ≤ d → d ≤ (mX : Int) - mY → ¬ StarCrossShift X Y d)
-    (hno_lt : ∀ d : Int, (mX : Int) - mY < d → d < d₁ → ¬ StarCrossShift X Y d)
-    (hno_bet : ∀ d : Int, d₁ < d → d < d₂ → ¬ StarCrossShift X Y d)
-    (hp_bnd : ∀ p : Nat, 0 < p → FullMatch1 X p → d₂ < (p : Int))
-    (hpY_bnd : ∀ p : Nat, 0 < p → FullMatch1 Y p → mY - (mX - d₂.toNat) ≤ p)
+    (hd1star : TargetCrossShift X Y d₁) (hd2star : TargetCrossShift X Y d₂)
+    (hno_mid : ∀ d : Int, 0 ≤ d → d ≤ (mX : Int) - mY → ¬ TargetCrossShift X Y d)
+    (hno_lt : ∀ d : Int, (mX : Int) - mY < d → d < d₁ → ¬ TargetCrossShift X Y d)
+    (hno_bet : ∀ d : Int, d₁ < d → d < d₂ → ¬ TargetCrossShift X Y d)
+    (hp_bnd : ∀ p : Nat, 0 < p → SelfOverlap X p → d₂ < (p : Int))
+    (hpY_bnd : ∀ p : Nat, 0 < p → SelfOverlap Y p → mY - (mX - d₂.toNat) ≤ p)
     (hremY : mX - d₂.toNat ≤ mY - (d₂.toNat - d₁.toNat))
-    (P : VSlot (mX - (d₂.toNat - d₁.toNat)) (mY - (d₂.toNat - d₁.toNat)) → Prop)
-    (hP : ∀ {u v}, P u → SoftEdge (r3X' (d₂.toNat - d₁.toNat) X) (r3Y' (d₂.toNat - d₁.toNat) Y) u v → P v)
-    {a b : VSlot mX mY} (hedge : FullMatchEdge X Y a b)
+    (P : PairPos (mX - (d₂.toNat - d₁.toNat)) (mY - (d₂.toNat - d₁.toNat)) → Prop)
+    (hP : ∀ {u v}, P u → SoftOverlapEdge (r3X' (d₂.toNat - d₁.toNat) X) (r3Y' (d₂.toNat - d₁.toNat) Y) u v → P v)
+    {a b : PairPos mX mY} (hedge : OverlapEdge X Y a b)
     (iha : R3SimProp d₁.toNat d₂.toNat hremY P a) :
     R3SimProp d₁.toNat d₂.toNat hremY P b := by
   let d1N := d₁.toNat
@@ -477,44 +477,44 @@ private theorem r3_sim_step_prop {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWo
                 exact ⟨fun hi_bnd => (r3_sim_bridge_X hmYX hd1_M hd12 hd1star.1 hd2star.1 hi_ge hi_bnd).symm.elim hP hrR,
                   fun _ => hrR⟩
 
-theorem r3_sim_reach2_transfer {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
+theorem r3_sim_reach2_transfer {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     {c₀ c₁ c₂ c₃ : Fin q}
-    (hinv : RectTwoSidedInv X Y dstar c₀ c₁ c₂ c₃) (hmYX : mY ≤ mX)
+    (hinv : TwoSidedInv X Y dstar c₀ c₁ c₂ c₃) (hmYX : mY ≤ mX)
     {d₁ d₂ : Int} (hd1_M : (mX : Int) - mY < d₁) (hd12 : d₁ < d₂)
-    (hd1star : StarCrossShift X Y d₁) (hd2star : StarCrossShift X Y d₂)
-    (hno_mid : ∀ d : Int, 0 ≤ d → d ≤ (mX : Int) - mY → ¬ StarCrossShift X Y d)
-    (hno_lt : ∀ d : Int, (mX : Int) - mY < d → d < d₁ → ¬ StarCrossShift X Y d)
-    (hno_bet : ∀ d : Int, d₁ < d → d < d₂ → ¬ StarCrossShift X Y d)
-    (hp_bnd : ∀ p : Nat, 0 < p → FullMatch1 X p → d₂ < (p : Int))
-    (hpY_bnd : ∀ p : Nat, 0 < p → FullMatch1 Y p → mY - (mX - d₂.toNat) ≤ p)
-    {u : VSlot (mX - (d₂.toNat - d₁.toNat)) (mY - (d₂.toNat - d₁.toNat))}
-    (hr : Reach2 X Y dstar (match u with
+    (hd1star : TargetCrossShift X Y d₁) (hd2star : TargetCrossShift X Y d₂)
+    (hno_mid : ∀ d : Int, 0 ≤ d → d ≤ (mX : Int) - mY → ¬ TargetCrossShift X Y d)
+    (hno_lt : ∀ d : Int, (mX : Int) - mY < d → d < d₁ → ¬ TargetCrossShift X Y d)
+    (hno_bet : ∀ d : Int, d₁ < d → d < d₂ → ¬ TargetCrossShift X Y d)
+    (hp_bnd : ∀ p : Nat, 0 < p → SelfOverlap X p → d₂ < (p : Int))
+    (hpY_bnd : ∀ p : Nat, 0 < p → SelfOverlap Y p → mY - (mX - d₂.toNat) ≤ p)
+    {u : PairPos (mX - (d₂.toNat - d₁.toNat)) (mY - (d₂.toNat - d₁.toNat))}
+    (hr : ShellReach2 X Y dstar (match u with
       | .inl i => .inl ⟨i.val, by omega⟩
       | .inr j => .inr ⟨j.val + (d₂.toNat - d₁.toNat), by omega⟩)) :
-    SoftReach2 (r3X' (d₂.toNat - d₁.toNat) X) (r3Y' (d₂.toNat - d₁.toNat) Y) dstar u := by
+    SoftShellReach2 (r3X' (d₂.toNat - d₁.toNat) X) (r3Y' (d₂.toNat - d₁.toNat) Y) dstar u := by
   let q0 := d₂.toNat - d₁.toNat
   have hrem := r3_rem_ge hinv.hmin hmYX hd1_M hd12 hd2star
-  have hnq_new : ∀ w : VSlot (mX - q0) (mY - q0), pairAt (r3X' q0 X) (r3Y' q0 Y) w ≠ .qmark := fun w =>
+  have hnq_new : ∀ w : PairPos (mX - q0) (mY - q0), pairAt (r3X' q0 X) (r3Y' q0 Y) w ≠ .hole := fun w =>
     match w with
     | .inl k => hinv.hnq (.inl ⟨k.val, by omega⟩)
     | .inr j => hinv.hnq (.inr ⟨j.val + q0, by omega⟩)
-  have hwalk : ∀ {w : VSlot mX mY}, Reach2 X Y dstar w →
-      R3SimProp d₁.toNat d₂.toNat (by omega) (SoftReach2 (r3X' q0 X) (r3Y' q0 Y) dstar) w := by
+  have hwalk : ∀ {w : PairPos mX mY}, ShellReach2 X Y dstar w →
+      R3SimProp d₁.toNat d₂.toNat (by omega) (SoftShellReach2 (r3X' q0 X) (r3Y' q0 Y) dstar) w := by
     intro w hrw
     induction hrw with
     | shell v _ hud =>
       cases v with
       | inl i =>
-        have hi_lt := i.isLt; dsimp [vslotDist2, slotDist] at hud
-        exact ⟨fun hi1 => .shell (.inl ⟨i.val, hi1⟩) (hnq_new _) (by dsimp [vslotDist2, slotDist]; omega),
-          fun hi2 => .shell (.inl ⟨i.val - q0, by omega⟩) (hnq_new _) (by dsimp [vslotDist2, slotDist]; omega)⟩
+        have hi_lt := i.isLt; dsimp [pairPosDist, posDist] at hud
+        exact ⟨fun hi1 => .shell (.inl ⟨i.val, hi1⟩) (hnq_new _) (by dsimp [pairPosDist, posDist]; omega),
+          fun hi2 => .shell (.inl ⟨i.val - q0, by omega⟩) (hnq_new _) (by dsimp [pairPosDist, posDist]; omega)⟩
       | inr j =>
-        have hj_lt := j.isLt; dsimp [vslotDist2, slotDist] at hud
-        exact ⟨fun hj1 => .shell (.inr ⟨j.val, by omega⟩) (hnq_new _) (by dsimp [vslotDist2, slotDist]; omega),
-          fun hj2 => .shell (.inr ⟨j.val - q0, by omega⟩) (hnq_new _) (by dsimp [vslotDist2, slotDist]; omega)⟩
+        have hj_lt := j.isLt; dsimp [pairPosDist, posDist] at hud
+        exact ⟨fun hj1 => .shell (.inr ⟨j.val, by omega⟩) (hnq_new _) (by dsimp [pairPosDist, posDist]; omega),
+          fun hj2 => .shell (.inr ⟨j.val - q0, by omega⟩) (hnq_new _) (by dsimp [pairPosDist, posDist]; omega)⟩
     | step _ _ _ hedge _ ih =>
       exact r3_sim_step_prop hinv hmYX hd1_M hd12 hd1star hd2star hno_mid hno_lt hno_bet hp_bnd hpY_bnd
-        (by omega) (SoftReach2 (r3X' q0 X) (r3Y' q0 Y) dstar) (softReach2_step_of_softEdge hnq_new) hedge ih
+        (by omega) (SoftShellReach2 (r3X' q0 X) (r3Y' q0 Y) dstar) (softReach2_step_of_softEdge hnq_new) hedge ih
   have hfin := hwalk hr
   cases u with
   | inl i => exact hfin.1 i.isLt
@@ -522,29 +522,29 @@ theorem r3_sim_reach2_transfer {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord
     have hsub := hfin.2 (by dsimp [q0]; omega)
     rwa [← (Fin.ext (by dsimp [q0]; omega) : (⟨j.val + q0 - q0, by omega⟩ : Fin (mY - q0)) = j)]
 
-theorem r3_sim_starConn_transfer {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
+theorem r3_sim_starConn_transfer {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     {c₀ c₁ c₂ c₃ : Fin q}
-    (hinv : RectTwoSidedInv X Y dstar c₀ c₁ c₂ c₃) (hmYX : mY ≤ mX)
+    (hinv : TwoSidedInv X Y dstar c₀ c₁ c₂ c₃) (hmYX : mY ≤ mX)
     {d₁ d₂ : Int} (hd1_M : (mX : Int) - mY < d₁) (hd12 : d₁ < d₂)
-    (hd1star : StarCrossShift X Y d₁) (hd2star : StarCrossShift X Y d₂)
-    (hno_mid : ∀ d : Int, 0 ≤ d → d ≤ (mX : Int) - mY → ¬ StarCrossShift X Y d)
-    (hno_lt : ∀ d : Int, (mX : Int) - mY < d → d < d₁ → ¬ StarCrossShift X Y d)
-    (hno_bet : ∀ d : Int, d₁ < d → d < d₂ → ¬ StarCrossShift X Y d)
-    (hp_bnd : ∀ p : Nat, 0 < p → FullMatch1 X p → d₂ < (p : Int))
-    (hpY_bnd : ∀ p : Nat, 0 < p → FullMatch1 Y p → mY - (mX - d₂.toNat) ≤ p)
-    {u v : VSlot (mX - (d₂.toNat - d₁.toNat)) (mY - (d₂.toNat - d₁.toNat))}
-    (hust : pairAt (r3X' (d₂.toNat - d₁.toNat) X) (r3Y' (d₂.toNat - d₁.toNat) Y) u = .star)
-    (hvst : pairAt (r3X' (d₂.toNat - d₁.toNat) X) (r3Y' (d₂.toNat - d₁.toNat) Y) v = .star) :
-    SoftStarConn (r3X' (d₂.toNat - d₁.toNat) X) (r3Y' (d₂.toNat - d₁.toNat) Y) u v := by
+    (hd1star : TargetCrossShift X Y d₁) (hd2star : TargetCrossShift X Y d₂)
+    (hno_mid : ∀ d : Int, 0 ≤ d → d ≤ (mX : Int) - mY → ¬ TargetCrossShift X Y d)
+    (hno_lt : ∀ d : Int, (mX : Int) - mY < d → d < d₁ → ¬ TargetCrossShift X Y d)
+    (hno_bet : ∀ d : Int, d₁ < d → d < d₂ → ¬ TargetCrossShift X Y d)
+    (hp_bnd : ∀ p : Nat, 0 < p → SelfOverlap X p → d₂ < (p : Int))
+    (hpY_bnd : ∀ p : Nat, 0 < p → SelfOverlap Y p → mY - (mX - d₂.toNat) ≤ p)
+    {u v : PairPos (mX - (d₂.toNat - d₁.toNat)) (mY - (d₂.toNat - d₁.toNat))}
+    (hust : pairAt (r3X' (d₂.toNat - d₁.toNat) X) (r3Y' (d₂.toNat - d₁.toNat) Y) u = .target)
+    (hvst : pairAt (r3X' (d₂.toNat - d₁.toNat) X) (r3Y' (d₂.toNat - d₁.toNat) Y) v = .target) :
+    SoftTargetConn (r3X' (d₂.toNat - d₁.toNat) X) (r3Y' (d₂.toNat - d₁.toNat) Y) u v := by
   let q0 := d₂.toNat - d₁.toNat
   have hrem := r3_rem_ge hinv.hmin hmYX hd1_M hd12 hd2star
-  let lift : VSlot (mX - q0) (mY - q0) → VSlot mX mY
+  let lift : PairPos (mX - q0) (mY - q0) → PairPos mX mY
     | .inl i => .inl ⟨i.val, by omega⟩
     | .inr j => .inr ⟨j.val + q0, by omega⟩
-  have hust' : pairAt X Y (lift u) = .star := by cases u <;> exact hust
-  have hvst' : pairAt X Y (lift v) = .star := by cases v <;> exact hvst
-  let P := SoftStarConn (r3X' q0 X) (r3Y' q0 Y) u
-  have hwalk : ∀ {w : VSlot mX mY}, StarConn X Y (lift u) w → R3SimProp d₁.toNat d₂.toNat (by omega) P w := by
+  have hust' : pairAt X Y (lift u) = .target := by cases u <;> exact hust
+  have hvst' : pairAt X Y (lift v) = .target := by cases v <;> exact hvst
+  let P := SoftTargetConn (r3X' q0 X) (r3Y' q0 Y) u
+  have hwalk : ∀ {w : PairPos mX mY}, TargetConn X Y (lift u) w → R3SimProp d₁.toNat d₂.toNat (by omega) P w := by
     intro w hcw
     induction hcw with
     | refl _ =>
@@ -571,29 +571,29 @@ theorem r3_sim_starConn_transfer {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWo
 
 /-! ### Case 1 / Case 2 Reduction (`r3_case_split`) -/
 
-def R3Case1 {mX mY q : Nat} (X : PWord mX q) (Y : PWord mY q) : Prop :=
+def R3Case1 {mX mY q : Nat} (X : MaskedWord mX q) (Y : MaskedWord mY q) : Prop :=
   ∃ d₁ d₂ : Int,
-    (∀ d : Int, 0 ≤ d → d ≤ (mX : Int) - mY → ¬ StarCrossShift X Y d) ∧
+    (∀ d : Int, 0 ≤ d → d ≤ (mX : Int) - mY → ¬ TargetCrossShift X Y d) ∧
     (mX : Int) - mY < d₁ ∧ d₁ < d₂ ∧
-    StarCrossShift X Y d₁ ∧ StarCrossShift X Y d₂ ∧
-    (∀ d : Int, (mX : Int) - mY < d → d < d₁ → ¬ StarCrossShift X Y d) ∧
-    (∀ d : Int, d₁ < d → d < d₂ → ¬ StarCrossShift X Y d) ∧
-    (∀ p : Nat, 0 < p → FullMatch1 X p → d₂ < (p : Int)) ∧
-    (∀ p : Nat, 0 < p → FullMatch1 Y p → mY - (mX - d₂.toNat) ≤ p)
+    TargetCrossShift X Y d₁ ∧ TargetCrossShift X Y d₂ ∧
+    (∀ d : Int, (mX : Int) - mY < d → d < d₁ → ¬ TargetCrossShift X Y d) ∧
+    (∀ d : Int, d₁ < d → d < d₂ → ¬ TargetCrossShift X Y d) ∧
+    (∀ p : Nat, 0 < p → SelfOverlap X p → d₂ < (p : Int)) ∧
+    (∀ p : Nat, 0 < p → SelfOverlap Y p → mY - (mX - d₂.toNat) ≤ p)
 
 
 
-theorem r3_case_split {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
+theorem r3_case_split {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     {c₀ c₁ c₂ c₃ : Fin q}
-    (hinv : RectTwoSidedInv X Y dstar c₀ c₁ c₂ c₃) (hmYX : mY ≤ mX)
-    (ht : TriggerR3_C2 X Y) :
-    R3Case1 X Y ∨ TriggerR1_CX Y X dstar ∨ R3Case1 X.reverse Y.reverse := by
+    (hinv : TwoSidedInv X Y dstar c₀ c₁ c₂ c₃) (hmYX : mY ≤ mX)
+    (ht : DoubleShiftTrigger X Y) :
+    R3Case1 X Y ∨ SelfPeriodPrefixTrigger Y X dstar ∨ R3Case1 X.reverse Y.reverse := by
   rcases r3_refine_min_pair hmYX ht with
     ⟨hno_mid, d₁, d₂, hd1_M, hd12, hd1star, hd2star, hno_lt, hno_bet, hp_bnd⟩
   have hrem := r3_rem_ge hinv.hmin hmYX hd1_M hd12 hd2star
-  by_cases hC1 : ∀ p : Nat, 0 < p → FullMatch1 Y p → mY - (mX - d₂.toNat) ≤ p
+  by_cases hC1 : ∀ p : Nat, 0 < p → SelfOverlap Y p → mY - (mX - d₂.toNat) ≤ p
   · exact Or.inl ⟨d₁, d₂, hno_mid, hd1_M, hd12, hd1star, hd2star, hno_lt, hno_bet, hp_bnd, hC1⟩
-  · have hp0_ex : ∃ p₀ : Nat, 0 < p₀ ∧ FullMatch1 Y p₀ ∧ p₀ < mY - (mX - d₂.toNat) := by
+  · have hp0_ex : ∃ p₀ : Nat, 0 < p₀ ∧ SelfOverlap Y p₀ ∧ p₀ < mY - (mX - d₂.toNat) := by
       apply Classical.byContradiction
       intro hno
       apply hC1
@@ -605,25 +605,25 @@ theorem r3_case_split {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
     rcases hd2star with ⟨_, i₂, j₂, hij2, _, hj2⟩
     have hi2_lt := i₂.isLt
     have hj2_lt : j₂.val + p₀ < mY := by omega
-    have hminY : ∀ j : Fin mY, Y j = .star → dstar ≤ slotDist mY j := fun j hj => by
-      simpa [vslotDist2] using hinv.hmin.2 (.inr j) hj
+    have hminY : ∀ j : Fin mY, Y j = .target → dstar ≤ posDist mY j := fun j hj => by
+      simpa [pairPosDist] using hinv.hmin.2 (.inr j) hj
     have hp0_ge : dstar + 1 ≤ p₀ := Classical.byContradiction fun hlt =>
       fullMatch1_no_short_period_of_star hminY ⟨j₂, hj2⟩ hp0_pos (by omega) hp0_fm
     have hp0_ub : p₀ ≤ mY - 2 * dstar - 1 := by omega
-    have hp0_sh : StarXXShift Y dstar p₀ := ⟨hp0_ge, hp0_ub, hp0_fm, j₂.val, hj2_lt, hj2⟩
-    rcases exists_min_nat (P := StarXXShift Y dstar) ⟨p₀, hp0_sh⟩ with ⟨pY, hpY_sh, hpY_least⟩
+    have hp0_sh : TargetSelfShiftX Y dstar p₀ := ⟨hp0_ge, hp0_ub, hp0_fm, j₂.val, hj2_lt, hj2⟩
+    rcases exists_min_nat (P := TargetSelfShiftX Y dstar) ⟨p₀, hp0_sh⟩ with ⟨pY, hpY_sh, hpY_least⟩
     have hpY_le : pY ≤ p₀ := hpY_least p₀ hp0_sh
-    have hpY_min : ∀ p : Nat, 0 < p → p < pY → ¬ FullMatch1 Y p := fun p hp_pos hp_lt hfm => by
+    have hpY_min : ∀ p : Nat, 0 < p → p < pY → ¬ SelfOverlap Y p := fun p hp_pos hp_lt hfm => by
       rcases hpY_sh with ⟨_, hpY_ub, _, j₀, hj0_lt, hj0_st⟩
       have hge : dstar + 1 ≤ p := Classical.byContradiction fun hlt =>
         fullMatch1_no_short_period_of_star hminY ⟨⟨j₀, by omega⟩, hj0_st⟩ hp_pos (by omega) hfm
       exact absurd (hpY_least p ⟨hge, by omega, hfm, j₀, by omega, hj0_st⟩) (by omega)
     by_cases hR1 : ∀ d'₁ d'₂ : Int, d'₁ < d'₂ →
-        StarCrossShift Y X d'₁ → StarCrossShift Y X d'₂ →
+        TargetCrossShift Y X d'₁ → TargetCrossShift Y X d'₂ →
         HitsGap mY mX pY d'₁ → HitsGap mY mX pY d'₂ → ¬ SameRegion mY mX d'₁ d'₂
     · exact Or.inr (Or.inl ⟨pY, hpY_sh, hpY_min, hR1⟩)
     · have hex_pair : ∃ d'₁ d'₂ : Int, d'₁ < d'₂ ∧
-          StarCrossShift Y X d'₁ ∧ StarCrossShift Y X d'₂ ∧
+          TargetCrossShift Y X d'₁ ∧ TargetCrossShift Y X d'₂ ∧
           HitsGap mY mX pY d'₁ ∧ HitsGap mY mX pY d'₂ ∧ SameRegion mY mX d'₁ d'₂ := by
         apply Classical.byContradiction
         intro hno
@@ -635,8 +635,8 @@ theorem r3_case_split {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
       rcases hgap2' with ⟨hgap2_L, hgap2_R⟩
       rcases hsame' with ⟨hd1_neg, hd2_neg⟩ | ⟨hd1_0, hd1_M, hd2_0, hd2_M⟩ | ⟨hd1_R, hd2_R⟩
       · exfalso
-        have hsc_n1 : StarCrossShift X Y (-d'₁) := starCrossShift_swap hsc1'
-        have hsc_n2 : StarCrossShift X Y (-d'₂) := starCrossShift_swap hsc2'
+        have hsc_n1 : TargetCrossShift X Y (-d'₁) := starCrossShift_swap hsc1'
+        have hsc_n2 : TargetCrossShift X Y (-d'₂) := starCrossShift_swap hsc2'
         have hn1_lt : -d'₁ < d₂ := by omega
         by_cases heq1 : -d'₁ = d₁
         · have hn2_lt : -d'₂ < d₁ := by omega
@@ -655,23 +655,23 @@ theorem r3_case_split {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
         · have hd1_pos : 0 < d'₁ := by omega
           let d_r1 : Int := (mX : Int) - mY + d'₁
           let d_r2 : Int := (mX : Int) - mY + d'₂
-          have hdr1_sc : StarCrossShift X.reverse Y.reverse d_r1 := by
+          have hdr1_sc : TargetCrossShift X.reverse Y.reverse d_r1 := by
             have h := starCrossShift_reverse (starCrossShift_swap hsc1')
             have heq : (mX : Int) - (mY : Int) - (-d'₁) = d_r1 := by dsimp [d_r1]; omega
             rw [heq] at h; exact h
-          have hdr2_sc : StarCrossShift X.reverse Y.reverse d_r2 := by
+          have hdr2_sc : TargetCrossShift X.reverse Y.reverse d_r2 := by
             have h := starCrossShift_reverse (starCrossShift_swap hsc2')
             have heq : (mX : Int) - (mY : Int) - (-d'₂) = d_r2 := by dsimp [d_r2]; omega
             rw [heq] at h; exact h
           have hno_mid_rev : ∀ d : Int, 0 ≤ d → d ≤ (mX : Int) - mY →
-              ¬ StarCrossShift X.reverse Y.reverse d := by
+              ¬ TargetCrossShift X.reverse Y.reverse d := by
             intro d hd0 hdM hsc
             have heq : (mX : Int) - (mY : Int) - ((mX : Int) - mY - d) = d := by omega
             rw [← heq, starCrossShift_reverse_iff] at hsc
             exact hno_mid ((mX : Int) - mY - d) (by omega) (by omega) hsc
           rcases r3_refine_min_pair_raw (by dsimp [d_r1]; omega) (by dsimp [d_r1, d_r2]; omega)
               hdr1_sc hdr2_sc (fun p hp0 hfm => by
-                have hpb := hp_bnd p hp0 (by simpa [PWord.reverse_reverse] using hfm.reverse)
+                have hpb := hp_bnd p hp0 (by simpa [MaskedWord.reverse_reverse] using hfm.reverse)
                 dsimp [d_r2]; omega) with
             ⟨d₁_r, d₂_r, hd1M_r, hd12_r, hd1s_r, hd2s_r, hno_lt_r, hno_bet_r, hp_bnd_r⟩
           have hd1r_le : d₁_r ≤ d_r1 := by
@@ -689,7 +689,7 @@ theorem r3_case_split {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
           refine Or.inr (Or.inr ⟨d₁_r, d₂_r, hno_mid_rev, hd1M_r, hd12_r, hd1s_r, hd2s_r,
             hno_lt_r, hno_bet_r, hp_bnd_r, ?_⟩)
           intro p hp0 hfm
-          have hfmY : FullMatch1 Y p := by simpa [PWord.reverse_reverse] using hfm.reverse
+          have hfmY : SelfOverlap Y p := by simpa [MaskedWord.reverse_reverse] using hfm.reverse
           have hp_ge_Y : pY ≤ p := by
             by_cases hge : pY ≤ p
             · exact hge
@@ -697,11 +697,11 @@ theorem r3_case_split {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
           dsimp [d_r2] at hd2r_le
           omega
 
-theorem rect_r3_case1_contract {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord mY q}
-    {c₀ c₁ c₂ c₃ : Fin q} (hinv : RectTwoSidedInv X Y dstar c₀ c₁ c₂ c₃)
+theorem double_shift_case1_contract {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
+    {c₀ c₁ c₂ c₃ : Fin q} (hinv : TwoSidedInv X Y dstar c₀ c₁ c₂ c₃)
     (hmYX : mY ≤ mX) (hc1 : R3Case1 X Y) :
-    False ∨ ∃ (mX' mY' : Nat) (X' : PWord mX' q) (Y' : PWord mY' q),
-      mX' + mY' < mX + mY ∧ RectTwoSidedInv X' Y' dstar c₀ c₁ c₂ c₃ := by
+    False ∨ ∃ (mX' mY' : Nat) (X' : MaskedWord mX' q) (Y' : MaskedWord mY' q),
+      mX' + mY' < mX + mY ∧ TwoSidedInv X' Y' dstar c₀ c₁ c₂ c₃ := by
   rcases hc1 with ⟨d₁, d₂, hno_mid, hd1_M, hd12, hd1star, hd2star, hno_lt, hno_bet, hp_bnd, hpY_bnd⟩
   let q0 := d₂.toNat - d₁.toNat
   let X' := r3X' q0 X
@@ -710,32 +710,32 @@ theorem rect_r3_case1_contract {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord
   have hmin := r3_sim_min_new hinv.hmin hmYX hd1_M hd12 hd1star hd2star
   have hd1_pos : (0 : Int) < d₁ := by omega
   rcases hd2star with ⟨hfc2, i₂, j₂, hij2, hi2st, hj2st⟩
-  have hstarX' : ∃ i : Fin (mX - q0), X' i = .star := by
+  have hstarX' : ∃ i : Fin (mX - q0), X' i = .target := by
     have hi_lt := i₂.isLt
     have hsf := r3_X_suffix_eq hmYX hd1_M hd12 hd1star.1 hfc2 (by omega) hi_lt
     refine ⟨⟨i₂.val - q0, hsf.1⟩, ?_⟩
     exact hsf.2.trans hi2st
-  have hstarY' : ∃ j : Fin (mY - q0), Y' j = .star := by
+  have hstarY' : ∃ j : Fin (mY - q0), Y' j = .target := by
     have hi_lt := i₂.isLt
     have hj_rem : j₂.val < mX - d₂.toNat := by omega
     have hpf := r3_Y_prefix_eq hmYX hd1_M hd12 hd1star.1 hfc2 hj_rem
     refine ⟨⟨j₂.val, hpf.1⟩, ?_⟩
     exact hpf.2.trans hj2st
-  have hnq' : ∀ u : VSlot (mX - q0) (mY - q0), pairAt X' Y' u ≠ .qmark := by
+  have hnq' : ∀ u : PairPos (mX - q0) (mY - q0), pairAt X' Y' u ≠ .hole := by
     intro u
     cases u with
     | inl i => exact hinv.hnq (.inl ⟨i.val, by omega⟩)
     | inr j => exact hinv.hnq (.inr ⟨j.val + q0, by omega⟩)
-  have hstarM : ∃ sL sR : VSlot mX mY,
-      pairAt X Y sL = .star ∧ pairAt X Y sR = .star ∧
-      leftLen mX mY sL + rightLen mX mY sR + 1 ≤ mX - d₂.toNat := by
+  have hstarM : ∃ sL sR : PairPos mX mY,
+      pairAt X Y sL = .target ∧ pairAt X Y sR = .target ∧
+      leftSpan mX mY sL + rightSpan mX mY sR + 1 ≤ mX - d₂.toNat := by
     have hi_lt := i₂.isLt; have hj_lt := j₂.isLt
     exact ⟨.inr j₂, .inl i₂, hj2st, hi2st,
-      by dsimp [leftLen, rightLen]; omega⟩
+      by dsimp [leftSpan, rightSpan]; omega⟩
   have hb_reduce : ∀ {c : Fin q},
-      (∀ u : VSlot mX mY, pairAt X Y u = .col c → Reach2 X Y dstar u) →
-      Blocks2 X Y c → Blocks2 X' Y' c :=
-    fun hrc hb => universal_blocks2_transfer (M := mX - d₂.toNat)
+      (∀ u : PairPos mX mY, pairAt X Y u = .col c → ShellReach2 X Y dstar u) →
+      Blocks X Y c → Blocks X' Y' c :=
+    fun hrc hb => universal_blocks_transfer (M := mX - d₂.toNat)
       hinv.hmin hnq' hinv.hsconn
       (by omega) (by omega) (fun _ _ => rfl)
       (fun k hk => by
@@ -746,7 +746,7 @@ theorem rect_r3_case1_contract {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord
       (fun j hj => (r3_Y_prefix_eq hmYX hd1_M hd12 hd1star.1 hfc2 hj).2)
       (fun k hk => by dsimp [Y', r3Y']; congr 1; exact Fin.ext (by dsimp; omega))
       hstarM hrc hb
-  have hsoft : SoftRectInv X' Y' dstar c₀ c₁ c₂ c₃ :=
+  have hsoft : SoftTwoSidedInv X' Y' dstar c₀ c₁ c₂ c₃ :=
     { hd1 := hinv.hd1
       hmX := by omega
       hmY := hmin.2
@@ -773,7 +773,7 @@ theorem rect_r3_case1_contract {mX mY q dstar : Nat} {X : PWord mX q} {Y : PWord
       hb1 := hb_reduce (fun u hu => hinv.hreach u (Or.inr (Or.inl hu))) hinv.hb1
       hb2 := hb_reduce (fun u hu => hinv.hreach u (Or.inr (Or.inr (Or.inl hu)))) hinv.hb2
       hb3 := hb_reduce (fun u hu => hinv.hreach u (Or.inr (Or.inr (Or.inr hu)))) hinv.hb3 }
-  rcases softRectInv_to_inv_or_false hsoft with hfalse | hinv'
+  rcases softTwoSidedInv_to_inv_or_false hsoft with hfalse | hinv'
   · exact Or.inl hfalse
   · exact Or.inr ⟨mX - q0, mY - q0, X', Y', by omega, hinv'⟩
 
