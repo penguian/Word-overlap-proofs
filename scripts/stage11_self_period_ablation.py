@@ -1,25 +1,25 @@
 #!/usr/bin/env python3
 """
-Stage 11 Probe: H3.2 Closure Ablation for `¬ Blocks2 (r1X' pX X) Y 0`.
+Stage 11 Probe: H3.2 Closure Ablation for `¬ Blocks (dropPrefix pX X) Y 0`.
 
-Tests whether `¬ Blocks2 (r1X' pX X) Y 0` (where `r1X' pX X = drop_seg(X, mX - pX, pX)
-== drop_seg(X, 0, pX)` under `FullMatch1 X pX`) is already absurd under an ablated
-subset of `RectTwoSidedInv`, across three scenarios from `TwoSidedMultiR1.lean`:
+Tests whether `¬ Blocks (dropPrefix pX X) Y 0` (where `dropPrefix pX X = delete_factor(X, mX - pX, pX)
+== delete_factor(X, 0, pX)` under `SelfOverlap X pX`) is already absurd under an ablated
+subset of `TwoSidedInv`, across three scenarios from `MultiTargetSelfPeriod.lean`:
 
-  (A) General `r1_e1e2_blocks2_absurd`:
-      `HasMinStarDist2 dstar`, `mY ≤ mX`, minimal `StarXXShift X dstar pX`
+  (A) General `r1_e1e2_blocks_absurd`:
+      `HasMinTargetDist dstar`, `mY ≤ mX`, minimal `TargetSelfOverlap X dstar pX`
       (`mX - pX < pX`, `2*dstar+1 ≤ mX - pX`), `hgap_uniq`, minimal
-      `StarYYShift Y dstar q0`, `mX - pX < mY - q0`.
-  (B) Caller 1 (`r1_hno_k_c3_contract` / `r1_blocksCross_neg_contract`):
-      (A) + `mX - pX < q0`, `BlocksCross X Y 0 delta` (`delta < 0`) with gap witness
-      and `honly` (`mX - pX ≤ x' < pX`), and `FullMatchCross X Y dL` (`dL < delta`).
+      `TargetSelfOverlap Y dstar q0`, `mX - pX < mY - q0`.
+  (B) Caller 1 (`r1_hno_k_c3_contract` / `r1_crossBlocks_neg_contract`):
+      (A) + `mX - pX < q0`, `CrossBlocks X Y 0 delta` (`delta < 0`) with gap witness
+      and `honly` (`mX - pX ≤ x' < pX`), and `CrossOverlap X Y dL` (`dL < delta`).
   (C) Callers 2 & 3 (`r1_both_gap_dv_lt_s_contract` / `r1_both_gap_rem_lt_mus_contract`):
-      (A) + `Blocks1 X 0 s` with both-gap witness (`mX - pX ≤ u`, `u + s < pX`,
+      (A) + `SelfBlocks X 0 s` with both-gap witness (`mX - pX ≤ u`, `u + s < pX`,
       `X[u] = *`, `X[u + s] = 0`, and `hboth` restricting witnesses to the gap),
-      `d_u < 0 < mX - mY < d_v`, `StarCrossShift` + `HitsGap` for both `d_u, d_v`,
+      `d_u < 0 < mX - mY < d_v`, `TargetCrossOverlap` + `HitsGap` for both `d_u, d_v`,
       `0 ≤ u - d_u < mY`, `0 ≤ u + s - d_v < mY`, `pX ≤ d_v - d_u`, `mY ≤ u + s - d_u`.
 
-Uses EXACT cutset-based CEGAR for `hreach` (`Reach2`) and `hsconn` (`StarConn`) —
+Uses EXACT cutset-based CEGAR for `hreach` (`ShellReach2`) and `hsconn` (`TargetConn`) —
 no BFS depth cap — so every UNSAT is mathematically exact for the tested `(mX, mY, pX, q0)`
 and every SAT model is independently verified in pure Python.
 
@@ -37,29 +37,34 @@ import argparse
 import sys
 import time
 from dataclasses import dataclass
-from typing import Callable
+from pathlib import Path
 
 from pysat.formula import CNF, IDPool
 from pysat.solvers import Cadical195
 
-from stage11_probe_triggers import (
-    STAR,
-    drop_seg,
+HERE = Path(__file__).resolve().parent
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+
+from sat_timeout import CancellableCegarWorker  # noqa: E402
+from stage11_multi_target_triggers import (  # noqa: E402
+    TARGET,
+    blocks,
+    delete_factor,
     fmt_word,
     hits_gap,
+    pos_dist,
     same_region,
-    slot_dist,
-    star_xx_shift,
-    full_match1,
-    blocks2,
+    self_overlap,
+    target_self_overlap,
 )
 
 
 # ---------------------------------------------------------------------------
-# Exact pure-Python verifiers matching TwoSidedMultiDefs.lean & VisibilityDefs.lean
+# Exact pure-Python verifiers matching MultiTargetDefs.lean & MaskedWordDefs.lean
 # ---------------------------------------------------------------------------
 
-def full_match_cross_exact(X: tuple[int, ...], Y: tuple[int, ...], d: int) -> bool:
+def cross_overlap_exact(X: tuple[int, ...], Y: tuple[int, ...], d: int) -> bool:
     mX, mY = len(X), len(Y)
     if mX == mY and d == 0:
         return False
@@ -68,16 +73,16 @@ def full_match_cross_exact(X: tuple[int, ...], Y: tuple[int, ...], d: int) -> bo
     return lo < hi and all(X[i] == Y[i - d] for i in range(lo, hi))
 
 
-def star_cross_shift_exact(X: tuple[int, ...], Y: tuple[int, ...], d: int) -> bool:
-    if not full_match_cross_exact(X, Y, d):
+def target_cross_overlap_exact(X: tuple[int, ...], Y: tuple[int, ...], d: int) -> bool:
+    if not cross_overlap_exact(X, Y, d):
         return False
     mX, mY = len(X), len(Y)
     lo = max(0, d)
     hi = min(mX, mY + d)
-    return any(X[i] == STAR and Y[i - d] == STAR for i in range(lo, hi))
+    return any(X[i] == TARGET and Y[i - d] == TARGET for i in range(lo, hi))
 
 
-def blocks1(W: tuple[int, ...], c: int, s: int) -> bool:
+def self_blocks(W: tuple[int, ...], c: int, s: int) -> bool:
     m = len(W)
     if not (0 < s < m):
         return False
@@ -86,14 +91,14 @@ def blocks1(W: tuple[int, ...], c: int, s: int) -> bool:
         a, b = W[j], W[j + s]
         if a == b:
             continue
-        if (a == STAR and b == c) or (a == c and b == STAR):
+        if (a == TARGET and b == c) or (a == c and b == TARGET):
             hit = True
         else:
             return False
     return hit
 
 
-def blocks_cross(X: tuple[int, ...], Y: tuple[int, ...], c: int, d: int) -> bool:
+def cross_blocks(X: tuple[int, ...], Y: tuple[int, ...], c: int, d: int) -> bool:
     mX, mY = len(X), len(Y)
     lo, hi = max(0, d), min(mX, mY + d)
     if lo >= hi:
@@ -103,7 +108,7 @@ def blocks_cross(X: tuple[int, ...], Y: tuple[int, ...], c: int, d: int) -> bool
         a, b = X[i], Y[i - d]
         if a == b:
             continue
-        if (a == STAR and b == c) or (a == c and b == STAR):
+        if (a == TARGET and b == c) or (a == c and b == TARGET):
             hit = True
         else:
             return False
@@ -115,17 +120,17 @@ def build_adj(X: tuple[int, ...], Y: tuple[int, ...]) -> list[set[int]]:
     N = mX + mY
     adj: list[set[int]] = [set() for _ in range(N)]
     for p in range(1, mX):
-        if full_match1(X, p):
+        if self_overlap(X, p):
             for j in range(mX - p):
                 adj[j].add(j + p)
                 adj[j + p].add(j)
     for p in range(1, mY):
-        if full_match1(Y, p):
+        if self_overlap(Y, p):
             for j in range(mY - p):
                 adj[mX + j].add(mX + j + p)
                 adj[mX + j + p].add(mX + j)
     for d in range(-(mY - 1), mX):
-        if full_match_cross_exact(X, Y, d):
+        if cross_overlap_exact(X, Y, d):
             lo, hi = max(0, d), min(mX, mY + d)
             for i in range(lo, hi):
                 u, v = i, mX + (i - d)
@@ -171,34 +176,34 @@ def verify_base_inv(
         return False, "dims"
     if mX == mY and X == Y:
         return False, "eq_sq"
-    SX = [i for i, v in enumerate(X) if v == STAR]
-    SY = [j for j, v in enumerate(Y) if v == STAR]
+    SX = [i for i, v in enumerate(X) if v == TARGET]
+    SY = [j for j, v in enumerate(Y) if v == TARGET]
     if not SX or not SY:
         return False, "not_two_sided"
-    min_d = min([slot_dist(mX, i) for i in SX] + [slot_dist(mY, j) for j in SY])
+    min_d = min([pos_dist(mX, i) for i in SX] + [pos_dist(mY, j) for j in SY])
     if min_d != dstar:
         return False, f"dstar={min_d}"
     for c in blocked_cols:
-        if not blocks2(X, Y, c):
-            return False, f"Blocks2({c})"
+        if not blocks(X, Y, c):
+            return False, f"Blocks({c})"
     if reach_cols or use_sconn:
         adj = build_adj(X, Y)
         if use_sconn:
-            S_nodes = SX + [mX + j for j in SY]
-            if not set(S_nodes).issubset(comp_of(adj, S_nodes[0])):
-                return False, "StarConn"
+            target_nodes = SX + [mX + j for j in SY]
+            if not set(target_nodes).issubset(comp_of(adj, target_nodes[0])):
+                return False, "TargetConn"
         if reach_cols:
-            shell = [i for i in range(mX) if slot_dist(mX, i) <= dstar] + [
-                mX + j for j in range(mY) if slot_dist(mY, j) <= dstar
+            shell = [i for i in range(mX) if pos_dist(mX, i) <= dstar] + [
+                mX + j for j in range(mY) if pos_dist(mY, j) <= dstar
             ]
             rs = reachable_set(adj, shell)
             rset = set(reach_cols)
             for i in range(mX):
                 if X[i] in rset and i not in rs:
-                    return False, "Reach2"
+                    return False, "ShellReach2"
             for j in range(mY):
                 if Y[j] in rset and (mX + j) not in rs:
-                    return False, "Reach2"
+                    return False, "ShellReach2"
     return True, "ok"
 
 
@@ -207,17 +212,17 @@ def verify_scenario_A(X, Y, dstar, pX, q0) -> tuple[bool, str]:
     rem = mX - pX
     if not (mY <= mX and 2 * dstar + 1 <= rem and rem < pX and rem < mY - q0):
         return False, "A_bounds"
-    if not star_xx_shift(X, dstar, pX):
+    if not target_self_overlap(X, dstar, pX):
         return False, "A_sxx"
-    if any(full_match1(X, p) for p in range(1, pX)):
+    if any(self_overlap(X, p) for p in range(1, pX)):
         return False, "A_pX_min"
-    if not star_xx_shift(Y, dstar, q0):
+    if not target_self_overlap(Y, dstar, q0):
         return False, "A_syy"
-    if any(full_match1(Y, p) for p in range(1, q0)):
+    if any(self_overlap(Y, p) for p in range(1, q0)):
         return False, "A_q0_min"
     gap_scs = [
         d for d in range(-(mY - 1), mX)
-        if hits_gap(mX, mY, pX, d) and star_cross_shift_exact(X, Y, d)
+        if hits_gap(mX, mY, pX, d) and target_cross_overlap_exact(X, Y, d)
     ]
     for i in range(len(gap_scs)):
         for j in range(i + 1, len(gap_scs)):
@@ -232,7 +237,7 @@ def find_scenario_B_witness(X, Y, pX, q0) -> dict | None:
     if not (rem < q0):
         return None
     for delta in range(-(mY - 1), 0):
-        if not blocks_cross(X, Y, 0, delta):
+        if not cross_blocks(X, Y, 0, delta):
             continue
         lo, hi = max(0, delta), min(mX, mY + delta)
         wits = []
@@ -240,14 +245,14 @@ def find_scenario_B_witness(X, Y, pX, q0) -> dict | None:
         for x in range(lo, hi):
             y = x - delta
             a, b = X[x], Y[y]
-            if (a == STAR and b == 0) or (a == 0 and b == STAR):
+            if (a == TARGET and b == 0) or (a == 0 and b == TARGET):
                 wits.append((x, y))
                 if not (rem <= x < pX):
                     ok_only = False
                     break
         if not ok_only or not wits:
             continue
-        dLs = [dL for dL in range(-(mY - 1), delta) if full_match_cross_exact(X, Y, dL)]
+        dLs = [dL for dL in range(-(mY - 1), delta) if cross_overlap_exact(X, Y, dL)]
         if dLs:
             # Also check stronger r1_hno_k_c3_contract conditions
             x0, j_lo = wits[0]
@@ -264,8 +269,8 @@ def find_scenario_B_witness(X, Y, pX, q0) -> dict | None:
                 and all(X[x] == Y[x + bound] for x in range(x0))
                 and all(
                     Y[k] == Y[k + step]
-                    or (Y[k] == STAR and Y[k + step] == 0)
-                    or (Y[k] == 0 and Y[k + step] == STAR)
+                    or (Y[k] == TARGET and Y[k + step] == 0)
+                    or (Y[k] == 0 and Y[k + step] == TARGET)
                     for k in range(bound, mY - step)
                 )
             )
@@ -283,22 +288,22 @@ def find_scenario_C_witness(X, Y, pX) -> dict | None:
     mX, mY = len(X), len(Y)
     rem = mX - pX
     M = mX - mY
-    scs_neg = [d for d in range(-(mY - 1), 0) if hits_gap(mX, mY, pX, d) and star_cross_shift_exact(X, Y, d)]
-    scs_pos = [d for d in range(M + 1, mX) if hits_gap(mX, mY, pX, d) and star_cross_shift_exact(X, Y, d)]
+    scs_neg = [d for d in range(-(mY - 1), 0) if hits_gap(mX, mY, pX, d) and target_cross_overlap_exact(X, Y, d)]
+    scs_pos = [d for d in range(M + 1, mX) if hits_gap(mX, mY, pX, d) and target_cross_overlap_exact(X, Y, d)]
     if not scs_neg or not scs_pos:
         return None
     for s in range(1, mX):
-        if not blocks1(X, 0, s):
+        if not self_blocks(X, 0, s):
             continue
         ok_both = True
         wits = []
         for u in range(mX - s):
             a, b = X[u], X[u + s]
-            if (a == STAR and b == 0) or (a == 0 and b == STAR):
+            if (a == TARGET and b == 0) or (a == 0 and b == TARGET):
                 if not (rem <= u and u + s < pX):
                     ok_both = False
                     break
-                if a == STAR and b == 0:
+                if a == TARGET and b == 0:
                     wits.append(u)
         if not ok_both or not wits:
             continue
@@ -320,7 +325,7 @@ def find_scenario_C_witness(X, Y, pX) -> dict | None:
                     hmid_only = all(
                         u < d and d + mY <= u + s
                         for d in range(0, M + 1)
-                        if full_match_cross_exact(X, Y, d)
+                        if cross_overlap_exact(X, Y, d)
                     )
                     return {
                         "s": s,
@@ -337,7 +342,7 @@ def find_scenario_C_witness(X, Y, pX) -> dict | None:
 
 
 # ---------------------------------------------------------------------------
-# SAT Encoder with EXACT cutset CEGAR for Reach2 and StarConn
+# SAT Encoder with EXACT cutset CEGAR for ShellReach2 and TargetConn
 # ---------------------------------------------------------------------------
 
 @dataclass(frozen=True)
@@ -358,12 +363,12 @@ LEVELS = [
 ]
 
 
-class RectEncoder:
+class MaskedPairEncoder:
     def __init__(self, mX: int, mY: int, dstar: int, pX: int, q0: int, q: int, cfg: LevelCfg):
         self.mX, self.mY, self.dstar, self.pX, self.q0, self.q, self.cfg = mX, mY, dstar, pX, q0, q, cfg
         self.rem = mX - pX
         self.N = mX + mY
-        self.n_syms = q + 1  # 0..q-1 colours, q = STAR
+        self.n_syms = q + 1  # 0..q-1 colours, q = TARGET
         self.pool = IDPool()
         self.cnf = CNF()
 
@@ -408,7 +413,7 @@ class RectEncoder:
             self.cnf.append([hv, -h2])
         return self.pool.id(key)
 
-    def star_cross_var(self, d: int) -> int:
+    def target_cross_var(self, d: int) -> int:
         key = ("sc", d)
         if key in self.pool.obj2id:
             return self.pool.id(key)
@@ -469,23 +474,23 @@ class RectEncoder:
                 for s2 in range(s1 + 1, n_syms):
                     cnf.append([-self.sym(pos, s1), -self.sym(pos, s2)])
 
-        # HasMinStarDist2
+        # HasMinTargetDist
         for i in range(mX):
-            if slot_dist(mX, i) < dstar:
+            if pos_dist(mX, i) < dstar:
                 cnf.append([-self.sym(i, q)])
         for j in range(mY):
-            if slot_dist(mY, j) < dstar:
+            if pos_dist(mY, j) < dstar:
                 cnf.append([-self.sym(mX + j, q)])
-        at_dstar = [self.sym(i, q) for i in range(mX) if slot_dist(mX, i) == dstar] + [
-            self.sym(mX + j, q) for j in range(mY) if slot_dist(mY, j) == dstar
+        at_dstar = [self.sym(i, q) for i in range(mX) if pos_dist(mX, i) == dstar] + [
+            self.sym(mX + j, q) for j in range(mY) if pos_dist(mY, j) == dstar
         ]
         cnf.append(at_dstar)
 
-        # Two-sided (StarXXShift + hstarY already implies |S| >= 3)
+        # Two-sided (TargetSelfOverlap + htargetY already implies |S| >= 3)
         cnf.append([self.sym(i, q) for i in range(mX)])
         cnf.append([self.sym(mX + j, q) for j in range(mY)])
 
-        # Square inequality
+        # Equal-length inequality
         if mX == mY:
             neq_lits = []
             for i in range(mX):
@@ -495,7 +500,7 @@ class RectEncoder:
                     cnf.append([-diff, -self.sym(i, s), -self.sym(mX + i, s)])
             cnf.append(neq_lits)
 
-        # FullMatch1 X, FullMatch1 Y, FullMatchCross
+        # SelfOverlap X, SelfOverlap Y, CrossOverlap
         for p in range(1, mX):
             v = pool.id(("fmX", p))
             self.fm_x_vars[p] = v
@@ -527,7 +532,7 @@ class RectEncoder:
             cnf.append([-e for e in eqs] + [v])
             self.fm_edges.append((v, [(i, mX + (i - d)) for i in range(lo, hi)]))
 
-        # Blocks2 for blocked colours
+        # Blocks for blocked colours
         for c in self.cfg.blocked_cols:
             ws = []
             for p in range(1, mX):
@@ -540,13 +545,13 @@ class RectEncoder:
             cnf.append(ws)
 
         # Scenario (A) constraints (always included)
-        # Minimal StarXXShift X dstar pX
+        # Minimal TargetSelfOverlap X dstar pX
         cnf.append([self.fm_x_vars[pX]])
         cnf.append([self.sym(i, q) for i in range(mX - pX)])
         for p in range(1, pX):
             cnf.append([-self.fm_x_vars[p]])
 
-        # Minimal StarYYShift Y dstar q0
+        # Minimal TargetSelfOverlap Y dstar q0
         cnf.append([self.fm_y_vars[q0]])
         cnf.append([self.sym(mX + j, q) for j in range(mY - q0)])
         for p in range(1, q0):
@@ -554,21 +559,19 @@ class RectEncoder:
 
         # hgap_uniq
         gap_ds = [d for d in range(-(mY - 1), mX) if hits_gap(mX, mY, pX, d)]
-        sc_vars = {d: self.star_cross_var(d) for d in gap_ds}
+        sc_vars = {d: self.target_cross_var(d) for d in gap_ds}
         for i in range(len(gap_ds)):
             for j in range(i + 1, len(gap_ds)):
                 d1, d2 = gap_ds[i], gap_ds[j]
                 if same_region(mX, mY, d1, d2):
                     cnf.append([-sc_vars[d1], -sc_vars[d2]])
 
-        # Static 1-step pruning for Reach2 (helps CEGAR converge super fast)
+        # Static 1-step pruning for ShellReach2 (helps CEGAR converge super fast)
         shell_set = {
-            i for i in range(mX) if slot_dist(mX, i) <= dstar
+            i for i in range(mX) if pos_dist(mX, i) <= dstar
         } | {
-            mX + j for j in range(mY) if slot_dist(mY, j) <= dstar
+            mX + j for j in range(mY) if pos_dist(mY, j) <= dstar
         }
-        for u in self.cfg.reach_cols:
-            pass
         if self.cfg.reach_cols:
             inc_fms: list[list[int]] = [[] for _ in range(N)]
             for fv, pairs in self.fm_edges:
@@ -582,7 +585,7 @@ class RectEncoder:
                         cnf.append([-self.sym(u, c)] + fms_u)
 
     def add_scenario_B(self) -> None:
-        """Add Scenario (B): BlocksCross X Y 0 delta (delta < 0, honly in gap) + FullMatchCross dL < delta."""
+        """Add Scenario (B): CrossBlocks X Y 0 delta (delta < 0, honly in gap) + CrossOverlap dL < delta."""
         mX, mY, pX, rem, q = self.mX, self.mY, self.pX, self.rem, self.q
         opts = []
         # Need at least one dL < delta, so delta >= -(mY - 2)
@@ -593,7 +596,7 @@ class RectEncoder:
                 continue
             bv = self.pool.id(("scenB", delta))
             all_pairs = [(i, mX + (i - delta)) for i in range(lo, hi)]
-            # bv -> BlocksCross X Y 0 delta
+            # bv -> CrossBlocks X Y 0 delta
             for u, v in all_pairs:
                 self.cnf.append([-bv, self.eq_pos(u, v), self.hit_var(0, u, v)])
             # bv -> witness in gap
@@ -604,14 +607,14 @@ class RectEncoder:
                     u, v = i, mX + (i - delta)
                     self.cnf.append([-bv, -self.sym(u, q), -self.sym(v, 0)])
                     self.cnf.append([-bv, -self.sym(u, 0), -self.sym(v, q)])
-            # bv -> exists dL < delta, FullMatchCross X Y dL
+            # bv -> exists dL < delta, CrossOverlap X Y dL
             dL_vars = [self.fm_c_vars[dL] for dL in range(-(mY - 1), delta)]
             self.cnf.append([-bv] + dL_vars)
             opts.append(bv)
         self.cnf.append(opts)
 
     def add_scenario_C(self) -> None:
-        """Add Scenario (C): Blocks1 X 0 s (both-gap witness + hboth) + d_u < 0 < M < d_v hitting gap."""
+        """Add Scenario (C): SelfBlocks X 0 s (both-gap witness + hboth) + d_u < 0 < M < d_v hitting gap."""
         mX, mY, pX, rem, q = self.mX, self.mY, self.pX, self.rem, self.q
         M = mX - mY
         # Candidate (s, u) with rem <= u, u + s < pX
@@ -640,7 +643,7 @@ class RectEncoder:
                 if not du_dv_pairs:
                     continue
                 sv = self.pool.id(("scenC_su", s, u))
-                # Blocks1 X 0 s
+                # SelfBlocks X 0 s
                 for j in range(mX - s):
                     self.cnf.append([-sv, self.eq_pos(j, j + s), self.hit_var(0, j, j + s)])
                 # X[u] = *, X[u+s] = 0
@@ -651,12 +654,12 @@ class RectEncoder:
                     if not (rem <= j and j + s < pX):
                         self.cnf.append([-sv, -self.sym(j, q), -self.sym(j + s, 0)])
                         self.cnf.append([-sv, -self.sym(j, 0), -self.sym(j + s, q)])
-                # At least one valid (d_u, d_v) pair has both StarCrossShift
+                # At least one valid (d_u, d_v) pair has both TargetCrossOverlap
                 pv_list = []
                 for d_u, d_v in du_dv_pairs:
                     pv = self.pool.id(("scenC_dd", s, u, d_u, d_v))
-                    self.cnf.append([-pv, self.star_cross_var(d_u)])
-                    self.cnf.append([-pv, self.star_cross_var(d_v)])
+                    self.cnf.append([-pv, self.target_cross_var(d_u)])
+                    self.cnf.append([-pv, self.target_cross_var(d_v)])
                     pv_list.append(pv)
                 self.cnf.append([-sv] + pv_list)
                 su_opts.append(sv)
@@ -665,10 +668,10 @@ class RectEncoder:
         else:
             self.cnf.append(su_opts)
 
-    def forbid_blocks2_r1x(self) -> None:
+    def forbid_blocks_r1x(self) -> None:
         rem, mY = self.rem, self.mY
         mX = self.mX
-        # r1X' pX X = X[0..rem-1]
+        # dropPrefix pX X = X[0..rem-1]
         for p in range(1, rem):
             self.forbid_shift_blocks(0, ("r1XX", p), [(j + p, j) for j in range(rem - p)])
         for p in range(1, mY):
@@ -678,12 +681,12 @@ class RectEncoder:
             self.forbid_shift_blocks(0, ("r1XY", d), [(i, mX + (i - d)) for i in range(lo, hi)])
 
     def decode(self, model: list[int]) -> tuple[tuple[int, ...], tuple[int, ...]]:
-        pos_set = {l for l in model if l > 0}
+        pos_set = {lit for lit in model if lit > 0}
         vals = []
         for p in range(self.N):
             for s in range(self.n_syms):
                 if self.sym(p, s) in pos_set:
-                    vals.append(STAR if s == self.q else s)
+                    vals.append(TARGET if s == self.q else s)
                     break
         return tuple(vals[:self.mX]), tuple(vals[self.mX:])
 
@@ -701,8 +704,8 @@ class RectEncoder:
         if any(len(cl) == 0 for cl in self.cnf.clauses):
             return "UNSAT", None, 0
         mX, mY, dstar = self.mX, self.mY, self.dstar
-        shell = [i for i in range(mX) if slot_dist(mX, i) <= dstar] + [
-            mX + j for j in range(mY) if slot_dist(mY, j) <= dstar
+        shell = [i for i in range(mX) if pos_dist(mX, i) <= dstar] + [
+            mX + j for j in range(mY) if pos_dist(mY, j) <= dstar
         ]
         shell_set = set(shell)
         rset = set(self.cfg.reach_cols)
@@ -723,21 +726,21 @@ class RectEncoder:
                 adj = build_adj(X, Y)
                 added = False
 
-                # Check StarConn
+                # Check TargetConn
                 if use_sconn:
-                    stars = [i for i, v in enumerate(X) if v == STAR] + [
-                        mX + j for j, v in enumerate(Y) if v == STAR
+                    targets = [i for i, v in enumerate(X) if v == TARGET] + [
+                        mX + j for j, v in enumerate(Y) if v == TARGET
                     ]
-                    c0 = comp_of(adj, stars[0])
-                    bad_s = [u for u in stars if u not in c0]
-                    if bad_s:
-                        # Add cutset clause for component of stars[0] vs first disconnected star
+                    c0 = comp_of(adj, targets[0])
+                    bad_t = [u for u in targets if u not in c0]
+                    if bad_t:
+                        # Add cutset clause for component of targets[0] vs first disconnected target
                         fms_cut = self.cut_fms(c0)
-                        solver.add_clause([-self.sym(stars[0], self.q), -self.sym(bad_s[0], self.q)] + fms_cut)
+                        solver.add_clause([-self.sym(targets[0], self.q), -self.sym(bad_t[0], self.q)] + fms_cut)
                         cuts += 1
                         added = True
 
-                # Check Reach2
+                # Check ShellReach2
                 if rset:
                     rs = reachable_set(adj, shell)
                     seen_bad_comps: list[set[int]] = []
@@ -757,6 +760,30 @@ class RectEncoder:
 
                 if not added:
                     return "SAT", (X, Y), cuts
+
+
+def _run_cegar_task(
+    scenario: str,
+    cfg: LevelCfg,
+    q: int,
+    dstar: int,
+    mX: int,
+    mY: int,
+    pX: int,
+    q0: int,
+    forbid_r1x: bool,
+    *,
+    deadline: float | None = None,
+) -> tuple[str, tuple[tuple[int, ...], tuple[int, ...]] | None, int]:
+    """Module-level picklable CEGAR entry point executed inside CancellableCegarWorker."""
+    enc = MaskedPairEncoder(mX, mY, dstar, pX, q0, q, cfg)
+    if scenario == "B":
+        enc.add_scenario_B()
+    elif scenario == "C":
+        enc.add_scenario_C()
+    if forbid_r1x:
+        enc.forbid_blocks_r1x()
+    return enc.solve_exact(deadline=deadline)
 
 
 def iter_params(scenario: str, dstar: int, mX_max: int):
@@ -801,78 +828,80 @@ def run_cell(
     sample_base = None
     sample_forced = None
     pairs_done = 0
+    truncated = False
 
-    for (mX, mY, pX, q0) in iter_params(scenario, dstar, mX_max):
-        if time.monotonic() > deadline:
-            break
-        pairs_done += 1
+    with CancellableCegarWorker() as worker:
+        for (mX, mY, pX, q0) in iter_params(scenario, dstar, mX_max):
+            if time.monotonic() > deadline:
+                truncated = True
+                break
+            pairs_done += 1
 
-        # 1. Baseline (without forcing ¬ Blocks2)
-        enc_b = RectEncoder(mX, mY, dstar, pX, q0, q, cfg)
-        if scenario == "B":
-            enc_b.add_scenario_B()
-        elif scenario == "C":
-            enc_b.add_scenario_C()
-        st_b, mod_b, cuts_b = enc_b.solve_exact(deadline=deadline)
-        total_cuts_base += cuts_b
-        if st_b == "SAT":
-            base_sat += 1
-            X, Y = mod_b
-            ok_inv, r_inv = verify_base_inv(X, Y, dstar, cfg.blocked_cols, cfg.reach_cols, cfg.use_sconn)
-            ok_a, r_a = verify_scenario_A(X, Y, dstar, pX, q0)
-            assert ok_inv, f"Base inv verify failed ({scenario} L{cfg.level} q={q}): {r_inv} X={fmt_word(X)} Y={fmt_word(Y)}"
-            assert ok_a, f"Scen A verify failed ({scenario} L{cfg.level} q={q}): {r_a} X={fmt_word(X)} Y={fmt_word(Y)}"
-            if scenario == "B":
-                assert find_scenario_B_witness(X, Y, pX, q0) is not None, f"Scen B verify failed: X={fmt_word(X)} Y={fmt_word(Y)}"
-            elif scenario == "C":
-                assert find_scenario_C_witness(X, Y, pX) is not None, f"Scen C verify failed: X={fmt_word(X)} Y={fmt_word(Y)}"
-            if sample_base is None:
-                sample_base = (mX, mY, pX, q0, fmt_word(X), fmt_word(Y))
-        elif st_b == "UNSAT":
-            base_unsat += 1
-        else:
-            base_to += 1
+            # 1. Baseline (without forcing ¬ Blocks)
+            st_b, mod_b, cuts_b = worker.run_task(
+                _run_cegar_task,
+                (scenario, cfg, q, dstar, mX, mY, pX, q0, False),
+                deadline,
+            )
+            total_cuts_base += cuts_b
+            if st_b == "SAT":
+                base_sat += 1
+                X, Y = mod_b
+                ok_inv, r_inv = verify_base_inv(X, Y, dstar, cfg.blocked_cols, cfg.reach_cols, cfg.use_sconn)
+                ok_a, r_a = verify_scenario_A(X, Y, dstar, pX, q0)
+                assert ok_inv, f"Base inv verify failed ({scenario} L{cfg.level} q={q}): {r_inv} X={fmt_word(X)} Y={fmt_word(Y)}"
+                assert ok_a, f"Scen A verify failed ({scenario} L{cfg.level} q={q}): {r_a} X={fmt_word(X)} Y={fmt_word(Y)}"
+                if scenario == "B":
+                    assert find_scenario_B_witness(X, Y, pX, q0) is not None, f"Scen B verify failed: X={fmt_word(X)} Y={fmt_word(Y)}"
+                elif scenario == "C":
+                    assert find_scenario_C_witness(X, Y, pX) is not None, f"Scen C verify failed: X={fmt_word(X)} Y={fmt_word(Y)}"
+                if sample_base is None:
+                    sample_base = (mX, mY, pX, q0, fmt_word(X), fmt_word(Y))
+            elif st_b == "UNSAT":
+                base_unsat += 1
+            else:
+                base_to += 1
+                truncated = True
 
-        # 2. Forced ¬ Blocks2 (r1X' pX X) Y 0
-        # Optimization: if baseline was UNSAT, forced is trivially UNSAT too.
-        if st_b == "UNSAT":
-            forced_unsat += 1
-            continue
-        if st_b == "TIMEOUT":
-            forced_to += 1
-            continue
+            # 2. Forced ¬ Blocks (dropPrefix pX X) Y 0
+            # Optimization: if baseline was UNSAT, forced is trivially UNSAT too.
+            if st_b == "UNSAT":
+                forced_unsat += 1
+                continue
+            if st_b == "TIMEOUT":
+                forced_to += 1
+                continue
 
-        enc_f = RectEncoder(mX, mY, dstar, pX, q0, q, cfg)
-        if scenario == "B":
-            enc_f.add_scenario_B()
-        elif scenario == "C":
-            enc_f.add_scenario_C()
-        enc_f.forbid_blocks2_r1x()
-        st_f, mod_f, cuts_f = enc_f.solve_exact(deadline=deadline)
-        total_cuts_forced += cuts_f
-        if st_f == "SAT":
-            forced_sat += 1
-            X, Y = mod_f
-            ok_inv, r_inv = verify_base_inv(X, Y, dstar, cfg.blocked_cols, cfg.reach_cols, cfg.use_sconn)
-            ok_a, r_a = verify_scenario_A(X, Y, dstar, pX, q0)
-            assert ok_inv, f"Forced inv verify failed: {r_inv}"
-            assert ok_a, f"Forced scen A verify failed: {r_a}"
-            Xp = drop_seg(X, mX - pX, pX)
-            assert Xp == drop_seg(X, 0, pX)
-            assert not blocks2(Xp, Y, 0), f"Forced ¬Blocks2 verify failed! X={fmt_word(X)} Y={fmt_word(Y)} pX={pX}"
-            extra = None
-            if scenario == "B":
-                extra = find_scenario_B_witness(X, Y, pX, q0)
-                assert extra is not None
-            elif scenario == "C":
-                extra = find_scenario_C_witness(X, Y, pX)
-                assert extra is not None
-            if sample_forced is None:
-                sample_forced = (mX, mY, pX, q0, fmt_word(X), fmt_word(Y), extra)
-        elif st_f == "UNSAT":
-            forced_unsat += 1
-        else:
-            forced_to += 1
+            st_f, mod_f, cuts_f = worker.run_task(
+                _run_cegar_task,
+                (scenario, cfg, q, dstar, mX, mY, pX, q0, True),
+                deadline,
+            )
+            total_cuts_forced += cuts_f
+            if st_f == "SAT":
+                forced_sat += 1
+                X, Y = mod_f
+                ok_inv, r_inv = verify_base_inv(X, Y, dstar, cfg.blocked_cols, cfg.reach_cols, cfg.use_sconn)
+                ok_a, r_a = verify_scenario_A(X, Y, dstar, pX, q0)
+                assert ok_inv, f"Forced inv verify failed: {r_inv}"
+                assert ok_a, f"Forced scen A verify failed: {r_a}"
+                Xp = delete_factor(X, mX - pX, pX)
+                assert Xp == delete_factor(X, 0, pX)
+                assert not blocks(Xp, Y, 0), f"Forced ¬Blocks verify failed! X={fmt_word(X)} Y={fmt_word(Y)} pX={pX}"
+                extra = None
+                if scenario == "B":
+                    extra = find_scenario_B_witness(X, Y, pX, q0)
+                    assert extra is not None
+                elif scenario == "C":
+                    extra = find_scenario_C_witness(X, Y, pX)
+                    assert extra is not None
+                if sample_forced is None:
+                    sample_forced = (mX, mY, pX, q0, fmt_word(X), fmt_word(Y), extra)
+            elif st_f == "UNSAT":
+                forced_unsat += 1
+            else:
+                forced_to += 1
+                truncated = True
 
     dt = time.monotonic() - t0
     return {
@@ -882,6 +911,7 @@ def run_cell(
         "dstar": dstar,
         "mX_max": mX_max,
         "pairs_done": pairs_done,
+        "truncated": truncated,
         "base_sat": base_sat,
         "base_unsat": base_unsat,
         "base_to": base_to,
@@ -911,7 +941,7 @@ def main():
     cfgs = [c for c in LEVELS if c.level in level_ids]
 
     print(f"=== Stage 11 H3.2 Closure Ablation (dstar={args.dstar}, mX_max={args.mX_max}, L4 mX_max={args.mX_max_l4}) ===")
-    print("Exact CEGAR cutsets for Reach2/StarConn (no BFS depth cap); all SAT models verified in pure Python.\n")
+    print("Exact CEGAR cutsets for ShellReach2/TargetConn (no BFS depth cap); all SAT models verified in pure Python.\n")
     hdr = f"{'Scen':>4} {'Lvl':>3} {'q':>2} {'mX<=':>4} {'pairs':>5} | {'base_SAT':>8} {'base_UNS':>8} {'b_TO':>4} | {'frc_SAT':>7} {'frc_UNS':>7} {'f_TO':>4} | {'time':>6} {'cuts(b/f)':>10}"
     print(hdr)
     print("-" * len(hdr))
@@ -933,16 +963,21 @@ def main():
                 )
 
     print(f"\nTotal elapsed: {time.monotonic() - t_all:.2f}s\n")
-    print("=== Explicit Counterexamples (SAT with ¬ Blocks2 (r1X' pX X) Y 0) ===")
+    print("=== Explicit Counterexamples (SAT with ¬ Blocks (dropPrefix pX X) Y 0) ===")
     for r in results:
         if r["sample_forced"] is not None:
             mX, mY, pX, q0, Xs, Ys, extra = r["sample_forced"]
             print(
                 f"[{r['scenario']} L{r['level']} q={r['q']}] d*={r['dstar']} mX={mX} mY={mY} pX={pX} q0={q0} "
-                f"X={Xs} Y={Ys} r1X'={Xs[:mX-pX]}"
+                f"X={Xs} Y={Ys} dropPrefix={Xs[:mX-pX]}"
                 + (f" witness={extra}" if extra is not None else "")
             )
-        elif r["base_sat"] > 0 and r["forced_sat"] == 0 and r["forced_to"] == 0:
+        elif r["truncated"] or r["base_to"] > 0 or r["forced_to"] > 0:
+            print(
+                f"[{r['scenario']} L{r['level']} q={r['q']}] INCOMPLETE "
+                f"(timed out; pairs_done={r['pairs_done']}, b_TO={r['base_to']}, f_TO={r['forced_to']})"
+            )
+        elif r["base_sat"] > 0 and r["forced_sat"] == 0:
             print(
                 f"[{r['scenario']} L{r['level']} q={r['q']}] NON-VACUOUS UNSAT! "
                 f"(base_sat={r['base_sat']} across {r['pairs_done']} param tuples; sample base={r['sample_base']})"

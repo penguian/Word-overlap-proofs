@@ -3,7 +3,7 @@
 Verification suite for Two-Word Regime 2 (max(mX, mY) > 2*d* + 2) under 2H_min / U_any.
 
 Suites:
-  A. Universal Push Lemmas (arbitrary S, ? allowed outside windows, no F, no visibility):
+  A. Universal Push Lemmas (arbitrary S, ? allowed outside windows, no F, no boundary shell):
      - 3_cross_push: S(d1)[c0], S(d2)[c1], S(d3)[c2] with 1 <= d2-d1, d3-d2 <= d*
      - xx_2cross_push: XX(t)[c0], S(d1)[c1], S(d2)[c2] with 1 <= t, d2-d1 <= d*
      - xx_yy_cross_push: XX(t)[c0], YY(r)[c1], S(d)[c2] with 1 <= t, r <= d*
@@ -17,20 +17,20 @@ Suites:
 
 from __future__ import annotations
 
-from concurrent.futures import ProcessPoolExecutor, as_completed
-import threading
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import time
 from pysat.formula import CNF, IDPool
 from pysat.solvers import Cadical195
 
-from stage4_rect_sat_probes import (
-    analyze_rect_matrix_pure_python,
-    rect_aligned_slots,
-    rect_all_shifts,
-    rect_slot_dist_own,
-    rect_width,
+from sat_timeout import solve_cadical_with_timeout
+from stage4_unequal_len_sat_probes import (
+    analyze_unequal_matrix_pure_python,
+    unequal_aligned_pos,
+    unequal_all_shifts,
+    unequal_pos_dist_own,
+    unequal_width,
 )
-from stage6_visibility_horizon import run_horizon_probe
+from stage6_boundary_shell_horizon import run_horizon_probe
 
 
 def make_cross_pairs(mX: int, mY: int, delta: int) -> list[tuple[int, int]]:
@@ -64,11 +64,14 @@ def run_push_probe(task):
     kind, mX, mY = task
     t0 = time.monotonic()
     q = 3
-    STAR, QMARK, ns = q, q + 1, q + 2
+    STAR, ns = q, q + 2
     N = mX + mY
     vp = IDPool()
     cnf = CNF()
-    val = lambda u, a: vp.id(("val", u, a))
+
+    def val(u: int, a: int) -> int:
+        return vp.id(("val", u, a))
+
     for u in range(N):
         cnf.append([val(u, a) for a in range(ns)])
         for a1 in range(ns):
@@ -81,7 +84,7 @@ def run_push_probe(task):
     for d in range(D_max + 1):
         sl = vp.id(("sle", d))
         star_le[d] = sl
-        us = [val(u, STAR) for u in range(N) if rect_slot_dist_own(u, mX, mY) <= d]
+        us = [val(u, STAR) for u in range(N) if unequal_pos_dist_own(u, mX, mY) <= d]
         for vu in us:
             cnf.append([-vu, sl])
         cnf.append([-sl] + us)
@@ -173,7 +176,7 @@ def run_push_probe(task):
             mdl = set(slv.get_model())
             syms = "012*?"
             vals = [[a for a in range(ns) if val(u, a) in mdl][0] for u in range(N)]
-            ds = min(rect_slot_dist_own(u, mX, mY) for u, v in enumerate(vals) if v == STAR)
+            ds = min(unequal_pos_dist_own(u, mX, mY) for u, v in enumerate(vals) if v == STAR)
             return (kind, mX, mY, "SAT", dt, f"({''.join(syms[v] for v in vals[:mX])}, {''.join(syms[v] for v in vals[mX:])}) d*={ds}")
         return (kind, mX, mY, "UNSAT", dt, "")
 
@@ -186,24 +189,27 @@ def run_fixed_dstar(task):
     N = mX + mY
     vp = IDPool()
     cnf = CNF()
-    val = lambda u, a: vp.id(("val", u, a))
+
+    def val(u: int, a: int) -> int:
+        return vp.id(("val", u, a))
+
     for u in range(N):
         cnf.append([val(u, a) for a in range(ns)])
         for a1 in range(ns):
             for a2 in range(a1 + 1, ns):
                 cnf.append([-val(u, a1), -val(u, a2)])
     for u in range(N):
-        if rect_slot_dist_own(u, mX, mY) < dstar:
+        if unequal_pos_dist_own(u, mX, mY) < dstar:
             cnf.append([-val(u, STAR)])
-    cnf.append([val(u, STAR) for u in range(N) if rect_slot_dist_own(u, mX, mY) == dstar])
+    cnf.append([val(u, STAR) for u in range(N) if unequal_pos_dist_own(u, mX, mY) == dstar])
 
-    shifts = rect_all_shifts(mX, mY, include_yx0=False)
+    shifts = unequal_all_shifts(mX, mY, include_yx0=False)
     for c in range(4):
         wits = []
         for ti, (E, s) in enumerate(shifts):
             if xx_only and E != 0:
                 continue
-            pairs = [rect_aligned_slots(E, s, j, mX, mY) for j in range(rect_width(E, s, mX, mY))]
+            pairs = [unequal_aligned_pos(E, s, j, mX, mY) for j in range(unequal_width(E, s, mX, mY))]
             wits.append(add_blk_pairs(vp, cnf, val, pairs, c, q, ("b", c, ti)))
         cnf.append(wits)
 
@@ -214,7 +220,7 @@ def run_fixed_dstar(task):
         if mX == mY and E == 1 and s == 0:
             cnf.append([-f])
             continue
-        pairs = [rect_aligned_slots(E, s, j, mX, mY) for j in range(rect_width(E, s, mX, mY))]
+        pairs = [unequal_aligned_pos(E, s, j, mX, mY) for j in range(unequal_width(E, s, mX, mY))]
         for u, v in pairs:
             for a in range(ns):
                 cnf.append([-f, -val(u, a), val(v, a)])
@@ -229,7 +235,7 @@ def run_fixed_dstar(task):
                 for ti, (E, s) in enumerate(shifts)
                 if any(
                     (a == u and b == w) or (a == w and b == u)
-                    for a, b in [rect_aligned_slots(E, s, j, mX, mY) for j in range(rect_width(E, s, mX, mY))]
+                    for a, b in [unequal_aligned_pos(E, s, j, mX, mY) for j in range(unequal_width(E, s, mX, mY))]
                 )
             ]
             cnf.append([-fe] + trig)
@@ -241,7 +247,10 @@ def run_fixed_dstar(task):
         for w in range(u):
             cnf.append([-root[u], -val(w, STAR)])
     cnf.append(root)
-    slvl = lambda u, t: vp.id(("slvl", u, t))
+
+    def slvl(u: int, t: int) -> int:
+        return vp.id(("slvl", u, t))
+
     for u in range(N):
         for t in range(1, L_max + 1):
             cnf.append([-slvl(u, t), val(u, STAR)])
@@ -266,12 +275,15 @@ def run_fixed_dstar(task):
 
     anchor = [vp.id(("anc", u)) for u in range(N)]
     for u in range(N):
-        if rect_slot_dist_own(u, mX, mY) <= dstar:
+        if unequal_pos_dist_own(u, mX, mY) <= dstar:
             cnf.append([-anchor[u], -val(u, QMARK)])
             cnf.append([val(u, QMARK), anchor[u]])
         else:
             cnf.append([-anchor[u]])
-    vlvl = lambda u, t: vp.id(("vlvl", u, t))
+
+    def vlvl(u: int, t: int) -> int:
+        return vp.id(("vlvl", u, t))
+
     for u in range(N):
         for t in range(1, L_max + 1):
             cnf.append([-vlvl(u, t), -val(u, QMARK)])
@@ -293,21 +305,16 @@ def run_fixed_dstar(task):
             cnf.append([-pw, -vlvl(w, L_max)])
         cnf.append([val(u, QMARK), anchor[u]] + pls)
 
-    slv = Cadical195(bootstrap_with=cnf.clauses)
-    timer = threading.Timer(timeout_s, slv.interrupt)
-    timer.start()
-    res = slv.solve_limited(expect_interrupt=True)
-    timer.cancel()
+    res, raw_mdl = solve_cadical_with_timeout(cnf.clauses, timeout_s=timeout_s)
     dt = time.monotonic() - t0
     info = ""
-    if res is True:
-        mdl = set(slv.get_model())
+    if res is True and raw_mdl is not None:
+        mdl = set(raw_mdl)
         syms = "0123*?"
         vals = [[a for a in range(ns) if val(u, a) in mdl][0] for u in range(N)]
         ename = ("XX", "XY", "YX", "YY")
         fms = [f"{ename[E]}({s})" for ti, (E, s) in enumerate(shifts) if fm[ti] in mdl]
         info = f"({''.join(syms[v] for v in vals[:mX])}, {''.join(syms[v] for v in vals[mX:])}) F={fms}"
-    slv.delete()
     st = "SAT" if res is True else ("UNSAT" if res is False else "TIMEOUT")
     return (mX, mY, dstar, xx_only, st, dt, info)
 
@@ -325,7 +332,7 @@ def verify_13_7_witness() -> None:
         for s in range(lens[a]):
             wd = min(lens[a] - s, lens[b])
             M_bits[(E, s)] = all(words[a][s + j] == words[b][j] for j in range(wd))
-    real, comps, members, _, mds, _, _ = analyze_rect_matrix_pure_python(mX, mY, M_bits)
+    real, comps, members, _, mds, _, _ = analyze_unequal_matrix_pure_python(mX, mY, M_bits)
     assert real
     stars = [u for u, ch in enumerate(wx + wy) if ch == "*"]
     star_cls = {comps[u] for u in stars}
@@ -404,19 +411,19 @@ def _check_xx_blk(w: str, t: int, c: str) -> bool:
 def verify_push_counterexamples() -> None:
     # 1. Unguarded 3_cross_push fails when S(d2) is non-staggered (contained in X):
     wx1, wy1 = "012**20120**010", "120*201"
-    ds1 = min(rect_slot_dist_own(u, len(wx1), len(wy1)) for u, ch in enumerate(wx1 + wy1) if ch == "*")
+    ds1 = min(unequal_pos_dist_own(u, len(wx1), len(wy1)) for u, ch in enumerate(wx1 + wy1) if ch == "*")
     assert (len(wx1), len(wy1), ds1) == (15, 7, 3)
     assert all(_check_cross_blk(wx1, wy1, d, c) for d, c in [(1, "0"), (4, "1"), (7, "2")])
 
     # 2. Unguarded xx_2cross_push fails when mY < t:
     wx2, wy2 = "0112*1120", "211"
-    ds2 = min(rect_slot_dist_own(u, len(wx2), len(wy2)) for u, ch in enumerate(wx2 + wy2) if ch == "*")
+    ds2 = min(unequal_pos_dist_own(u, len(wx2), len(wy2)) for u, ch in enumerate(wx2 + wy2) if ch == "*")
     assert (len(wx2), len(wy2), ds2) == (9, 3, 4)
     assert _check_xx_blk(wx2, 4, "0") and _check_cross_blk(wx2, wy2, 3, "1") and _check_cross_blk(wx2, wy2, 4, "2")
 
-    # 3. Unguarded xx_yy_cross_push fails when crossWidth < t + r:
+    # 3. Unguarded xx_yy_cross_push fails when overlapWidth < t + r:
     wx3, wy3 = "220122*1220", "0120*2012"
-    ds3 = min(rect_slot_dist_own(u, len(wx3), len(wy3)) for u, ch in enumerate(wx3 + wy3) if ch == "*")
+    ds3 = min(unequal_pos_dist_own(u, len(wx3), len(wy3)) for u, ch in enumerate(wx3 + wy3) if ch == "*")
     assert (len(wx3), len(wy3), ds3) == (11, 9, 4)
     assert _check_xx_blk(wx3, 4, "0") and _check_xx_blk(wy3, 3, "1") and _check_cross_blk(wx3, wy3, -4, "2")
 
@@ -435,7 +442,7 @@ def main() -> None:
         (9, 7), (10, 7), (10, 8), (11, 7), (11, 9),
     ]
 
-    with ProcessPoolExecutor(max_workers=6) as ex:
+    with ThreadPoolExecutor(max_workers=6) as ex:
         # Suite A: Universal Push Lemmas
         push_tasks = (
             [("3_cross_push", mX, mY) for mX, mY in shapes_push]

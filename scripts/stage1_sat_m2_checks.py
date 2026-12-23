@@ -15,7 +15,7 @@ from pysat.solvers import Cadical195, Glucose42
 
 from stage0a_g2_sat import (
     add_min_deg_guard,
-    aligned_slots,
+    aligned_pos,
     analyze_matrix_pure_python,
     encode_g2_base,
 )
@@ -125,7 +125,7 @@ def encode_m2_simplicial(m: int):
 
     shifts = [(1, 0)] + [(E, s) for E in range(4) for s in range(1, m)]
     for ti, (E, s) in enumerate(shifts):
-        seen_pairs = sorted({tuple(sorted(aligned_slots(E, s, j, m))) for j in range(m - s)})
+        seen_pairs = sorted({tuple(sorted(aligned_pos(E, s, j, m))) for j in range(m - s)})
         other_lits = []
         for p_lo, p_hi in seen_pairs:
             # pairIsN1N2 <-> (m_n1(p_lo) /\ m_n2(p_hi)) \/ (m_n2(p_lo) /\ m_n1(p_hi))

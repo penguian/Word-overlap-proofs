@@ -4,7 +4,7 @@ This document defines a single standard vocabulary for `paper/word_overlap_pair_
 
 ## 1. Purpose and Design Principles
 
-The paper and the Lean 4 library drifted apart during simplification. The Lean 4 library now spans 31 files and 21,453 lines, including the root import file `WordOverlapProofs.lean` (30 lines) and 30 modules under `WordOverlapProofs/` (21,423 lines). All Lean 4 modules, the working-draft paper, and active repository documentation conform to the unified vocabulary below.
+The paper and the Lean 4 library drifted apart during simplification. The Lean 4 library now spans 31 files and 21,453 lines, including the root import file `WordOverlapProofs.lean` (30 lines) and 30 modules under `WordOverlapProofs/` (21,423 lines). All Lean 4 modules, the exploratory Python scripts under `scripts/*.py`, the working-draft paper, and active repository documentation conform to the unified vocabulary below (using Python `snake_case` equivalents such as `aligned_pos`, `pos_dist`, `self_overlap`, `cross_overlap`, and `delete_factor`).
 
 Four principles govern every terminological choice in this standard:
 

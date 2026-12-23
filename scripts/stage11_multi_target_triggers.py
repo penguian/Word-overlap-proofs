@@ -2,77 +2,83 @@
 """
 Stage 11 Probe 1: Stage 3 multi-target trigger consolidation feasibility probe.
 
-Encodes `RectTwoSidedInv3` (exact `RectTwoSidedInv` from `TwoSidedMultiDefs.lean`
+Encodes `TwoSidedInv3` (exact `TwoSidedInv` from `MultiTargetDefs.lean`
 with 3 blocked colours `{0, 1, 2}` and alphabet `q = 4` so colour `3` is free/optional,
 making the invariant genuinely satisfiable). Every SAT model is verified in pure Python.
 
 Hypotheses tested across `d* in {1, 2}`, `2*d*+1 <= mY <= mX <= 12`, `2*d*+3 <= mX`:
-  - H3.1: In `TriggerR3_C2` models, does simultaneous deletion `(r3X' q0 X, r3Y' q0 Y)`
-          ever FAIL to preserve `RectTwoSidedInv3` when `Y` has no `StarYYShift` with `pY < q0`?
+  - H3.1: In `DoubleShiftTrigger` models, does simultaneous deletion `(dropPrefix q0 X, dropPrefix q0 Y)`
+          (specifically `(deleteFactor (mX - q0) q0 X, deleteFactor 0 q0 Y)`)
+          ever FAIL to preserve `TwoSidedInv3` when `Y` has no `TargetSelfOverlap` with `pY < q0`?
           (Tests whether `TwoSidedMultiR3Case2` is genuinely needed.)
-  - H3.2: For minimal `StarXXShift X dstar pX` (without the `HitsGap` uniqueness guard
-          of `TriggerR1_CX`), how often does naive prefix drop `dropSeg(0, pX, X)` break
-          `RectTwoSidedInv3`? (Tests whether `HitsGap` uniqueness is essential.)
-  - H3.3: Unified `R2 + R5` single-word `X`-splice `dropSeg(d1, d2 - d1, X)` for adjacent
-          `StarCrossShift`s `0 <= d1 < d2`, `d1 <= mX - mY`, with `FullMatch1 X p -> d2 < p`:
-          does it ALWAYS preserve `RectTwoSidedInv3`?
+  - H3.2: For minimal `TargetSelfOverlap X dstar pX` (without the `HitsGap` uniqueness guard
+          of `SelfPeriodPrefixTrigger`), how often does naive prefix drop `deleteFactor(0, pX, X)` break
+          `TwoSidedInv3`? (Tests whether `HitsGap` uniqueness is essential.)
+  - H3.3: Unified `EmbeddedCrossTrigger` + `StraddlingCrossTrigger` single-word `X`-excision
+          `deleteFactor(d1, d2 - d1, X)` for adjacent `TargetCrossOverlap`s `0 <= d1 < d2`,
+          `d1 <= mX - mY`, with `SelfOverlap X p -> d2 < p`:
+          does it ALWAYS preserve `TwoSidedInv3`?
 """
 
 from __future__ import annotations
 
 import time
+
+from pysat.card import CardEnc, EncType
 from pysat.formula import CNF, IDPool
 from pysat.solvers import Cadical195
 
 
-STAR = -1  # encoded as symbol value `q` in SAT, represented as '*' in strings
+TARGET = -1  # encoded as symbol value `q` in SAT, represented as '*' in strings
 
 
-def slot_dist(m: int, i: int) -> int:
+def pos_dist(m: int, i: int) -> int:
     return min(i, m - 1 - i)
 
 
-def drop_seg(W: tuple[int, ...], cut: int, p: int) -> tuple[int, ...]:
+def delete_factor(W: tuple[int, ...], cut: int, p: int) -> tuple[int, ...]:
     return W[:cut] + W[cut + p:]
 
 
 def fmt_word(W: tuple[int, ...]) -> str:
-    return "".join("*" if c == STAR else str(c) for c in W)
+    return "".join("*" if c == TARGET else str(c) for c in W)
 
 
 # ---------------------------------------------------------------------------
-# Pure-Python verifier matching `TwoSidedMultiDefs.lean` verbatim
+# Pure-Python verifier matching `MultiTargetDefs.lean` & `MaskedWordDefs.lean`
 # ---------------------------------------------------------------------------
 
-def full_match1(W: tuple[int, ...], p: int) -> bool:
+def self_overlap(W: tuple[int, ...], p: int) -> bool:
     m = len(W)
     return 0 < p < m and all(W[i + p] == W[i] for i in range(m - p))
 
 
-def full_match_cross(X: tuple[int, ...], Y: tuple[int, ...], d: int) -> bool:
+def cross_overlap(X: tuple[int, ...], Y: tuple[int, ...], d: int) -> bool:
     mX, mY = len(X), len(Y)
+    if mX == mY and d == 0:
+        return False
     lo = max(0, d)
     hi = min(mX, mY + d)
     return lo < hi and all(X[i] == Y[i - d] for i in range(lo, hi))
 
 
-def star_xx_shift(W: tuple[int, ...], dstar: int, p: int) -> bool:
+def target_self_overlap(W: tuple[int, ...], dstar: int, p: int) -> bool:
     m = len(W)
     return (
         dstar + 1 <= p
         and p <= m - 2 * dstar - 1
-        and full_match1(W, p)
-        and any(W[i] == STAR for i in range(m - p))
+        and self_overlap(W, p)
+        and any(W[i] == TARGET for i in range(m - p))
     )
 
 
-def star_cross_shift(X: tuple[int, ...], Y: tuple[int, ...], d: int) -> bool:
-    if not full_match_cross(X, Y, d):
+def target_cross_overlap(X: tuple[int, ...], Y: tuple[int, ...], d: int) -> bool:
+    if not cross_overlap(X, Y, d):
         return False
     mX, mY = len(X), len(Y)
     lo = max(0, d)
     hi = min(mX, mY + d)
-    return any(X[i] == STAR and Y[i - d] == STAR for i in range(lo, hi))
+    return any(X[i] == TARGET and Y[i - d] == TARGET for i in range(lo, hi))
 
 
 def hits_gap(mX: int, mY: int, pX: int, d: int) -> bool:
@@ -88,7 +94,7 @@ def same_region(mX: int, mY: int, d1: int, d2: int) -> bool:
     )
 
 
-def blocks2(X: tuple[int, ...], Y: tuple[int, ...], c: int) -> bool:
+def blocks(X: tuple[int, ...], Y: tuple[int, ...], c: int) -> bool:
     mX, mY = len(X), len(Y)
     # Same-word XX
     for p in range(1, mX):
@@ -97,7 +103,7 @@ def blocks2(X: tuple[int, ...], Y: tuple[int, ...], c: int) -> bool:
             a, b = X[j + p], X[j]
             if a == b:
                 continue
-            if (a == STAR and b == c) or (a == c and b == STAR):
+            if (a == TARGET and b == c) or (a == c and b == TARGET):
                 hit = True
             else:
                 ok = False
@@ -111,7 +117,7 @@ def blocks2(X: tuple[int, ...], Y: tuple[int, ...], c: int) -> bool:
             a, b = Y[j + p], Y[j]
             if a == b:
                 continue
-            if (a == STAR and b == c) or (a == c and b == STAR):
+            if (a == TARGET and b == c) or (a == c and b == TARGET):
                 hit = True
             else:
                 ok = False
@@ -126,7 +132,7 @@ def blocks2(X: tuple[int, ...], Y: tuple[int, ...], c: int) -> bool:
             a, b = X[i], Y[i - d]
             if a == b:
                 continue
-            if (a == STAR and b == c) or (a == c and b == STAR):
+            if (a == TARGET and b == c) or (a == c and b == TARGET):
                 hit = True
             else:
                 ok = False
@@ -136,7 +142,7 @@ def blocks2(X: tuple[int, ...], Y: tuple[int, ...], c: int) -> bool:
     return False
 
 
-def check_rect_inv(
+def check_two_sided_inv(
     X: tuple[int, ...],
     Y: tuple[int, ...],
     dstar: int,
@@ -147,29 +153,29 @@ def check_rect_inv(
         return False, "len"
     if mX == mY and X == Y:
         return False, "eq_sq"
-    SX = [i for i, v in enumerate(X) if v == STAR]
-    SY = [j for j, v in enumerate(Y) if v == STAR]
+    SX = [i for i, v in enumerate(X) if v == TARGET]
+    SY = [j for j, v in enumerate(Y) if v == TARGET]
     if not SX or not SY:
         return False, "not_two_sided"
-    min_d = min([slot_dist(mX, i) for i in SX] + [slot_dist(mY, j) for j in SY])
+    min_d = min([pos_dist(mX, i) for i in SX] + [pos_dist(mY, j) for j in SY])
     if min_d != dstar:
         return False, f"dstar={min_d}"
 
-    # Build FullMatchEdge graph
+    # Build OverlapEdge graph
     N = mX + mY
     adj: list[set[int]] = [set() for _ in range(N)]
     for p in range(1, mX):
-        if full_match1(X, p):
+        if self_overlap(X, p):
             for j in range(mX - p):
                 adj[j].add(j + p)
                 adj[j + p].add(j)
     for p in range(1, mY):
-        if full_match1(Y, p):
+        if self_overlap(Y, p):
             for j in range(mY - p):
                 adj[mX + j].add(mX + j + p)
                 adj[mX + j + p].add(mX + j)
     for d in range(-(mY - 1), mX):
-        if full_match_cross(X, Y, d):
+        if cross_overlap(X, Y, d):
             lo, hi = max(0, d), min(mX, mY + d)
             for i in range(lo, hi):
                 u, v = i, mX + (i - d)
@@ -187,75 +193,75 @@ def check_rect_inv(
                     stack.append(v)
         return seen
 
-    S_nodes = SX + [mX + j for j in SY]
-    if not set(S_nodes).issubset(reachable([S_nodes[0]])):
-        return False, "StarConn"
+    target_nodes = SX + [mX + j for j in SY]
+    if not set(target_nodes).issubset(reachable([target_nodes[0]])):
+        return False, "TargetConn"
 
-    shell = [i for i in range(mX) if slot_dist(mX, i) <= dstar] + [
-        mX + j for j in range(mY) if slot_dist(mY, j) <= dstar
+    shell = [i for i in range(mX) if pos_dist(mX, i) <= dstar] + [
+        mX + j for j in range(mY) if pos_dist(mY, j) <= dstar
     ]
     r_shell = reachable(shell)
     bset = set(blocked_cols)
     for i in range(mX):
         if X[i] in bset and i not in r_shell:
-            return False, "Reach2"
+            return False, "ShellReach2"
     for j in range(mY):
         if Y[j] in bset and (mX + j) not in r_shell:
-            return False, "Reach2"
+            return False, "ShellReach2"
 
     for c in blocked_cols:
-        if not blocks2(X, Y, c):
-            return False, f"Blocks2({c})"
+        if not blocks(X, Y, c):
+            return False, f"Blocks({c})"
     return True, "ok"
 
 
-def check_trigger_r3_c2(X, Y):
+def check_double_shift_trigger(X, Y):
     mX, mY = len(X), len(Y)
     M = mX - mY
     for d in range(0, M + 1):
-        if star_cross_shift(X, Y, d):
+        if target_cross_overlap(X, Y, d):
             return None
-    cross = [d for d in range(M + 1, mX) if star_cross_shift(X, Y, d)]
+    cross = [d for d in range(M + 1, mX) if target_cross_overlap(X, Y, d)]
     if len(cross) < 2:
         return None
     d1, d2 = cross[0], cross[1]
-    if all(d2 < p for p in range(1, mX) if full_match1(X, p)):
+    if all(d2 < p for p in range(1, mX) if self_overlap(X, p)):
         return (d1, d2)
     return None
 
 
-def check_trigger_r1_raw(X, Y, dstar):
+def check_self_period_trigger_raw(X, Y, dstar):
     mX = len(X)
     for p in range(1, mX):
-        if full_match1(X, p):
-            if star_xx_shift(X, dstar, p):
+        if self_overlap(X, p):
+            if target_self_overlap(X, dstar, p):
                 return p
             return None
     return None
 
 
-def check_trigger_r2_r5(X, Y):
+def check_cross_excision_trigger(X, Y):
     mX, mY = len(X), len(Y)
     M = mX - mY
-    cross = [d for d in range(0, mX) if star_cross_shift(X, Y, d)]
+    cross = [d for d in range(0, mX) if target_cross_overlap(X, Y, d)]
     for k in range(len(cross) - 1):
         d1, d2 = cross[k], cross[k + 1]
         if 0 <= d1 <= M:
-            if all(d2 < p for p in range(1, mX) if full_match1(X, p)):
+            if all(d2 < p for p in range(1, mX) if self_overlap(X, p)):
                 return (d1, d2)
     return None
 
 
 # ---------------------------------------------------------------------------
-# SAT encoder for `RectTwoSidedInv3`
+# SAT encoder for `TwoSidedInv3`
 # ---------------------------------------------------------------------------
 
-def build_rect_cnf(mX: int, mY: int, dstar: int, q: int = 4, blocked_cols=(0, 1, 2)):
-    """Encode `RectTwoSidedInv3` (wildcard-free, `q` colours + `STAR` = `q`)."""
+def build_two_sided_cnf(mX: int, mY: int, dstar: int, q: int = 4, blocked_cols=(0, 1, 2)):
+    """Encode `TwoSidedInv3` (hole-free, `q` colours + `TARGET` = `q`)."""
     pool = IDPool()
     cnf = CNF()
     N = mX + mY
-    n_syms = q + 1  # 0..q-1 colours, q = STAR
+    n_syms = q + 1  # 0..q-1 colours, q = TARGET
 
     def sym(pos: int, s: int) -> int:
         return pool.id(("sym", pos, s))
@@ -276,25 +282,23 @@ def build_rect_cnf(mX: int, mY: int, dstar: int, q: int = 4, blocked_cols=(0, 1,
             for s2 in range(s1 + 1, n_syms):
                 cnf.append([-sym(pos, s1), -sym(pos, s2)])
 
-    # HasMinStarDist2: no star strictly closer than dstar; at least one at dstar
+    # HasMinTargetDist: no target symbol strictly closer than dstar; at least one at dstar
     for i in range(mX):
-        if slot_dist(mX, i) < dstar:
+        if pos_dist(mX, i) < dstar:
             cnf.append([-sym(i, q)])
     for j in range(mY):
-        if slot_dist(mY, j) < dstar:
+        if pos_dist(mY, j) < dstar:
             cnf.append([-sym(mX + j, q)])
-    at_dstar = [sym(i, q) for i in range(mX) if slot_dist(mX, i) == dstar] + [
-        sym(mX + j, q) for j in range(mY) if slot_dist(mY, j) == dstar
+    at_dstar = [sym(i, q) for i in range(mX) if pos_dist(mX, i) == dstar] + [
+        sym(mX + j, q) for j in range(mY) if pos_dist(mY, j) == dstar
     ]
     cnf.append(at_dstar)
 
-    # Two-sided + ThreeStars (|S| >= 3)
+    # Two-sided + MultiTarget (|S| >= 3)
     cnf.append([sym(i, q) for i in range(mX)])
     cnf.append([sym(mX + j, q) for j in range(mY)])
-    # |S| >= 3 via at-least-3 cardinality (simple pairwise negation is tiny here, use CardEnc)
-    from pysat.card import CardEnc, EncType
-    star_vars = [sym(pos, q) for pos in range(N)]
-    cnf.extend(CardEnc.atleast(lits=star_vars, bound=3, vpool=pool, encoding=EncType.seqcounter).clauses)
+    target_vars = [sym(pos, q) for pos in range(N)]
+    cnf.extend(CardEnc.atleast(lits=target_vars, bound=3, vpool=pool, encoding=EncType.seqcounter).clauses)
 
     # If mX == mY: X != Y
     if mX == mY:
@@ -306,7 +310,7 @@ def build_rect_cnf(mX: int, mY: int, dstar: int, q: int = 4, blocked_cols=(0, 1,
                 cnf.append([-diff, -sym(i, s), -sym(mX + i, s)])
         cnf.append(neq_lits)
 
-    # FullMatch1 / FullMatchCross exact definitions
+    # SelfOverlap / CrossOverlap exact definitions
     def eq_pos(u: int, v: int) -> int:
         if u > v:
             u, v = v, u
@@ -314,9 +318,9 @@ def build_rect_cnf(mX: int, mY: int, dstar: int, q: int = 4, blocked_cols=(0, 1,
         if key not in pool.obj2id:
             ev = pool.id(key)
             for s in range(n_syms):
-                cnf.append([-ev, -sym(u, s)] + [sym(v, s)])
+                cnf.append([-ev, -sym(u, s), sym(v, s)])
                 cnf.append([-ev, sym(u, s), -sym(v, s)])
-            # If u == v (same symbol s), then ev must be True:
+            # If u and v carry the same symbol s, then ev must be True:
             for s in range(n_syms):
                 cnf.append([ev, -sym(u, s), -sym(v, s)])
         return pool.id(key)
@@ -335,13 +339,16 @@ def build_rect_cnf(mX: int, mY: int, dstar: int, q: int = 4, blocked_cols=(0, 1,
         cnf.append([-e for e in eqs] + [v])
     for d in range(-(mY - 1), mX):
         v = fm_c(d)
+        if mX == mY and d == 0:
+            cnf.append([-v])
+            continue
         lo, hi = max(0, d), min(mX, mY + d)
         eqs = [eq_pos(i, mX + (i - d)) for i in range(lo, hi)]
         for e in eqs:
             cnf.append([-v, e])
         cnf.append([-e for e in eqs] + [v])
 
-    # Build adjacency flags for edges (u, v) in FullMatchEdge
+    # Build adjacency flags for edges (u, v) in OverlapEdge
     edge_sources: dict[tuple[int, int], list[int]] = {}
     for p in range(1, mX):
         fv = fm_x(p)
@@ -352,6 +359,8 @@ def build_rect_cnf(mX: int, mY: int, dstar: int, q: int = 4, blocked_cols=(0, 1,
         for j in range(mY - p):
             edge_sources.setdefault((mX + j, mX + j + p), []).append(fv)
     for d in range(-(mY - 1), mX):
+        if mX == mY and d == 0:
+            continue
         fv = fm_c(d)
         lo, hi = max(0, d), min(mX, mY + d)
         for i in range(lo, hi):
@@ -372,10 +381,11 @@ def build_rect_cnf(mX: int, mY: int, dstar: int, q: int = 4, blocked_cols=(0, 1,
         adj_list[u].append((v, ev))
         adj_list[v].append((u, ev))
 
-    # Reach2 via layered BFS (depth <= N-1 is overkill; depth <= 6 suffices for small mX,mY<=12, use N-1 just to be exact)
+    # ShellReach2 via bounded layered BFS (depth <= 8); all SAT models are verified
+    # exactly in pure Python by `check_two_sided_inv`.
     max_t = min(N - 1, 8)
-    shell = [i for i in range(mX) if slot_dist(mX, i) <= dstar] + [
-        mX + j for j in range(mY) if slot_dist(mY, j) <= dstar
+    shell = [i for i in range(mX) if pos_dist(mX, i) <= dstar] + [
+        mX + j for j in range(mY) if pos_dist(mY, j) <= dstar
     ]
     shell_set = set(shell)
     r_var = {}
@@ -404,7 +414,7 @@ def build_rect_cnf(mX: int, mY: int, dstar: int, q: int = 4, blocked_cols=(0, 1,
         for c in blocked_cols:
             cnf.append([-sym(u, c), r_var[(u, max_t)]])
 
-    # StarConn via layered BFS from the unique root = first star position
+    # TargetConn via bounded layered BFS from the unique root = first target position
     root = [pool.id(("sroot", u)) for u in range(N)]
     cnf.append(root)
     for u in range(N):
@@ -432,12 +442,11 @@ def build_rect_cnf(mX: int, mY: int, dstar: int, q: int = 4, blocked_cols=(0, 1,
     for u in range(N):
         cnf.append([-sym(u, q), s_var[(u, max_t)]])
 
-    # Blocks2 for each c in blocked_cols
+    # Blocks for each c in blocked_cols
     def encode_shift_blocks(c: int, tag: tuple, pairs: list[tuple[int, int]]) -> int:
         bv = pool.id(("blk", c, tag))
         hit_vars = []
         for u, v in pairs:
-            ok = pool.id(("bok", c, tag, u, v))
             hit = pool.id(("bhit", c, tag, u, v))
             hit_vars.append(hit)
             # hit <-> (u=*, v=c) or (u=c, v=*)
@@ -469,31 +478,34 @@ def build_rect_cnf(mX: int, mY: int, dstar: int, q: int = 4, blocked_cols=(0, 1,
         cnf.append(ws)
 
     def decode(model: list[int]) -> tuple[tuple[int, ...], tuple[int, ...]]:
-        pos_set = set(l for l in model if l > 0)
+        pos_set = {lit for lit in model if lit > 0}
         vals = []
         for p in range(N):
             for s in range(n_syms):
                 if sym(p, s) in pos_set:
-                    vals.append(STAR if s == q else s)
+                    vals.append(TARGET if s == q else s)
                     break
         return tuple(vals[:mX]), tuple(vals[mX:])
 
     def block_clause(X: tuple[int, ...], Y: tuple[int, ...]) -> list[int]:
         cl = []
         for i, v in enumerate(X):
-            cl.append(-sym(i, q if v == STAR else v))
+            cl.append(-sym(i, q if v == TARGET else v))
         for j, v in enumerate(Y):
-            cl.append(-sym(mX + j, q if v == STAR else v))
+            cl.append(-sym(mX + j, q if v == TARGET else v))
         return cl
 
     return cnf, pool, sym, fm_x, fm_y, fm_c, decode, block_clause
 
 
-def add_star_cross_var(cnf, pool, sym, fm_c, mX, mY, q, d):
+def add_target_cross_var(cnf, pool, sym, fm_c, mX, mY, q, d):
     key = ("sc", d)
     if key in pool.obj2id:
         return pool.id(key)
     v = pool.id(key)
+    if mX == mY and d == 0:
+        cnf.append([-v])
+        return v
     lo, hi = max(0, d), min(mX, mY + d)
     cnf.append([-v, fm_c(d)])
     st = []
@@ -509,7 +521,7 @@ def add_star_cross_var(cnf, pool, sym, fm_c, mX, mY, q, d):
     return v
 
 
-def add_star_xx_var(cnf, pool, sym, fm_x, mX, q, dstar, p):
+def add_target_self_var(cnf, pool, sym, fm_x, mX, q, dstar, p):
     key = ("sxx", p)
     if key in pool.obj2id:
         return pool.id(key)
@@ -526,17 +538,17 @@ def add_star_xx_var(cnf, pool, sym, fm_x, mX, q, dstar, p):
 
 
 def main():
-    # Sanity assertion: m=6 Class 1 witness (01*1*1, 1*1*12) must satisfy RectTwoSidedInv3
-    cnf_chk, _, _, _, _, _, decode_chk, _ = build_rect_cnf(6, 6, 1, q=4, blocked_cols=(0, 1, 2))
+    # Sanity assertion: m=6 Class 1 witness (01*1*1, 1*1*12) must satisfy TwoSidedInv3
+    cnf_chk, _, _, _, _, _, decode_chk, _ = build_two_sided_cnf(6, 6, 1, q=4, blocked_cols=(0, 1, 2))
     with Cadical195(bootstrap_with=cnf_chk.clauses) as sc:
-        assert sc.solve(), "Sanity check failed: RectTwoSidedInv3(6,6,d*=1) must be SAT!"
+        assert sc.solve(), "Sanity check failed: TwoSidedInv3(6,6,d*=1) must be SAT!"
         Xw, Yw = decode_chk(sc.get_model())
-        assert check_rect_inv(Xw, Yw, 1)[0], f"Sanity verifier failed on {Xw}, {Yw}"
-    print(f"Sanity check OK: sample RectTwoSidedInv3(6,6,d*=1) = ({fmt_word(Xw)}, {fmt_word(Yw)})")
+        assert check_two_sided_inv(Xw, Yw, 1)[0], f"Sanity verifier failed on {Xw}, {Yw}"
+    print(f"Sanity check OK: sample TwoSidedInv3(6,6,d*=1) = ({fmt_word(Xw)}, {fmt_word(Yw)})")
 
     t0 = time.monotonic()
     print("=== Stage 11 Probe 1: Stage 3 Multi-Target Trigger Consolidation ===")
-    print("Encoding: RectTwoSidedInv3 (q=4, blocked={0,1,2}, colour 3 free)\n")
+    print("Encoding: TwoSidedInv3 (q=4, blocked={0,1,2}, colour 3 free)\n")
 
     h31_tested = 0
     h31_pass_sim = 0
@@ -566,38 +578,37 @@ def main():
 
     for dstar, mX, mY in pairs:
         M = mX - mY
-        # ---------- H3.1: TriggerR3_C2 ----------
+        # ---------- H3.1: DoubleShiftTrigger ----------
         if mX >= M + 3:
-            cnf, pool, sym, fm_x, fm_y, fm_c, decode, block_cl = build_rect_cnf(mX, mY, dstar)
+            cnf, pool, sym, fm_x, fm_y, fm_c, decode, block_cl = build_two_sided_cnf(mX, mY, dstar)
             for d in range(0, M + 1):
-                cnf.append([-add_star_cross_var(cnf, pool, sym, fm_c, mX, mY, 4, d)])
-            sc_vars = [add_star_cross_var(cnf, pool, sym, fm_c, mX, mY, 4, d) for d in range(M + 1, mX)]
+                cnf.append([-add_target_cross_var(cnf, pool, sym, fm_c, mX, mY, 4, d)])
+            sc_vars = [add_target_cross_var(cnf, pool, sym, fm_c, mX, mY, 4, d) for d in range(M + 1, mX)]
             if len(sc_vars) >= 2:
-                # At least two overhanging StarCrossShifts
-                from pysat.card import CardEnc, EncType
+                # At least two overhanging TargetCrossOverlaps
                 cnf.extend(CardEnc.atleast(lits=sc_vars, bound=2, vpool=pool, encoding=EncType.seqcounter).clauses)
                 with Cadical195(bootstrap_with=cnf.clauses) as s:
                     seen = 0
                     while seen < MAX_MODELS_PER_H and s.solve():
                         X, Y = decode(s.get_model())
                         s.add_clause(block_cl(X, Y))
-                        ok, reason = check_rect_inv(X, Y, dstar)
+                        ok, _ = check_two_sided_inv(X, Y, dstar)
                         if not ok:
                             continue
-                        trig = check_trigger_r3_c2(X, Y)
+                        trig = check_double_shift_trigger(X, Y)
                         if trig is None:
                             continue
                         seen += 1
                         h31_tested += 1
                         d1, d2 = trig
                         q0 = d2 - d1
-                        Xp = drop_seg(X, mX - q0, q0)
-                        Yp = drop_seg(Y, 0, q0)
-                        ok2, r2 = check_rect_inv(Xp, Yp, dstar)
+                        Xp = delete_factor(X, mX - q0, q0)
+                        Yp = delete_factor(Y, 0, q0)
+                        ok2, r2 = check_two_sided_inv(Xp, Yp, dstar)
                         if ok2:
                             h31_pass_sim += 1
                         else:
-                            has_py = any(star_xx_shift(Y, dstar, pY) for pY in range(1, q0))
+                            has_py = any(target_self_overlap(Y, dstar, pY) for pY in range(1, q0))
                             if has_py:
                                 h31_fail_sim_has_py += 1
                             else:
@@ -605,9 +616,9 @@ def main():
                                 if len(h31_ex) < 3:
                                     h31_ex.append((dstar, mX, mY, fmt_word(X), fmt_word(Y), d1, d2, r2))
 
-        # ---------- H3.2: Raw minimal StarXXShift prefix drop ----------
-        cnf, pool, sym, fm_x, fm_y, fm_c, decode, block_cl = build_rect_cnf(mX, mY, dstar)
-        sxx_vars = [add_star_xx_var(cnf, pool, sym, fm_x, mX, 4, dstar, p) for p in range(dstar + 1, mX - 2 * dstar)]
+        # ---------- H3.2: Raw minimal TargetSelfOverlap prefix drop ----------
+        cnf, pool, sym, fm_x, fm_y, fm_c, decode, block_cl = build_two_sided_cnf(mX, mY, dstar)
+        sxx_vars = [add_target_self_var(cnf, pool, sym, fm_x, mX, 4, dstar, p) for p in range(dstar + 1, mX - 2 * dstar)]
         if sxx_vars:
             cnf.append(sxx_vars)
             with Cadical195(bootstrap_with=cnf.clauses) as s:
@@ -615,21 +626,21 @@ def main():
                 while seen < MAX_MODELS_PER_H and s.solve():
                     X, Y = decode(s.get_model())
                     s.add_clause(block_cl(X, Y))
-                    ok, _ = check_rect_inv(X, Y, dstar)
+                    ok, _ = check_two_sided_inv(X, Y, dstar)
                     if not ok:
                         continue
-                    pX = check_trigger_r1_raw(X, Y, dstar)
+                    pX = check_self_period_trigger_raw(X, Y, dstar)
                     if pX is None:
                         continue
                     seen += 1
                     h32_tested += 1
-                    Xp = drop_seg(X, 0, pX)
-                    ok2, r2 = check_rect_inv(Xp, Y, dstar)
+                    Xp = delete_factor(X, 0, pX)
+                    ok2, r2 = check_two_sided_inv(Xp, Y, dstar)
                     if ok2:
                         h32_drop_ok += 1
                     else:
                         # Check if HitsGap uniqueness holds
-                        scs = [d for d in range(-(mY - 1), mX) if star_cross_shift(X, Y, d)]
+                        scs = [d for d in range(-(mY - 1), mX) if target_cross_overlap(X, Y, d)]
                         gap_scs = [d for d in scs if hits_gap(mX, mY, pX, d)]
                         uniq = True
                         for i in range(len(gap_scs)):
@@ -643,52 +654,51 @@ def main():
                         if len(h32_ex) < 3:
                             h32_ex.append((dstar, mX, mY, fmt_word(X), fmt_word(Y), pX, uniq, r2))
 
-        # ---------- H3.3: Unified R2 + R5 single-word X-splice ----------
-        cnf, pool, sym, fm_x, fm_y, fm_c, decode, block_cl = build_rect_cnf(mX, mY, dstar)
-        sc_left = [add_star_cross_var(cnf, pool, sym, fm_c, mX, mY, 4, d) for d in range(0, M + 1)]
-        sc_all = [add_star_cross_var(cnf, pool, sym, fm_c, mX, mY, 4, d) for d in range(0, mX)]
+        # ---------- H3.3: Unified EmbeddedCrossTrigger + StraddlingCrossTrigger excision ----------
+        cnf, pool, sym, fm_x, fm_y, fm_c, decode, block_cl = build_two_sided_cnf(mX, mY, dstar)
+        sc_left = [add_target_cross_var(cnf, pool, sym, fm_c, mX, mY, 4, d) for d in range(0, M + 1)]
+        sc_all = [add_target_cross_var(cnf, pool, sym, fm_c, mX, mY, 4, d) for d in range(0, mX)]
         if sc_left and len(sc_all) >= 2:
             cnf.append(sc_left)
-            from pysat.card import CardEnc, EncType
             cnf.extend(CardEnc.atleast(lits=sc_all, bound=2, vpool=pool, encoding=EncType.seqcounter).clauses)
             with Cadical195(bootstrap_with=cnf.clauses) as s:
                 seen = 0
                 while seen < MAX_MODELS_PER_H and s.solve():
                     X, Y = decode(s.get_model())
                     s.add_clause(block_cl(X, Y))
-                    ok, _ = check_rect_inv(X, Y, dstar)
+                    ok, _ = check_two_sided_inv(X, Y, dstar)
                     if not ok:
                         continue
-                    trig = check_trigger_r2_r5(X, Y)
+                    trig = check_cross_excision_trigger(X, Y)
                     if trig is None:
                         continue
                     seen += 1
                     h33_tested += 1
                     d1, d2 = trig
                     q0 = d2 - d1
-                    Xp = drop_seg(X, d1, q0)
-                    ok2, r2 = check_rect_inv(Xp, Y, dstar)
+                    Xp = delete_factor(X, d1, q0)
+                    ok2, r2 = check_two_sided_inv(Xp, Y, dstar)
                     if ok2:
                         h33_pass += 1
                     else:
                         h33_fail += 1
                         if len(h33_ex) < 4:
-                            kind = "R2" if d2 <= M else "R5"
+                            kind = "EmbeddedCrossTrigger" if d2 <= M else "StraddlingCrossTrigger"
                             h33_ex.append((kind, dstar, mX, mY, fmt_word(X), fmt_word(Y), d1, d2, r2))
 
     dt = time.monotonic() - t0
     print(f"Elapsed: {dt:.2f}s across {len(pairs)} (d*, mX, mY) triples\n")
-    print(f"H3.1 (R3_C2 simultaneous drop (r3X', r3Y')):")
+    print("H3.1 (DoubleShiftTrigger simultaneous drop):")
     print(f"  tested={h31_tested}, pass={h31_pass_sim}, fail_with_short_pY={h31_fail_sim_has_py}, fail_NO_short_pY={h31_fail_sim_no_py}")
     for ex in h31_ex:
         print("  COUNTEREX:", ex)
     print()
-    print(f"H3.2 (Raw minimal StarXXShift prefix drop):")
+    print("H3.2 (Raw minimal TargetSelfOverlap prefix drop):")
     print(f"  tested={h32_tested}, pass={h32_drop_ok}, fail_with_HitsGap_uniq={h32_drop_fail_uniq}, fail_nonuniq={h32_drop_fail_nonuniq}")
     for ex in h32_ex:
         print("  FAIL EX:", ex)
     print()
-    print(f"H3.3 (Unified R2+R5 dropSeg(d1, d2-d1, X)):")
+    print("H3.3 (Unified Embedded+Straddling deleteFactor(d1, d2-d1, X)):")
     print(f"  tested={h33_tested}, pass={h33_pass}, fail={h33_fail}")
     for ex in h33_ex:
         print("  COUNTEREX:", ex)

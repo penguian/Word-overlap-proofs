@@ -15,7 +15,7 @@ import threading
 import time
 from pysat.solvers import Glucose42
 
-from stage0a_g2_sat import aligned_slots, analyze_matrix_pure_python, encode_g2_base
+from stage0a_g2_sat import aligned_pos, analyze_matrix_pure_python, encode_g2_base
 
 
 def add_pair_diamond(cnf, vpool, N: int, inS, edgeS, num_common: int, tag: str):
@@ -140,7 +140,7 @@ def encode_diamond_query(m: int, query: str, symbreak: bool = True):
         pt = pickT[ti]
         if not (E == 1 and s == 0):
             cnf.append([-pt, -b_var(E, s)])
-        seen_pairs = sorted({tuple(sorted(aligned_slots(E, s, j, m))) for j in range(m - s)})
+        seen_pairs = sorted({tuple(sorted(aligned_pos(E, s, j, m))) for j in range(m - s)})
         hit1_lits = []
         hit2_lits = []
         for p_lo, p_hi in seen_pairs:
@@ -203,7 +203,7 @@ def verify_diamond_model(m: int, query: str, M_bits: dict[tuple[int, int], bool]
             if not M_bits[(E, s)]:
                 dis = set()
                 for j in range(m - s):
-                    u, v = aligned_slots(E, s, j, m)
+                    u, v = aligned_pos(E, s, j, m)
                     cu, cv = comps[u], comps[v]
                     if cu != cv:
                         dis.add((min(cu, cv), max(cu, cv)))

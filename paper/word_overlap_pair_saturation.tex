@@ -259,7 +259,7 @@ Overlap match $\ov(u, v, s)$ & \id{overlapMatch} (\id{Basic.lean}) & \id{overlap
 Correlation matrix $M(X, Y)$ & \id{CorrMatrix m}, \id{corrMatrixOf} & \id{corr\_matrix} / \id{b\_var(E, s)} \\
 Symmetry class $[M]$ & \id{SameCorrClass} (\id{Pair/Defs.lean}) & \id{canonical\_class} / \id{add\_lex\_ge} \\
 Disjoint position set $\Sigma_m$ & \id{Pos m} (\id{HypergraphDefs.lean}) & Integers $0 \dots 2m - 1$ \\
-Aligned pair / $1$-bit step & \id{alignedPos}, \id{OneBitStep} & \id{aligned\_slots} / \id{adj\_lit} \\
+Aligned pair / $1$-bit step & \id{alignedPos}, \id{OneBitStep} & \id{aligned\_pos} / \id{adj\_lit} \\
 Equality components $\Sigma_m / {\sim_M}$ & \id{SameComp}, \id{Component M} & Union--find / \id{rep(u, r)} \\
 Mismatch constraint system $\mathcal{H}(M)$ & \id{ValidHypergraphColoring} & \id{Clause} / hypergraph checker \\
 Forced conflict graph $G_2(M)$ & \id{G2Edge M C1 C2} & \id{adj} / \id{isG2(ti)}, \id{edgeS} \\
@@ -576,7 +576,7 @@ First, enumeration found the $m = 4, 6, 7$ witnesses, the $m = 9$ $K_5$ obstruct
 
 In Phase~5, PySAT checks up to $m_Y \le 250$ ruled out fixed period tables ($m_Y = 111$), Critical Factorization \cite{Lothaire2002} ($m_Y = 120$), and single-word $Y$-contraction under a spanning cross-overlap. Those checks led to an initial simultaneous splice (\id{TwoSidedMultiR1Splice.lean}) closing the main theorems in 80,850 lines (trimmed to 68,947 in Phase~6).
 
-In Phases~7--8, PySAT ablation probes (\id{scripts/stage11\_probe\_*.py}) guided a 68.9\% reduction to 21,453 lines. Extracting Lemma~\ref{lem:universal-transfer} (\id{BlocksTransfer.lean}), \id{BorderProj.lean}, and \id{FactorExcision.lean} deleted the splice module and cut \id{MultiTargetSelfPeriod.lean} to 361 lines. The $1{+}1$ base case dropped from 17,057 to 2,689 lines. Throughout, SAT solvers acted only as bounded falsification oracles.
+In Phases~7--8, PySAT ablation probes (\id{scripts/stage11\_*.py}) guided a 68.9\% reduction to 21,453 lines. Extracting Lemma~\ref{lem:universal-transfer} (\id{BlocksTransfer.lean}), \id{BorderProj.lean}, and \id{FactorExcision.lean} deleted the splice module and cut \id{MultiTargetSelfPeriod.lean} to 361 lines. The $1{+}1$ base case dropped from 17,057 to 2,689 lines. Throughout, SAT solvers acted only as bounded falsification oracles.
 
 \section{SAT-Proof Comparison, Proof Complexity, and Open Problems}\label{sec:comparison}
 
@@ -708,7 +708,7 @@ $E \in \{XX, XY, YX, YY\}$ & Matrix entry selector & \id{Entry} (\id{0..3} in Py
 $M, M^T, M^V, M^{TV}$ & Correlation matrix and symmetry images & \id{CorrMatrix}, \id{transpose}, \id{swapWords} \\
 $[M]$ & Symmetry class $\{M, M^T, M^V, M^{TV}\}$ & \id{SameCorrClass} \\
 $\Sigma_m$ & Disjoint position set $\{x_i\} \sqcup \{y_i\}$ & \id{Pos m} (\id{HypergraphDefs.lean}) \\
-$\operatorname{aligned}(E, s, j)$ & Aligned position pair at offset $j$ & \id{alignedPos}, \id{aligned\_slots} \\
+$\operatorname{aligned}(E, s, j)$ & Aligned position pair at offset $j$ & \id{alignedPos}, \id{aligned\_pos} \\
 $E_1(M),\ \sim_M$ & Equality graph and equivalence relation & \id{OneBitStep}, \id{SameComp} \\
 $[p]_M,\ V(\mathcal{H}(M))$ & Equality component and component set & \id{compOf M p}, \id{Component M} \\
 $(\bar{X}, \bar{Y})$ & Canonical quotient word pair & \id{quotWord} ($1$-word), \id{rep} \\

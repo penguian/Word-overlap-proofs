@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """
-Visibility-horizon SAT probe for pure wildcard-completion words over {0..q-1, *, ?}.
+Boundary-shell horizon SAT probe for pure wildcard-completion words over {0..q-1, *, ?}.
 
 Tests the exact minDist < d* boundary condition (`du < d* -> W[u] != ?`) under:
-  - 1H: singleton `*`, and every slot with slotDist_own(u) > d* must be `?`.
-  - 2H_strict: `*` connected by full-match shifts (no `?` in full-match windows),
-    and every non-`?` slot reaches the shell {dist <= d*} via full-match edges.
-  - 2H_relaxed: same as 2H_strict, except full-match shifts may contain `(?, ?)` pairs.
+  - 1H: singleton `*`, and every position with posDist_own(u) > d* must be `?`.
+  - 2H_strict: `*` connected by overlap shifts (no `?` in overlap windows),
+    and every non-`?` position reaches the shell {dist <= d*} via overlap edges.
+  - 2H_relaxed: same as 2H_strict, except overlap shifts may contain `(?, ?)` pairs.
   - 2H_unconn: same as 2H_relaxed, dropping the `*`-connectivity constraint.
 
 Sanity-checks non-vacuity with block_k=3 (q=4, 2H_relaxed), pushes 1H and 2H_relaxed
@@ -16,19 +16,18 @@ palette independence at q=5 (block_k=4, 2H_relaxed).
 
 from __future__ import annotations
 
-from concurrent.futures import ProcessPoolExecutor, as_completed
-import threading
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import time
 from pysat.card import CardEnc, EncType
 from pysat.formula import CNF, IDPool
-from pysat.solvers import Cadical195
 
-from stage4_rect_sat_probes import (
-    analyze_rect_matrix_pure_python,
-    rect_aligned_slots,
-    rect_all_shifts,
-    rect_slot_dist_own,
-    rect_width,
+from sat_timeout import solve_cadical_with_timeout
+from stage4_unequal_len_sat_probes import (
+    analyze_unequal_matrix_pure_python,
+    unequal_aligned_pos,
+    unequal_all_shifts,
+    unequal_pos_dist_own,
+    unequal_width,
 )
 
 
@@ -46,21 +45,21 @@ def verify_horizon_model(
     SYMS = "0123456789"[:q] + "*?"
 
     stars = [u for u in range(N) if vals[u] == STAR]
-    assert stars, "No STAR slot!"
-    dstar = min(rect_slot_dist_own(u, mX, mY) for u in stars)
+    assert stars, "No STAR position!"
+    dstar = min(unequal_pos_dist_own(u, mX, mY) for u in stars)
 
     # Exact boundary constraint: dist < d* cannot be QMARK
     for u in range(N):
-        if rect_slot_dist_own(u, mX, mY) < dstar:
+        if unequal_pos_dist_own(u, mX, mY) < dstar:
             assert vals[u] != QMARK, f"QMARK inside dist < d* at u={u}"
 
     if mode == "1H":
         assert len(stars) == 1, f"1H must have 1 STAR, got {len(stars)}"
         for u in range(N):
-            if rect_slot_dist_own(u, mX, mY) > dstar:
+            if unequal_pos_dist_own(u, mX, mY) > dstar:
                 assert vals[u] == QMARK, f"1H has non-? at dist > d* (u={u})"
 
-    shifts = rect_all_shifts(mX, mY, include_yx0=False)
+    shifts = unequal_all_shifts(mX, mY, include_yx0=False)
     ename = ("XX", "XY", "YX", "YY")
 
     adj = {u: set() for u in range(N)}
@@ -69,7 +68,7 @@ def verify_horizon_model(
         for E, s in shifts:
             if mX == mY and E == 1 and s == 0:
                 continue
-            pairs = [rect_aligned_slots(E, s, j, mX, mY) for j in range(rect_width(E, s, mX, mY))]
+            pairs = [unequal_aligned_pos(E, s, j, mX, mY) for j in range(unequal_width(E, s, mX, mY))]
             ok = True
             for u, v in pairs:
                 if not allow_qq and (vals[u] == QMARK or vals[v] == QMARK):
@@ -93,9 +92,9 @@ def verify_horizon_model(
                     if vals[nb] == STAR and nb not in seen_s:
                         seen_s.add(nb)
                         st.append(nb)
-            assert len(seen_s) == len(stars), "STAR slots not connected by full-match shifts!"
+            assert len(seen_s) == len(stars), "STAR positions not connected by overlap shifts!"
 
-        shell = {u for u in range(N) if vals[u] != QMARK and rect_slot_dist_own(u, mX, mY) <= dstar}
+        shell = {u for u in range(N) if vals[u] != QMARK and unequal_pos_dist_own(u, mX, mY) <= dstar}
         vis = set(shell)
         st = list(shell)
         while st:
@@ -107,7 +106,7 @@ def verify_horizon_model(
         for u in range(N):
             if vals[u] != QMARK:
                 assert u in vis, (
-                    f"Slot u={u} (val={SYMS[vals[u]]}, dist={rect_slot_dist_own(u, mX, mY)}) "
+                    f"Position u={u} (val={SYMS[vals[u]]}, dist={unequal_pos_dist_own(u, mX, mY)}) "
                     f"unanchored to dist<={dstar}!"
                 )
 
@@ -115,7 +114,7 @@ def verify_horizon_model(
     for c in range(q):
         hits = []
         for E, s in shifts:
-            pairs = [rect_aligned_slots(E, s, j, mX, mY) for j in range(rect_width(E, s, mX, mY))]
+            pairs = [unequal_aligned_pos(E, s, j, mX, mY) for j in range(unequal_width(E, s, mX, mY))]
             ok = True
             has_sc = False
             for u, v in pairs:
@@ -138,7 +137,7 @@ def verify_horizon_model(
     wx = "".join(SYMS[vals[i]] for i in range(mX))
     wy = "".join(SYMS[vals[mX + j]] for j in range(mY))
 
-    # Diagnostic against true U_any: unify fm-connected QMARK/STAR/colour slots, keep remaining ? distinct
+    # Diagnostic against true U_any: unify fm-connected QMARK/STAR/colour positions, keep remaining ? distinct
     diag = ""
     fm_comp = [-1] * N
     cid = 0
@@ -172,7 +171,7 @@ def verify_horizon_model(
             for s in range(mA):
                 wd = min(mA - s, mB)
                 M_bits[(E, s)] = all(words[a][s + j] == words[b][j] for j in range(wd))
-        real, comps, members, _, mds, _, _ = analyze_rect_matrix_pure_python(mX, mY, M_bits)
+        real, comps, members, _, mds, _, _ = analyze_unequal_matrix_pure_python(mX, mY, M_bits)
         assert real
         star_cls = {comps[u] for u in stars}
         if len(star_cls) > 1:
@@ -208,7 +207,9 @@ def run_horizon_probe(task):
     vp = IDPool()
     cnf = CNF()
 
-    val = lambda u, a: vp.id(("val", u, a))
+    def val(u: int, a: int) -> int:
+        return vp.id(("val", u, a))
+
     for u in range(N):
         cnf.append([val(u, a) for a in range(num_syms)])
         for a1 in range(num_syms):
@@ -233,24 +234,24 @@ def run_horizon_probe(task):
     for d in range(D_max + 1):
         sl = vp.id(("sle", d))
         star_le[d] = sl
-        us = [val(u, STAR) for u in range(N) if rect_slot_dist_own(u, mX, mY) <= d]
+        us = [val(u, STAR) for u in range(N) if unequal_pos_dist_own(u, mX, mY) <= d]
         for vu in us:
             cnf.append([-vu, sl])
         cnf.append([-sl] + us)
 
     # Exact boundary condition: dist(u) < d*  <->  -star_le[dist(u)]  ->  W[u] != ?
     for u in range(N):
-        du = rect_slot_dist_own(u, mX, mY)
+        du = unequal_pos_dist_own(u, mX, mY)
         cnf.append([star_le[du], -val(u, QMARK)])
 
     if mode == "1H":
         for u in range(N):
-            du = rect_slot_dist_own(u, mX, mY)
+            du = unequal_pos_dist_own(u, mX, mY)
             if du > 0:
                 # dist(u) > d*  <->  star_le[du - 1]  ->  W[u] = ?
                 cnf.append([-star_le[du - 1], val(u, QMARK)])
 
-    shifts = rect_all_shifts(mX, mY, include_yx0=False)
+    shifts = unequal_all_shifts(mX, mY, include_yx0=False)
 
     # *-completion shifts blocking >= block_k out of q colours
     blk = [vp.id(("blk", c)) for c in range(q)]
@@ -259,7 +260,7 @@ def run_horizon_probe(task):
         for ti, (E, s) in enumerate(shifts):
             w = vp.id(("bw", c, ti))
             wits.append(w)
-            pairs = [rect_aligned_slots(E, s, j, mX, mY) for j in range(rect_width(E, s, mX, mY))]
+            pairs = [unequal_aligned_pos(E, s, j, mX, mY) for j in range(unequal_width(E, s, mX, mY))]
             sc_lits = []
             for j, (u, v) in enumerate(pairs):
                 cnf.append([-w, -val(u, QMARK)])
@@ -292,7 +293,7 @@ def run_horizon_probe(task):
             if mX == mY and E == 1 and s == 0:
                 cnf.append([-f])
                 continue
-            pairs = [rect_aligned_slots(E, s, j, mX, mY) for j in range(rect_width(E, s, mX, mY))]
+            pairs = [unequal_aligned_pos(E, s, j, mX, mY) for j in range(unequal_width(E, s, mX, mY))]
             for u, v in pairs:
                 if not allow_qq:
                     cnf.append([-f, -val(u, QMARK)])
@@ -309,7 +310,7 @@ def run_horizon_probe(task):
                 fm_edge[(u, w)] = fe
                 trig = []
                 for ti, (E, s) in enumerate(shifts):
-                    pairs = [rect_aligned_slots(E, s, j, mX, mY) for j in range(rect_width(E, s, mX, mY))]
+                    pairs = [unequal_aligned_pos(E, s, j, mX, mY) for j in range(unequal_width(E, s, mX, mY))]
                     if any((a == u and b == w) or (a == w and b == u) for a, b in pairs):
                         trig.append(fm[ti])
                 cnf.append([-fe] + trig)
@@ -317,7 +318,7 @@ def run_horizon_probe(task):
         L_max = N - 1
 
         if mode in ("2H_strict", "2H_relaxed"):
-            # 1) STAR component connectivity via full-match edges
+            # 1) STAR component connectivity via overlap edges
             root = [vp.id(("rt", u)) for u in range(N)]
             for u in range(N):
                 cnf.append([-root[u], val(u, STAR)])
@@ -325,7 +326,9 @@ def run_horizon_probe(task):
                     cnf.append([-root[u], -val(w, STAR)])
             cnf.append(root)
 
-            slvl = lambda u, t: vp.id(("slvl", u, t))
+            def slvl(u: int, t: int) -> int:
+                return vp.id(("slvl", u, t))
+
             for u in range(N):
                 for t in range(1, L_max + 1):
                     cnf.append([-slvl(u, t), val(u, STAR)])
@@ -349,10 +352,10 @@ def run_horizon_probe(task):
                         cnf.append([-pw, -slvl(w, L_max)])
                     cnf.append([-val(u, STAR), root[u]] + pls)
 
-        # 2) Visibility horizon: every non-? slot reaches shell {dist <= d* and non-?} via fm_edge
+        # 2) Boundary shell reachability: every non-? position reaches shell {dist <= d* and non-?} via fm_edge
         anchor = [vp.id(("anc", u)) for u in range(N)]
         for u in range(N):
-            du = rect_slot_dist_own(u, mX, mY)
+            du = unequal_pos_dist_own(u, mX, mY)
             cnf.append([-anchor[u], -val(u, QMARK)])
             if du == 0:
                 cnf.append([val(u, QMARK), anchor[u]])
@@ -360,7 +363,9 @@ def run_horizon_probe(task):
                 cnf.append([-anchor[u], -star_le[du - 1]])
                 cnf.append([star_le[du - 1], val(u, QMARK), anchor[u]])
 
-        vlvl = lambda u, t: vp.id(("vlvl", u, t))
+        def vlvl(u: int, t: int) -> int:
+            return vp.id(("vlvl", u, t))
+
         for u in range(N):
             for t in range(1, L_max + 1):
                 cnf.append([-vlvl(u, t), -val(u, QMARK)])
@@ -383,23 +388,18 @@ def run_horizon_probe(task):
                 cnf.append([-pw, -vlvl(w, L_max)])
             cnf.append([val(u, QMARK), anchor[u]] + pls)
 
-    slv = Cadical195(bootstrap_with=cnf.clauses)
-    timer = threading.Timer(timeout_s, slv.interrupt)
-    timer.start()
-    res = slv.solve_limited(expect_interrupt=True)
-    timer.cancel()
+    res, raw_mdl = solve_cadical_with_timeout(cnf.clauses, timeout_s=timeout_s)
     dt = time.monotonic() - t0
     info = ""
-    if res is True:
-        mdl = set(slv.get_model())
+    if res is True and raw_mdl is not None:
+        mdl = set(raw_mdl)
         vals = [[a for a in range(num_syms) if val(u, a) in mdl][0] for u in range(N)]
         info = verify_horizon_model(mX, mY, mode, q, block_k, vals)
-    slv.delete()
     st = "SAT" if res is True else ("UNSAT" if res is False else "TIMEOUT")
     return (mX, mY, mode, q, block_k, st, dt, info)
 
 
-def run_batch(ex: ProcessPoolExecutor, tasks: list[tuple]) -> dict:
+def run_batch(ex: ThreadPoolExecutor, tasks: list[tuple]) -> dict:
     res = {}
     for fut in as_completed([ex.submit(run_horizon_probe, t) for t in tasks]):
         mX, mY, md, q, bk, st, dt, info = fut.result()
@@ -423,7 +423,7 @@ def main() -> None:
         (6, 4), (7, 4), (7, 5), (8, 4), (8, 5), (9, 5),
     ]
 
-    with ProcessPoolExecutor(max_workers=6) as ex:
+    with ThreadPoolExecutor(max_workers=6) as ex:
         # Sanity check: block_k = 3, q = 4, 2H_relaxed
         r0 = run_batch(ex, [(mX, mY, "2H_relaxed", 4, 3, 30.0) for mX, mY in shapes_sanity])
         print("=== Sanity Check: 2H_relaxed (q=4, block_k=3) ===")

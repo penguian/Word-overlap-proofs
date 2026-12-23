@@ -2,56 +2,59 @@
 """
 Stage 11 Probe 2: Stage 4 `1+1` base case simplification feasibility probe.
 
-Encodes `Rect11Norm` from `WordOverlapProofs/Pair/TwoSidedPair11Rect.lean`:
+Encodes `Pair11Norm` from `WordOverlapProofs/Pair/TwoSidedPair11.lean`:
   - `1 <= d*`, `2*d*+1 <= mX, mY`, `2*d*+3 <= max(mX, mY)`
   - `0 <= delta0 <= mX - 2*d* - 1`, and if `delta0 == 0` then `mY < mX`
   - `Y[d*] == '*'` (unique), `X[d* + delta0] == '*'` (unique)
-  - `FullMatchCross X Y delta0`
-  - `Reach2` on blocked colours, `Blocks2` on blocked colours
+  - `CrossOverlap X Y delta0`
+  - `ShellReach2` on blocked colours, `Blocks` on blocked colours
 
 Hypotheses tested:
-  - H4.1: Target-free tail-period deletion on satisfiable `Rect11Norm3` (3 blocked
+  - H4.1: Target-free tail-period deletion on satisfiable `Pair11Norm3` (3 blocked
           colours `{0,1,2}`, `q=4` so colour `3` is free) with `max(mX, mY) >= 2*d*+5`:
-          checks global `FullMatch1` movability AND whether every long `Rect11Norm3`
+          checks global `SelfOverlap` movability AND whether every long `Pair11Norm3`
           pair admits a preserving target-free tail deletion on `X`, `Y`, or both.
-  - H4.2: Hypothesis slack audit on 4-blocked `Rect11Norm` (`q in {4, 5}`):
-          checks whether UNSAT still holds when dropping `Reach2` completely,
-          dropping `Reach2` on colour 3 only, or dropping `hfc0` (when `delta0 > 0`).
+  - H4.2: Hypothesis slack audit on 4-blocked `Pair11Norm` (`q in {4, 5}`):
+          checks whether UNSAT still holds when dropping `ShellReach2` completely,
+          dropping `ShellReach2` on colour 3 only, or dropping `hfc0` (when `delta0 > 0`).
 """
 
 from __future__ import annotations
 
 import time
+
 from pysat.formula import CNF, IDPool
 from pysat.solvers import Cadical195
 
-STAR = -1
+TARGET = -1
 
 
-def slot_dist(m: int, i: int) -> int:
+def pos_dist(m: int, i: int) -> int:
     return min(i, m - 1 - i)
 
 
-def drop_seg(W: tuple[int, ...], cut: int, p: int) -> tuple[int, ...]:
+def delete_factor(W: tuple[int, ...], cut: int, p: int) -> tuple[int, ...]:
     return W[:cut] + W[cut + p:]
 
 
 def fmt_word(W: tuple[int, ...]) -> str:
-    return "".join("*" if c == STAR else str(c) for c in W)
+    return "".join("*" if c == TARGET else str(c) for c in W)
 
 
-def full_match1(W: tuple[int, ...], p: int) -> bool:
+def self_overlap(W: tuple[int, ...], p: int) -> bool:
     m = len(W)
     return 0 < p < m and all(W[i + p] == W[i] for i in range(m - p))
 
 
-def full_match_cross(X: tuple[int, ...], Y: tuple[int, ...], d: int) -> bool:
+def cross_overlap(X: tuple[int, ...], Y: tuple[int, ...], d: int) -> bool:
     mX, mY = len(X), len(Y)
+    if mX == mY and d == 0:
+        return False
     lo, hi = max(0, d), min(mX, mY + d)
     return lo < hi and all(X[i] == Y[i - d] for i in range(lo, hi))
 
 
-def blocks2(X: tuple[int, ...], Y: tuple[int, ...], c: int) -> bool:
+def blocks(X: tuple[int, ...], Y: tuple[int, ...], c: int) -> bool:
     mX, mY = len(X), len(Y)
     for p in range(1, mX):
         ok, hit = True, False
@@ -59,7 +62,7 @@ def blocks2(X: tuple[int, ...], Y: tuple[int, ...], c: int) -> bool:
             a, b = X[j + p], X[j]
             if a == b:
                 continue
-            if (a == STAR and b == c) or (a == c and b == STAR):
+            if (a == TARGET and b == c) or (a == c and b == TARGET):
                 hit = True
             else:
                 ok = False
@@ -72,7 +75,7 @@ def blocks2(X: tuple[int, ...], Y: tuple[int, ...], c: int) -> bool:
             a, b = Y[j + p], Y[j]
             if a == b:
                 continue
-            if (a == STAR and b == c) or (a == c and b == STAR):
+            if (a == TARGET and b == c) or (a == c and b == TARGET):
                 hit = True
             else:
                 ok = False
@@ -86,7 +89,7 @@ def blocks2(X: tuple[int, ...], Y: tuple[int, ...], c: int) -> bool:
             a, b = X[i], Y[i - d]
             if a == b:
                 continue
-            if (a == STAR and b == c) or (a == c and b == STAR):
+            if (a == TARGET and b == c) or (a == c and b == TARGET):
                 hit = True
             else:
                 ok = False
@@ -96,7 +99,7 @@ def blocks2(X: tuple[int, ...], Y: tuple[int, ...], c: int) -> bool:
     return False
 
 
-def check_rect11(
+def check_pair11(
     X: tuple[int, ...],
     Y: tuple[int, ...],
     dstar: int,
@@ -116,33 +119,33 @@ def check_rect11(
         return False, "delta"
     if delta0 == 0 and not (mY < mX):
         return False, "delta0_eq"
-    if [i for i, v in enumerate(X) if v == STAR] != [dstar + delta0]:
-        return False, "starX"
-    if [j for j, v in enumerate(Y) if v == STAR] != [dstar]:
-        return False, "starY"
-    if require_hfc0 and not full_match_cross(X, Y, delta0):
+    if [i for i, v in enumerate(X) if v == TARGET] != [dstar + delta0]:
+        return False, "targetX"
+    if [j for j, v in enumerate(Y) if v == TARGET] != [dstar]:
+        return False, "targetY"
+    if require_hfc0 and not cross_overlap(X, Y, delta0):
         return False, "hfc0"
     if require_reach_cols:
         N = mX + mY
         adj: list[set[int]] = [set() for _ in range(N)]
         for p in range(1, mX):
-            if full_match1(X, p):
+            if self_overlap(X, p):
                 for j in range(mX - p):
                     adj[j].add(j + p)
                     adj[j + p].add(j)
         for p in range(1, mY):
-            if full_match1(Y, p):
+            if self_overlap(Y, p):
                 for j in range(mY - p):
                     adj[mX + j].add(mX + j + p)
                     adj[mX + j + p].add(mX + j)
         for d in range(-(mY - 1), mX):
-            if full_match_cross(X, Y, d):
+            if cross_overlap(X, Y, d):
                 lo, hi = max(0, d), min(mX, mY + d)
                 for i in range(lo, hi):
                     adj[i].add(mX + i - d)
                     adj[mX + i - d].add(i)
-        shell = [i for i in range(mX) if slot_dist(mX, i) <= dstar] + [
-            mX + j for j in range(mY) if slot_dist(mY, j) <= dstar
+        shell = [i for i in range(mX) if pos_dist(mX, i) <= dstar] + [
+            mX + j for j in range(mY) if pos_dist(mY, j) <= dstar
         ]
         seen = set(shell)
         stack = list(shell)
@@ -155,17 +158,17 @@ def check_rect11(
         rset = set(require_reach_cols)
         for i in range(mX):
             if X[i] in rset and i not in seen:
-                return False, "Reach2"
+                return False, "ShellReach2"
         for j in range(mY):
             if Y[j] in rset and (mX + j) not in seen:
-                return False, "Reach2"
+                return False, "ShellReach2"
     for c in blocked_cols:
-        if not blocks2(X, Y, c):
-            return False, f"Blocks2({c})"
+        if not blocks(X, Y, c):
+            return False, f"Blocks({c})"
     return True, "ok"
 
 
-def build_rect11_cnf(
+def build_pair11_cnf(
     mX: int,
     mY: int,
     dstar: int,
@@ -174,11 +177,12 @@ def build_rect11_cnf(
     blocked_cols: tuple[int, ...],
     reach_cols: tuple[int, ...],
     require_hfc0: bool = True,
+    exact_reach: bool = False,
 ):
     pool = IDPool()
     cnf = CNF()
     N = mX + mY
-    n_syms = q + 1  # q = STAR
+    n_syms = q + 1  # q = TARGET
 
     def sym(pos: int, s: int) -> int:
         return pool.id(("sym", pos, s))
@@ -189,7 +193,7 @@ def build_rect11_cnf(
             for s2 in range(s1 + 1, n_syms):
                 cnf.append([-sym(pos, s1), -sym(pos, s2)])
 
-    # Fix unique stars: X[dstar + delta0] = *, Y[dstar] = *
+    # Fix unique targets: X[dstar + delta0] = *, Y[dstar] = *
     sx = dstar + delta0
     sy = mX + dstar
     for pos in range(N):
@@ -211,13 +215,13 @@ def build_rect11_cnf(
                 cnf.append([ev, -sym(u, s), -sym(v, s)])
         return pool.id(key)
 
-    # FullMatchCross X Y delta0
+    # CrossOverlap X Y delta0
     if require_hfc0:
         lo, hi = max(0, delta0), min(mX, mY + delta0)
         for i in range(lo, hi):
             cnf.append([eq_pos(i, mX + (i - delta0))])
 
-    # Reach2 if requested
+    # ShellReach2 if requested
     if reach_cols:
         fm_x = {}
         fm_y = {}
@@ -239,6 +243,9 @@ def build_rect11_cnf(
         for d in range(-(mY - 1), mX):
             v = pool.id(("fmC", d))
             fm_c[d] = v
+            if mX == mY and d == 0:
+                cnf.append([-v])
+                continue
             lo, hi = max(0, d), min(mX, mY + d)
             eqs = [eq_pos(i, mX + (i - d)) for i in range(lo, hi)]
             for e in eqs:
@@ -255,6 +262,8 @@ def build_rect11_cnf(
             for j in range(mY - p):
                 edge_sources.setdefault((mX + j, mX + j + p), []).append(fv)
         for d in range(-(mY - 1), mX):
+            if mX == mY and d == 0:
+                continue
             fv = fm_c[d]
             lo, hi = max(0, d), min(mX, mY + d)
             for i in range(lo, hi):
@@ -272,10 +281,10 @@ def build_rect11_cnf(
             adj_list[u].append((v, ev))
             adj_list[v].append((u, ev))
 
-        max_t = min(N - 1, 7)
+        max_t = N - 1 if exact_reach else min(N - 1, 7)
         shell_set = set(
-            [i for i in range(mX) if slot_dist(mX, i) <= dstar]
-            + [mX + j for j in range(mY) if slot_dist(mY, j) <= dstar]
+            [i for i in range(mX) if pos_dist(mX, i) <= dstar]
+            + [mX + j for j in range(mY) if pos_dist(mY, j) <= dstar]
         )
         r_var = {}
         for u in range(N):
@@ -299,7 +308,7 @@ def build_rect11_cnf(
             for c in reach_cols:
                 cnf.append([-sym(u, c), r_var[(u, max_t)]])
 
-    # Blocks2 for blocked_cols
+    # Blocks for blocked_cols
     def encode_shift_blocks(c: int, tag: tuple, pairs: list[tuple[int, int]]) -> int:
         bv = pool.id(("blk", c, tag))
         hit_vars = []
@@ -333,25 +342,25 @@ def build_rect11_cnf(
         cnf.append(ws)
 
     def decode(model: list[int]) -> tuple[tuple[int, ...], tuple[int, ...]]:
-        pos_set = set(l for l in model if l > 0)
+        pos_set = {lit for lit in model if lit > 0}
         vals = []
         for p in range(N):
             for s in range(n_syms):
                 if sym(p, s) in pos_set:
-                    vals.append(STAR if s == q else s)
+                    vals.append(TARGET if s == q else s)
                     break
         return tuple(vals[:mX]), tuple(vals[mX:])
 
     def block_clause(X: tuple[int, ...], Y: tuple[int, ...]) -> list[int]:
-        return [-sym(i, q if v == STAR else v) for i, v in enumerate(X)] + [
-            -sym(mX + j, q if v == STAR else v) for j, v in enumerate(Y)
+        return [-sym(i, q if v == TARGET else v) for i, v in enumerate(X)] + [
+            -sym(mX + j, q if v == TARGET else v) for j, v in enumerate(Y)
         ]
 
     return cnf, decode, block_clause
 
 
 def find_tail_contraction(X, Y, dstar, delta0, blocked_cols=(0, 1, 2)):
-    """Check if any target-free tail segment deletion preserves Rect11Norm3."""
+    """Check if any target-free tail factor excision preserves Pair11Norm3."""
     mX, mY = len(X), len(Y)
     sx = dstar + delta0
     sy = dstar
@@ -359,42 +368,42 @@ def find_tail_contraction(X, Y, dstar, delta0, blocked_cols=(0, 1, 2)):
     if mX > 2 * dstar + 1:
         for p in range(1, mX - sx - dstar):
             for cut in range(sx + 1, mX - p + 1):
-                Xp = drop_seg(X, cut, p)
-                if check_rect11(Xp, Y, dstar, delta0, blocked_cols)[0]:
+                Xp = delete_factor(X, cut, p)
+                if check_pair11(Xp, Y, dstar, delta0, blocked_cols)[0]:
                     return ("X", cut, p)
     # 2. Delete strictly right of sy in Y
     if mY > 2 * dstar + 1:
         for p in range(1, mY - sy - dstar):
             for cut in range(sy + 1, mY - p + 1):
-                Yp = drop_seg(Y, cut, p)
-                if check_rect11(X, Yp, dstar, delta0, blocked_cols)[0]:
+                Yp = delete_factor(Y, cut, p)
+                if check_pair11(X, Yp, dstar, delta0, blocked_cols)[0]:
                     return ("Y", cut, p)
     # 3. Simultaneous right-tail delete of same p
     if mX > 2 * dstar + 1 and mY > 2 * dstar + 1:
         for p in range(1, min(mX - sx - dstar, mY - sy - dstar)):
             for cutX in range(sx + 1, mX - p + 1):
-                Xp = drop_seg(X, cutX, p)
+                Xp = delete_factor(X, cutX, p)
                 for cutY in range(sy + 1, mY - p + 1):
-                    Yp = drop_seg(Y, cutY, p)
-                    if check_rect11(Xp, Yp, dstar, delta0, blocked_cols)[0]:
+                    Yp = delete_factor(Y, cutY, p)
+                    if check_pair11(Xp, Yp, dstar, delta0, blocked_cols)[0]:
                         return ("XY", (cutX, cutY), p)
     return None
 
 
 def main():
-    # Sanity assertion: m=7 Class 2 witness (00*0010, 0200*00) has (d*=2, mX=7, mY=7, delta0=0? no delta0=2)
-    cnf_chk, dec_chk, _ = build_rect11_cnf(7, 7, 2, 2, q=4, blocked_cols=(0, 1, 2), reach_cols=(0, 1, 2))
+    # Sanity assertion: m=7 Class 2 witness (00*0010, 0200*00) has (d*=2, mX=7, mY=7, delta0=2)
+    cnf_chk, dec_chk, _ = build_pair11_cnf(7, 7, 2, 2, q=4, blocked_cols=(0, 1, 2), reach_cols=(0, 1, 2))
     with Cadical195(bootstrap_with=cnf_chk.clauses) as sc:
-        assert sc.solve(), "Sanity check failed: Rect11Norm3(7,7,d*=2,delta0=2) must be SAT!"
+        assert sc.solve(), "Sanity check failed: Pair11Norm3(7,7,d*=2,delta0=2) must be SAT!"
         Xw, Yw = dec_chk(sc.get_model())
-        assert check_rect11(Xw, Yw, 2, 2, (0, 1, 2))[0], f"Sanity verifier failed on {Xw}, {Yw}"
-    print(f"Sanity check OK: sample Rect11Norm3(7,7,d*=2,d0=2) = ({fmt_word(Xw)}, {fmt_word(Yw)})")
+        assert check_pair11(Xw, Yw, 2, 2, (0, 1, 2))[0], f"Sanity verifier failed on {Xw}, {Yw}"
+    print(f"Sanity check OK: sample Pair11Norm3(7,7,d*=2,d0=2) = ({fmt_word(Xw)}, {fmt_word(Yw)})")
 
     t0 = time.monotonic()
     print("=== Stage 11 Probe 2: Stage 4 `1+1` Base Case Simplification ===\n")
 
-    # ---------- H4.1: Target-free tail contraction on Rect11Norm3 ----------
-    print("--- H4.1: Target-free tail contraction on Rect11Norm3 (q=4, blocked={0,1,2}) ---")
+    # ---------- H4.1: Target-free tail contraction on Pair11Norm3 ----------
+    print("--- H4.1: Target-free tail contraction on Pair11Norm3 (q=4, blocked={0,1,2}) ---")
     h41_total = 0
     h41_has_global_fm = 0
     h41_contractible = 0
@@ -408,7 +417,7 @@ def main():
                 for delta0 in range(0, mX - 2 * dstar):
                     if delta0 == 0 and not (mY < mX):
                         continue
-                    cnf, decode, block_cl = build_rect11_cnf(
+                    cnf, decode, block_cl = build_pair11_cnf(
                         mX, mY, dstar, delta0, q=4, blocked_cols=(0, 1, 2), reach_cols=(0, 1, 2)
                     )
                     with Cadical195(bootstrap_with=cnf.clauses) as s:
@@ -416,13 +425,15 @@ def main():
                         while seen < 6 and s.solve():
                             X, Y = decode(s.get_model())
                             s.add_clause(block_cl(X, Y))
-                            if not check_rect11(X, Y, dstar, delta0, (0, 1, 2))[0]:
+                            if not check_pair11(X, Y, dstar, delta0, (0, 1, 2))[0]:
                                 continue
                             seen += 1
                             h41_total += 1
-                            # Check global FullMatch1 moving *
-                            if any(full_match1(X, p) and dstar + delta0 < mX - p for p in range(1, mX)) or any(
-                                full_match1(Y, p) and dstar < mY - p for p in range(1, mY)
+                            # Check two-sided global SelfOverlap moving target symbol '*'
+                            sx = dstar + delta0
+                            sy = dstar
+                            if any(self_overlap(X, p) and (sx + p < mX or p <= sx) for p in range(1, mX)) or any(
+                                self_overlap(Y, p) and (sy + p < mY or p <= sy) for p in range(1, mY)
                             ):
                                 h41_has_global_fm += 1
                             tc = find_tail_contraction(X, Y, dstar, delta0, (0, 1, 2))
@@ -433,13 +444,13 @@ def main():
                                 if len(h41_ex) < 3:
                                     h41_ex.append((dstar, mX, mY, delta0, fmt_word(X), fmt_word(Y)))
 
-    print(f"  tested={h41_total}, global_fm_hits_star={h41_has_global_fm}, tail_contractible={h41_contractible}, irreducible={h41_irred}")
+    print(f"  tested={h41_total}, global_so_hits_target={h41_has_global_fm}, tail_contractible={h41_contractible}, irreducible={h41_irred}")
     for ex in h41_ex:
         print("  IRRED EX:", ex)
     print()
 
-    # ---------- H4.2: Hypothesis slack audit on 4-blocked Rect11Norm ----------
-    print("--- H4.2: Hypothesis slack audit on 4-blocked Rect11Norm ---")
+    # ---------- H4.2: Hypothesis slack audit on 4-blocked Pair11Norm ----------
+    print("--- H4.2: Hypothesis slack audit on 4-blocked Pair11Norm ---")
     modes = [
         ("NO_REACH (all 4 cols)", (), True, 4),
         ("REACH_{0,1,2} only (q=4)", (0, 1, 2), True, 4),
@@ -462,14 +473,15 @@ def main():
                             continue
                         if not hfc0 and delta0 == 0:
                             continue
-                        cnf, decode, _ = build_rect11_cnf(
+                        cnf, decode, _ = build_pair11_cnf(
                             mX, mY, dstar, delta0, q=q,
-                            blocked_cols=(0, 1, 2, 3), reach_cols=rcols, require_hfc0=hfc0,
+                            blocked_cols=(0, 1, 2, 3), reach_cols=rcols,
+                            require_hfc0=hfc0, exact_reach=True,
                         )
                         with Cadical195(bootstrap_with=cnf.clauses) as s:
                             if s.solve():
                                 X, Y = decode(s.get_model())
-                                ok, r = check_rect11(X, Y, dstar, delta0, (0, 1, 2, 3), rcols, hfc0)
+                                ok, r = check_pair11(X, Y, dstar, delta0, (0, 1, 2, 3), rcols, hfc0)
                                 if not ok:
                                     raise AssertionError(f"Model failed verifier: {label} {r}")
                                 sat_cnt += 1

@@ -3,8 +3,8 @@
 Stage 9 probes for Square Regime 2 contraction, trichotomy, and `XX2_YY2` anatomy:
 
   - Suite 1: `XX2_YY2` anatomy via forced `XY(delta0) in F`:
-      * 1a: `XX2_YY2` with `XY(delta0) in F`, `StarConn`, NO `Reach2` (`m = 6..12`).
-      * 1b: `XX2_YY2` with `XY(delta0) in F`, `StarConn`, WITH `Reach2` (`m = 12..16`).
+      * 1a: `XX2_YY2` with `XY(delta0) in F`, `TargetConn`, NO `ShellReach2` (`m = 6..12`).
+      * 1b: `XX2_YY2` with `XY(delta0) in F`, `TargetConn`, WITH `ShellReach2` (`m = 12..16`).
       * 1c: `XX2_YY2_overlap3` (`XX` blocks `{0,1}`, `YY` blocks `{1,2}`, `m = 5..11`).
   - Suite 2: Empirical pure-Python test of `UVZ`-core contraction `C2`:
       `(X, Y) -> (X[:m - q0], Y[q0:])` across harvested `2H_single`, `XX3`,
@@ -17,18 +17,18 @@ Stage 9 probes for Square Regime 2 contraction, trichotomy, and `XX2_YY2` anatom
 
 from __future__ import annotations
 
-from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures import ProcessPoolExecutor
 import time
 from pysat.formula import CNF
 from pysat.solvers import Cadical195
 
-from stage4_rect_sat_probes import rect_slot_dist_own
-from stage7_square_regime2 import (
-    build_square_cnf,
+from stage4_unequal_len_sat_probes import unequal_pos_dist_own
+from stage7_eq_len_regime2 import (
+    build_eq_len_cnf,
     extract_vals,
+    get_eq_len_shifts,
     get_shift_pairs,
-    get_square_shifts,
-    verify_square_model,
+    verify_eq_len_model,
 )
 
 
@@ -47,7 +47,7 @@ def run_suite1_task(task: tuple) -> dict:
     R4 = frozenset({0, 1, 2, 3})
     EMPTY = frozenset()
     reach2 = EMPTY if kind == "1a_no_reach" else R4
-    base = build_square_cnf(
+    base = build_eq_len_cnf(
         m,
         dstar,
         4,
@@ -77,7 +77,7 @@ def run_suite1_task(task: tuple) -> dict:
     desc = ""
     if status == "SAT":
         vals = extract_vals(model, base["x"], 4)
-        desc, info = verify_square_model(
+        desc, info = verify_eq_len_model(
             m,
             dstar,
             4,
@@ -96,8 +96,7 @@ def run_suite1_task(task: tuple) -> dict:
 
 def check_c2_contraction_on_vals(m: int, dstar: int, q: int, vals: list[int], delta0: int, q0: int) -> tuple[bool, str]:
     """Check in pure Python whether `X' = X[:m-q0], Y' = Y[q0:]` preserves
-    `d*`, `StarConn`, `Reach2` on blocked colours, and all blocked colours."""
-    N = 2 * m
+    `d*`, `TargetConn`, `ShellReach2` on blocked colours, and all blocked colours."""
     STAR = q
     ename = ("XX", "XY", "YX", "YY")
 
@@ -105,7 +104,7 @@ def check_c2_contraction_on_vals(m: int, dstar: int, q: int, vals: list[int], de
     orig_blk: dict[int, list[str]] = {}
     for c in range(q):
         hits = []
-        for E, s in get_square_shifts(m, for_fm=False):
+        for E, s in get_eq_len_shifts(m, for_fm=False):
             pairs = get_shift_pairs(m, E, s)
             ok = True
             has_sc = False
@@ -130,13 +129,13 @@ def check_c2_contraction_on_vals(m: int, dstar: int, q: int, vals: list[int], de
     stars2 = [u for u in range(N2) if vals2[u] == STAR]
     if not stars2:
         return False, "fail(i):no_stars"
-    d2 = min(rect_slot_dist_own(u, m2, m2) for u in stars2)
+    d2 = min(unequal_pos_dist_own(u, m2, m2) for u in stars2)
     if d2 != dstar:
         return False, f"fail(i):d*_changed({dstar}->{d2})"
 
     adj2: dict[int, set[int]] = {u: set() for u in range(N2)}
     fm2 = []
-    for E, s in get_square_shifts(m2, for_fm=True):
+    for E, s in get_eq_len_shifts(m2, for_fm=True):
         pairs = get_shift_pairs(m2, E, s)
         if all(vals2[u] == vals2[v] for u, v in pairs):
             fm2.append(f"{ename[E]}({s})")
@@ -145,7 +144,7 @@ def check_c2_contraction_on_vals(m: int, dstar: int, q: int, vals: list[int], de
                     adj2[u].add(v)
                     adj2[v].add(u)
 
-    # (ii) StarConn
+    # (ii) TargetConn
     seen_s = {stars2[0]}
     st = [stars2[0]]
     while st:
@@ -155,10 +154,10 @@ def check_c2_contraction_on_vals(m: int, dstar: int, q: int, vals: list[int], de
                 seen_s.add(nb)
                 st.append(nb)
     if len(seen_s) != len(stars2):
-        return False, "fail(ii):StarConn"
+        return False, "fail(ii):TargetConn"
 
-    # (iii) Reach2 on orig blocked colours
-    shell2 = {u for u in range(N2) if rect_slot_dist_own(u, m2, m2) <= d2}
+    # (iii) ShellReach2 on orig blocked colours
+    shell2 = {u for u in range(N2) if unequal_pos_dist_own(u, m2, m2) <= d2}
     vis2 = set(shell2)
     st = list(shell2)
     while st:
@@ -169,14 +168,14 @@ def check_c2_contraction_on_vals(m: int, dstar: int, q: int, vals: list[int], de
                 st.append(nb)
     unreached = [u for u in range(N2) if vals2[u] in orig_blk and u not in vis2]
     if unreached:
-        return False, f"fail(iii):Reach2(u={unreached[0]},c={vals2[unreached[0]]})"
+        return False, f"fail(iii):ShellReach2(u={unreached[0]},c={vals2[unreached[0]]})"
 
     # (iv) Every orig blocked colour still blocked in (X', Y')
     lost = []
     new_blk = {}
     for c in sorted(orig_blk):
         hits = []
-        for E, s in get_square_shifts(m2, for_fm=False):
+        for E, s in get_eq_len_shifts(m2, for_fm=False):
             pairs = get_shift_pairs(m2, E, s)
             ok = True
             has_sc = False
@@ -218,7 +217,7 @@ def harvest_and_test_suite2() -> list[str]:
     ]
     for name, m, dstar, q, wx, wy in fixed_xx3:
         vals = parse_word_str(wx, wy, q)
-        desc, _ = verify_square_model(m, dstar, q, vals, require_star_conn=True, require_reach2_cols={0, 1, 2, 3}, require_color_conn_cols=set(), min_block_k=3)
+        desc, _ = verify_eq_len_model(m, dstar, q, vals, require_star_conn=True, require_reach2_cols={0, 1, 2, 3}, require_color_conn_cols=set(), min_block_k=3)
         for sw, v_use in (("XY", vals), ("YX->XY", vals[m:] + vals[:m])):
             # find valid (delta0, min q0)
             found = False
@@ -249,7 +248,7 @@ def harvest_and_test_suite2() -> list[str]:
             harvest_specs.append(("gen_XY_period", m, dstar, False, False))
 
     for kind, m, dstar, single_star, cross_only in harvest_specs:
-        base = build_square_cnf(
+        base = build_eq_len_cnf(
             m,
             dstar,
             4,
@@ -304,7 +303,7 @@ def harvest_and_test_suite2() -> list[str]:
             lines.append(f"  {kind:18s} m={m:2d} d*={dstar} : UNSAT ({dt:.2f}s)")
             continue
         vals = extract_vals(model, base["x"], 4)
-        desc, _ = verify_square_model(
+        desc, _ = verify_eq_len_model(
             m,
             dstar,
             4,
@@ -340,7 +339,7 @@ def run_suite3_task(task: tuple) -> dict:
     m, dstar, delta0, q0, single_star = task
     q = 4
     STAR = q
-    base = build_square_cnf(
+    base = build_eq_len_cnf(
         m,
         dstar,
         q,
@@ -359,7 +358,7 @@ def run_suite3_task(task: tuple) -> dict:
 
     # Forbid colour 0 from having ANY blocking shift in X' = W[:m-q0], Y' = W[m+q0:2*m]
     m2 = m - q0
-    for E2, s2 in get_square_shifts(m2, for_fm=False):
+    for E2, s2 in get_eq_len_shifts(m2, for_fm=False):
         pairs2 = get_shift_pairs(m2, E2, s2)
         orig_pairs = []
         for u2, v2 in pairs2:
@@ -386,7 +385,7 @@ def run_suite3_task(task: tuple) -> dict:
     cmsg = ""
     if status == "SAT":
         vals = extract_vals(model, x, q)
-        desc, _ = verify_square_model(
+        desc, _ = verify_eq_len_model(
             m, dstar, q, vals,
             require_star_conn=True,
             require_reach2_cols={0, 1, 2, 3},
@@ -407,8 +406,7 @@ def run_suite4_task(task: tuple) -> dict:
     kind, m, dstar = task
     q = 4
     STAR = q
-    single_star = False
-    base = build_square_cnf(
+    base = build_eq_len_cnf(
         m,
         dstar,
         q,
@@ -455,7 +453,7 @@ def run_suite4_task(task: tuple) -> dict:
     desc = ""
     if status == "SAT":
         vals = extract_vals(model, base["x"], q)
-        desc, _ = verify_square_model(
+        desc, _ = verify_eq_len_model(
             m, dstar, q, vals,
             require_star_conn=True,
             require_reach2_cols={0, 1, 2, 3},

@@ -8,21 +8,20 @@ peeling on rectangular correlation matrices (mX >= mY).
 from __future__ import annotations
 
 from collections import Counter
-import threading
 import time
-from pysat.solvers import Cadical195
 
-from stage4_rect_sat_probes import (
+from sat_timeout import solve_cadical_with_timeout
+from stage4_unequal_len_sat_probes import (
     add_min_deg_guard,
-    add_rect_comp_dist_vars,
-    analyze_rect_matrix_pure_python,
-    encode_rect_g2_base,
+    add_unequal_comp_dist_vars,
+    add_unequal_per_entry_g2_to_vstar,
+    analyze_unequal_matrix_pure_python,
+    encode_unequal_g2_base,
     extract_mbits,
-    format_rect_witness,
-    rect_len,
-    run_r3,
+    format_unequal_witness,
+    unequal_len,
 )
-from stage5_rect_deep_probes import _min_coloring, _rect_mbits_from_words, _rgfs
+from stage5_unequal_len_deep_probes import _min_coloring, _rgfs, _unequal_mbits_from_words
 
 
 def _min_period(W: tuple[int, ...] | str) -> int:
@@ -39,7 +38,7 @@ def _canon_part(labels) -> tuple[int, ...]:
 
 
 def _all_canonical_4colorings(mA: int, mB: int, M_bits: dict[tuple[int, int], bool]):
-    real, comps, _, adj, _, raw_clauses, _ = analyze_rect_matrix_pure_python(mA, mB, M_bits)
+    real, comps, _, adj, _, raw_clauses, _ = analyze_unequal_matrix_pure_python(mA, mB, M_bits)
     assert real
     classes = sorted(adj.keys())
     idx = {c: i for i, c in enumerate(classes)}
@@ -113,8 +112,8 @@ def experiment_1_period_peeling() -> None:
                 pX = _min_period(X)
                 if pX >= mX:
                     continue
-                M = _rect_mbits_from_words(X, Y)
-                sig = tuple(M[(E, s)] for E in range(4) for s in range(rect_len(E, mX, mY)))
+                M = _unequal_mbits_from_words(X, Y)
+                sig = tuple(M[(E, s)] for E in range(4) for s in range(unequal_len(E, mX, mY)))
                 if sig in seen:
                     continue
                 seen.add(sig)
@@ -125,9 +124,9 @@ def experiment_1_period_peeling() -> None:
                 if pX0 < pX and len(ex_iter) < 3:
                     ex_iter.append((_fmt(X), pX, _fmt(X0), pX0, _fmt(Y)))
 
-                M0 = _rect_mbits_from_words(X0, Y)
-                r_full, comps, _, adj, _, raw_cl, (qx, qy) = analyze_rect_matrix_pure_python(mX, mY, M)
-                r_0, comps0, _, adj0, _, raw_cl0, (qx0, qy0) = analyze_rect_matrix_pure_python(pX, mY, M0)
+                M0 = _unequal_mbits_from_words(X0, Y)
+                r_full, comps, _, adj, _, raw_cl, (qx, qy) = analyze_unequal_matrix_pure_python(mX, mY, M)
+                r_0, comps0, _, adj0, _, raw_cl0, (qx0, qy0) = analyze_unequal_matrix_pure_python(pX, mY, M0)
                 assert r_full and r_0
 
                 # Partition comparison on shared domain (0..pX-1) U Y
@@ -175,7 +174,7 @@ def experiment_1_period_peeling() -> None:
                 fail_tail0 = 0
                 for X0c, Yc in cols0:
                     Xc = tuple(X0c[i % pX] for i in range(mX))
-                    M_ext = _rect_mbits_from_words(Xc, Yc)
+                    M_ext = _unequal_mbits_from_words(Xc, Yc)
                     if M_ext == M:
                         ok_cnt += 1
                     else:
@@ -201,7 +200,7 @@ def experiment_1_period_peeling() -> None:
                 cols_full = _all_canonical_4colorings(mX, mY, M)
                 rev_ok = 0
                 for Xc, Yc in cols_full:
-                    if _rect_mbits_from_words(Xc[:pX], Yc) == M0:
+                    if _unequal_mbits_from_words(Xc[:pX], Yc) == M0:
                         rev_ok += 1
                 if rev_ok == len(cols_full):
                     rev_stats["ALL_restrict_ok"] += 1
@@ -255,26 +254,30 @@ def experiment_2_single_char_peeling() -> None:
         mX, mY = len(X), len(Y)
         if mode == "X[:-1]":
             Xt, Yt = X[:-1], Y
-            keep_full = lambda comps: comps[: mX - 1] + comps[mX:]
+            def keep_full(comps):
+                return comps[: mX - 1] + comps[mX:]
             add_right = True
             on_X = True
         elif mode == "X[1:]":
             Xt, Yt = X[1:], Y
-            keep_full = lambda comps: comps[1:mX] + comps[mX:]
+            def keep_full(comps):
+                return comps[1:mX] + comps[mX:]
             add_right = False
             on_X = True
         elif mode == "Y[:-1]":
             Xt, Yt = X, Y[:-1]
-            keep_full = lambda comps: comps[:mX] + comps[mX : mX + mY - 1]
+            def keep_full(comps):
+                return comps[:mX] + comps[mX : mX + mY - 1]
             add_right = True
             on_X = False
         else:  # Y[1:]
             Xt, Yt = X, Y[1:]
-            keep_full = lambda comps: comps[:mX] + comps[mX + 1 :]
+            def keep_full(comps):
+                return comps[:mX] + comps[mX + 1 :]
             add_right = False
             on_X = False
 
-        Mt = _rect_mbits_from_words(Xt, Yt)
+        Mt = _unequal_mbits_from_words(Xt, Yt)
         cols_t = _all_canonical_4colorings(len(Xt), len(Yt), Mt)
         ok_cnt = 0
         for Xtc, Ytc in cols_t:
@@ -287,7 +290,7 @@ def experiment_2_single_char_peeling() -> None:
                 else:
                     Xn = Xtc
                     Yn = (Ytc + (c,)) if add_right else ((c,) + Ytc)
-                if _rect_mbits_from_words(Xn, Yn) == M:
+                if _unequal_mbits_from_words(Xn, Yn) == M:
                     extends = True
                     break
             if extends:
@@ -301,23 +304,23 @@ def experiment_2_single_char_peeling() -> None:
             seen = set()
             for w in _rgfs(mX + mY):
                 X, Y = w[:mX], w[mX:]
-                M = _rect_mbits_from_words(X, Y)
+                M = _unequal_mbits_from_words(X, Y)
                 # Filter: strictly unbordered diagonal (XX_{>0} == 0 and YY_{>0} == 0)
                 if any(M[(0, s)] for s in range(1, mX)) or any(M[(3, s)] for s in range(1, mY)):
                     continue
-                sig = tuple(M[(E, s)] for E in range(4) for s in range(rect_len(E, mX, mY)))
+                sig = tuple(M[(E, s)] for E in range(4) for s in range(unequal_len(E, mX, mY)))
                 if sig in seen:
                     continue
                 seen.add(sig)
                 total_unb += 1
 
-                _, comps, _, _, _, _, (qx, qy) = analyze_rect_matrix_pure_python(mX, mY, M)
+                _, comps, _, _, _, _, (qx, qy) = analyze_unequal_matrix_pure_python(mX, mY, M)
                 # Test X[:-1] in detail
                 Mt, cols_t, ok_cnt, keep_full = test_one_deletion(X, Y, M, "X[:-1]")
                 is_t_bord = (_min_period(X[:-1]) < mX - 1)
                 trunc_bordered["X[:-1]_becomes_bordered" if is_t_bord else "X[:-1]_stays_unbordered"] += 1
 
-                _, comps_t, _, _, _, _, _ = analyze_rect_matrix_pure_python(mX - 1, mY, Mt)
+                _, comps_t, _, _, _, _, _ = analyze_unequal_matrix_pure_python(mX - 1, mY, Mt)
                 pf = _canon_part(keep_full(comps))
                 pt = _canon_part(comps_t)
                 kf, kt = len(set(pf)), len(set(pt))
@@ -347,7 +350,7 @@ def experiment_2_single_char_peeling() -> None:
 
                 # Reverse restriction on X[:-1]
                 cols_full = _all_canonical_4colorings(mX, mY, M)
-                rev_ok = sum(1 for Xc, Yc in cols_full if _rect_mbits_from_words(Xc[:-1], Yc) == Mt)
+                rev_ok = sum(1 for Xc, Yc in cols_full if _unequal_mbits_from_words(Xc[:-1], Yc) == Mt)
                 rev_xright["ALL" if rev_ok == len(cols_full) else ("NONE" if rev_ok == 0 else "SOME")] += 1
 
                 # Check all 4 endpoint deletions
@@ -387,11 +390,11 @@ def _run_unbordered_sat(mX: int, mY: int, query: str, timeout_s: float = 15.0):
     t0 = time.monotonic()
     if query == "XY+YX>=3":
         # Reuse run_r3 encoder idea but fix XX_{>0}=0 and YY_{>0}=0
-        base = encode_rect_g2_base(mX, mY, min_size=3)
+        base = encode_unequal_g2_base(mX, mY, min_size=3)
     elif query == "3core":
-        base = encode_rect_g2_base(mX, mY, min_size=4)
+        base = encode_unequal_g2_base(mX, mY, min_size=4)
     elif query == "M2_deg3":
-        base = encode_rect_g2_base(mX, mY, min_size=4)
+        base = encode_unequal_g2_base(mX, mY, min_size=4)
     else:
         raise ValueError(query)
 
@@ -405,7 +408,7 @@ def _run_unbordered_sat(mX: int, mY: int, query: str, timeout_s: float = 15.0):
     if query == "3core":
         add_min_deg_guard(base, inS, k=3, tag="uc3")
     elif query == "M2_deg3":
-        D_max, ge_dist = add_rect_comp_dist_vars(base)
+        D_max, ge_dist = add_unequal_comp_dist_vars(base)
         pickV = [vp.id(("pickV", r)) for r in range(N)]
         cnf.append(pickV)
         for r in range(N):
@@ -420,8 +423,7 @@ def _run_unbordered_sat(mX: int, mY: int, query: str, timeout_s: float = 15.0):
         add_min_deg_guard(base, lambda r: pickV[r], k=3, tag="um3")
     else:  # XY+YX>=3
         from pysat.card import CardEnc, EncType
-        from stage4_rect_sat_probes import add_rect_per_entry_g2_to_vstar
-        D_max, ge_dist = add_rect_comp_dist_vars(base)
+        D_max, ge_dist = add_unequal_comp_dist_vars(base)
         pickV = [vp.id(("pickV", r)) for r in range(N)]
         cnf.append(pickV)
         for r in range(N):
@@ -433,7 +435,7 @@ def _run_unbordered_sat(mX: int, mY: int, query: str, timeout_s: float = 15.0):
                 for r2 in range(N):
                     if r1 != r2:
                         cnf.append([-pickV[r1], -inS(r2), -ge_dist[r2][d], ge_dist[r1][d]])
-        nbrE = add_rect_per_entry_g2_to_vstar(base, pickV)
+        nbrE = add_unequal_per_entry_g2_to_vstar(base, pickV)
         u_lits = []
         for r in range(N):
             uv = vp.id(("uvxy", r))
@@ -443,21 +445,16 @@ def _run_unbordered_sat(mX: int, mY: int, query: str, timeout_s: float = 15.0):
             u_lits.append(uv)
         cnf.extend(CardEnc.atleast(u_lits, bound=3, vpool=vp, encoding=EncType.seqcounter))
 
-    slv = Cadical195(bootstrap_with=cnf.clauses)
-    timer = threading.Timer(timeout_s, slv.interrupt)
-    timer.start()
-    res = slv.solve_limited(expect_interrupt=True)
-    timer.cancel()
+    res, raw_mdl = solve_cadical_with_timeout(cnf.clauses, timeout_s=timeout_s)
     dt = time.monotonic() - t0
     info = ""
-    if res is True:
-        mdl = set(slv.get_model())
+    if res is True and raw_mdl is not None:
+        mdl = set(raw_mdl)
         M_bits = extract_mbits(base, mdl)
         assert not any(M_bits[(0, s)] for s in range(1, mX))
         assert not any(M_bits[(3, s)] for s in range(1, mY))
         fv = [r for r in range(N) if query != "3core" and vp.id(("pickV", r)) in mdl]
-        info = format_rect_witness(mX, mY, M_bits, focus_v=(fv[0] if fv else None))
-    slv.delete()
+        info = format_unequal_witness(mX, mY, M_bits, focus_v=(fv[0] if fv else None))
     return ("SAT" if res is True else ("UNSAT" if res is False else "TIMEOUT"), dt, info)
 
 
@@ -473,15 +470,15 @@ def experiment_3_unbordered_core_hardness() -> None:
     for name, Xs, Ys in extremal:
         X = tuple(ord(c) for c in Xs)
         Y = tuple(ord(c) for c in Ys)
-        M = _rect_mbits_from_words(X, Y)
+        M = _unequal_mbits_from_words(X, Y)
         pX, pY = _min_period(X), _min_period(Y)
-        _, _, _, adj, mds, _, _ = analyze_rect_matrix_pure_python(len(X), len(Y), M)
+        _, _, _, adj, mds, _, _ = analyze_unequal_matrix_pure_python(len(X), len(Y), M)
         # Check Move 2 X[:-1] -> X 1-char 4-col extendability for small ones (len <= 8)
         ext_msg = ""
         if len(X) <= 8:
-            Mt = _rect_mbits_from_words(X[:-1], Y)
+            Mt = _unequal_mbits_from_words(X[:-1], Y)
             cols_t = _all_canonical_4colorings(len(X) - 1, len(Y), Mt)
-            ok = sum(1 for Xtc, Ytc in cols_t if any(_rect_mbits_from_words(Xtc + (c,), Ytc) == M for c in range(4)))
+            ok = sum(1 for Xtc, Ytc in cols_t if any(_unequal_mbits_from_words(Xtc + (c,), Ytc) == M for c in range(4)))
             ext_msg = f" | X[:-1]->X ext={ok}/{len(cols_t)}"
         print(f"  {name}: min_period=({pX}/{len(X)}, {pY}/{len(Y)}), classes={len(adj)}, edges={sum(len(v) for v in adj.values())//2}{ext_msg}")
 

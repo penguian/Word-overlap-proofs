@@ -14,7 +14,7 @@ import time
 from pysat.card import CardEnc, EncType
 from pysat.solvers import Glucose42
 
-from stage0a_g2_sat import aligned_slots, analyze_matrix_pure_python, encode_g2_base
+from stage0a_g2_sat import aligned_pos, analyze_matrix_pure_python, encode_g2_base
 from stage0_peeling_sat import add_comp_dist_vars
 
 
@@ -62,8 +62,8 @@ def add_per_entry_g2_to_vstar(base: dict, pickV: list[int]):
         # sw(E, s, r): shift (E, s) witnesses G2Edge between v* and r
         sw_by_r = {r: [] for r in range(N)}
         for si, (ent, s) in enumerate(shs):
-            seen_slots = sorted({x for j in range(m - s) for x in aligned_slots(ent, s, j, m)})
-            seen_pairs = sorted({tuple(sorted(aligned_slots(ent, s, j, m))) for j in range(m - s)})
+            seen_pos = sorted({x for j in range(m - s) for x in aligned_pos(ent, s, j, m)})
+            seen_pairs = sorted({tuple(sorted(aligned_pos(ent, s, j, m))) for j in range(m - s)})
             for r in range(N):
                 sw = vpool.id(("sw", E, si, r))
                 sw_by_r[r].append(sw)
@@ -72,10 +72,10 @@ def add_per_entry_g2_to_vstar(base: dict, pickV: list[int]):
                 if not (ent == 1 and s == 0):
                     cnf.append([-sw, -b_var(ent, s)])
 
-                # Slot p in `{v*, r}` iff matchV(p) \/ (r <= p /\ rep[p, r])
+                # Position p in `{v*, r}` iff matchV(p) \/ (r <= p /\ rep[p, r])
                 # Note `inEnd[p]` per (E, si, r):
                 inEnd = {}
-                for p in seen_slots:
+                for p in seen_pos:
                     ep = vpool.id(("inE", E, si, r, p))
                     inEnd[p] = ep
                     if r <= p:
@@ -145,17 +145,17 @@ def encode_conservation_query(m: int, query: str):
         cnf.extend(CardEnc.atleast(lits, bound=3, vpool=vpool, encoding=EncType.seqcounter))
     elif query == "all4_distinct":
         # 4 distinct vertices u_0, u_1, u_2, u_3 in S \ {v*} with nbrE[E, u_E]
-        slots = [[vpool.id(("a4", E, r)) for r in range(N)] for E in range(4)]
+        picks = [[vpool.id(("a4", E, r)) for r in range(N)] for E in range(4)]
         for E in range(4):
-            cnf.append(slots[E])
+            cnf.append(picks[E])
             for r1 in range(N):
-                cnf.append([-slots[E][r1], nbrE[(E, r1)]])
+                cnf.append([-picks[E][r1], nbrE[(E, r1)]])
                 for r2 in range(r1 + 1, N):
-                    cnf.append([-slots[E][r1], -slots[E][r2]])
+                    cnf.append([-picks[E][r1], -picks[E][r2]])
         for r in range(N):
             for E1 in range(4):
                 for E2 in range(E1 + 1, 4):
-                    cnf.append([-slots[E1][r], -slots[E2][r]])
+                    cnf.append([-picks[E1][r], -picks[E2][r]])
     else:
         raise ValueError(query)
 
@@ -176,7 +176,7 @@ def verify_conservation_model(m: int, query: str, M_bits: dict[tuple[int, int], 
     for E in range(4):
         for s in range(m):
             if not M_bits[(E, s)]:
-                dis = {tuple(sorted((comps[u], comps[v]))) for j in range(m - s) for u, v in [aligned_slots(E, s, j, m)] if comps[u] != comps[v]}
+                dis = {tuple(sorted((comps[u], comps[v]))) for j in range(m - s) for u, v in [aligned_pos(E, s, j, m)] if comps[u] != comps[v]}
                 if len(dis) == 1:
                     e = next(iter(dis))
                     by_pair_E.setdefault(e, set()).add(E)
@@ -192,13 +192,20 @@ def verify_conservation_model(m: int, query: str, M_bits: dict[tuple[int, int], 
                     e_nbrs[E].add(u)
         counts = tuple(len(e_nbrs[E]) for E in range(4))
         ok = False
-        if query == "XX>=2": ok = counts[0] >= 2
-        elif query == "XX>=3": ok = counts[0] >= 3
-        elif query == "XY>=2": ok = counts[1] >= 2
-        elif query == "XY>=3": ok = counts[1] >= 3
-        elif query == "XX+YY>=3": ok = len(e_nbrs[0] | e_nbrs[3]) >= 3
-        elif query == "XY+YX>=3": ok = len(e_nbrs[1] | e_nbrs[2]) >= 3
-        elif query == "XX+XY>=3": ok = len(e_nbrs[0] | e_nbrs[1]) >= 3
+        if query == "XX>=2":
+            ok = counts[0] >= 2
+        elif query == "XX>=3":
+            ok = counts[0] >= 3
+        elif query == "XY>=2":
+            ok = counts[1] >= 2
+        elif query == "XY>=3":
+            ok = counts[1] >= 3
+        elif query == "XX+YY>=3":
+            ok = len(e_nbrs[0] | e_nbrs[3]) >= 3
+        elif query == "XY+YX>=3":
+            ok = len(e_nbrs[1] | e_nbrs[2]) >= 3
+        elif query == "XX+XY>=3":
+            ok = len(e_nbrs[0] | e_nbrs[1]) >= 3
         elif query == "all4_distinct":
             from itertools import product
             for tup in product(e_nbrs[0], e_nbrs[1], e_nbrs[2], e_nbrs[3]):
@@ -239,7 +246,6 @@ def extract_minimal_unsat_core_m5():
     base = encode_g2_base(m, min_size=5, symbreak=False)
     cnf = base["cnf"]
     vpool = base["vpool"]
-    b_var = base["b_var"]
     inS = base["inS"]
     N = base["N"]
     D_max, ge_dist = add_comp_dist_vars(base)
@@ -260,17 +266,17 @@ def extract_minimal_unsat_core_m5():
     nbrE = add_per_entry_g2_to_vstar(base, pickV)
     # Use assumption literals `act[E]` to gate each of the 4 entry requirements
     act = [vpool.id(("act_entry", E)) for E in range(4)]
-    slots = [[vpool.id(("cu", E, r)) for r in range(N)] for E in range(4)]
+    picks = [[vpool.id(("cu", E, r)) for r in range(N)] for E in range(4)]
     for E in range(4):
-        cnf.append([-act[E]] + slots[E])
+        cnf.append([-act[E]] + picks[E])
         for r1 in range(N):
-            cnf.append([-slots[E][r1], nbrE[(E, r1)]])
+            cnf.append([-picks[E][r1], nbrE[(E, r1)]])
             for r2 in range(r1 + 1, N):
-                cnf.append([-slots[E][r1], -slots[E][r2]])
+                cnf.append([-picks[E][r1], -picks[E][r2]])
     for r in range(N):
         for E1 in range(4):
             for E2 in range(E1 + 1, 4):
-                cnf.append([-slots[E1][r], -slots[E2][r]])
+                cnf.append([-picks[E1][r], -picks[E2][r]])
 
     # Also test minimal subset of 1-bit positions + 4 entry locks
     solver = Glucose42(bootstrap_with=cnf.clauses)

@@ -5,7 +5,7 @@ Unified U_any + M2_strong conservation probes.
 Tests whether our M2_strong per-entry conservation laws (`XX<=2`, `XY<=2`,
 `XX+YY<=2`, `XY+YX<=2`) and palette-independent `<=3` total bound hold for
 *effective colour-blocking shifts* in `U_any` (combining G_2(M)-edges and
-critical H_{>=2}(M)-hyperedges under any valid partial q-colouring of a
+critical H_{>=2}(M) disjunctive pair-clauses under any valid partial q-colouring of a
 reverse-M2 prefix P):
 
   - Suite C: 1-word `U_any` Rosetta Stone test (`q = 2` and `q = 3`, `m = 3..10`),
@@ -17,14 +17,13 @@ reverse-M2 prefix P):
 
 from __future__ import annotations
 
-from concurrent.futures import ProcessPoolExecutor, as_completed
-import threading
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import time
 from pysat.card import CardEnc, EncType
 from pysat.formula import CNF, IDPool
-from pysat.solvers import Cadical195
 
-from stage0a_g2_sat import aligned_slots, analyze_matrix_pure_python, encode_g2_base
+from sat_timeout import solve_cadical_with_timeout
+from stage0a_g2_sat import aligned_pos, analyze_matrix_pure_python, encode_g2_base
 from stage0_peeling_sat import add_comp_dist_vars
 
 
@@ -113,7 +112,8 @@ def run_1word_uany(task):
                 cnf.append([-al, -rep(j, r)])
 
     L_max = m - 1
-    ge_lvl = lambda i, t: vp.id(("gl1", i, t))
+    def ge_lvl(i: int, t: int) -> int:
+        return vp.id(("gl1", i, t))
     for i in range(m):
         for t in range(2, L_max + 1):
             cnf.append([-ge_lvl(i, t), ge_lvl(i, t - 1)])
@@ -165,7 +165,8 @@ def run_1word_uany(task):
                     cnf.append([-pickV[rv], -ge_dist[r][d], ge_dist[rv][d], -inP[r]])
                     cnf.append([-pickV[rv], -rep(r, r), -ge_dist[rv][d], ge_dist[r][d], inP[r]])
 
-    col = lambda i, c: vp.id(("c1", i, c))
+    def col(i: int, c: int) -> int:
+        return vp.id(("c1", i, c))
     for i in range(m):
         cnf.append([col(i, c) for c in range(q)])
         for c1 in range(q):
@@ -194,10 +195,10 @@ def run_1word_uany(task):
     # P valid
     for s in range(1, m):
         pairs = [(s + j, j) for j in range(m - s)]
-        slots = sorted({x for p in pairs for x in p})
+        positions = sorted({x for p in pairs for x in p})
         suppP = vp.id(("suppP1", s))
-        cnf.append([-sInP[u] for u in slots] + [suppP])
-        for u in slots:
+        cnf.append([-sInP[u] for u in positions] + [suppP])
+        for u in positions:
             cnf.append([-suppP, sInP[u]])
         dfs = []
         for j, (u, v) in enumerate(pairs):
@@ -213,11 +214,11 @@ def run_1word_uany(task):
         bss = []
         for s in range(1, m):
             pairs = [(s + j, j) for j in range(m - s)]
-            slots = sorted({x for p in pairs for x in p})
+            positions = sorted({x for p in pairs for x in p})
             bs = vp.id(("bs1", cv, s))
             bss.append(bs)
             cnf.append([-bs, -b_var(s)])
-            for u in slots:
+            for u in positions:
                 cnf.append([-bs, sInPV[u]])
             for u, v in pairs:
                 cnf.append([-bs, -sIsV[u], -sInP[v], col(v, cv)])
@@ -227,15 +228,11 @@ def run_1word_uany(task):
         cnf.append([-blk_c[cv]] + bss)
     cnf.extend(CardEnc.atleast(blk_c, bound=2, vpool=vp, encoding=EncType.seqcounter))
 
-    slv = Cadical195(bootstrap_with=cnf.clauses)
-    timer = threading.Timer(timeout_s, slv.interrupt)
-    timer.start()
-    res = slv.solve_limited(expect_interrupt=True)
-    timer.cancel()
+    res, model_list = solve_cadical_with_timeout(cnf.clauses, timeout_s=timeout_s)
     dt = time.monotonic() - t0
     info = ""
-    if res is True:
-        mdl = set(slv.get_model())
+    if res is True and model_list is not None:
+        mdl = set(model_list)
         v_bits = {s: (b_var(s) in mdl) for s in range(m)}
         vstar = [r for r in range(m) if pickV[r] in mdl][0]
         P = sorted(r for r in range(m) if inP[r] in mdl)
@@ -267,7 +264,6 @@ def run_1word_uany(task):
                             blocked.setdefault(cv, []).append(f"s={s}[{kind}]")
         assert len(blocked) >= 2, "1-word U_any verifier failed!"
         info = f"w={qword} v*={vstar}(d*={dv}) pcols={pcols} blocked={blocked}"
-    slv.delete()
     st = "SAT" if res is True else ("UNSAT" if res is False else "TIMEOUT")
     return ("1W", m, q, st, dt, info)
 
@@ -301,11 +297,11 @@ def verify_uany_model(
         if not M_bits[(E, s)]:
             dis = set()
             for j in range(m - s):
-                u, v = aligned_slots(E, s, j, m)
+                u, v = aligned_pos(E, s, j, m)
                 if comps[u] != comps[v]:
                     dis.add((min(comps[u], comps[v]), max(comps[u], comps[v])))
             clauses[(E, s)] = dis
-            pairs = [aligned_slots(E, s, j, m) for j in range(m - s)]
+            pairs = [aligned_pos(E, s, j, m) for j in range(m - s)]
             if all(comps[u] in P and comps[v] in P for u, v in pairs):
                 assert any(pcols[comps[u]] != pcols[comps[v]] for u, v in pairs), "P invalid!"
 
@@ -320,7 +316,7 @@ def verify_uany_model(
     for E in range(4):
         for ent, s in shifts_by_E[E]:
             if not M_bits[(ent, s)]:
-                pairs = [aligned_slots(ent, s, j, m) for j in range(m - s)]
+                pairs = [aligned_pos(ent, s, j, m) for j in range(m - s)]
                 if not all((comps[u] in P or comps[u] == vstar) and (comps[v] in P or comps[v] == vstar) for u, v in pairs):
                     continue
                 for cv in range(q):
@@ -390,7 +386,8 @@ def run_2word_uany(task):
                     cnf.append([-pickV[rv], -ge_dist[r][d], ge_dist[rv][d], -inP[r]])
                     cnf.append([-pickV[rv], -rep(r, r), -ge_dist[rv][d], ge_dist[r][d], inP[r]])
 
-    col = lambda u, c: vp.id(("col", u, c))
+    def col(u: int, c: int) -> int:
+        return vp.id(("col", u, c))
     for u in range(N):
         cnf.append([col(u, c) for c in range(q)])
         for c1 in range(q):
@@ -419,11 +416,11 @@ def run_2word_uany(task):
     # P valid on all 0-shifts supported inside P
     all_shifts = [(1, 0)] + [(E, s) for E in range(4) for s in range(1, m)]
     for ti, (E, s) in enumerate(all_shifts):
-        pairs = [aligned_slots(E, s, j, m) for j in range(m - s)]
-        slots_t = sorted({x for p in pairs for x in p})
+        pairs = [aligned_pos(E, s, j, m) for j in range(m - s)]
+        pos_t = sorted({x for p in pairs for x in p})
         suppP = vp.id(("suppP", ti))
-        cnf.append([-sInP[u] for u in slots_t] + [suppP])
-        for u in slots_t:
+        cnf.append([-sInP[u] for u in pos_t] + [suppP])
+        for u in pos_t:
             cnf.append([-suppP, sInP[u]])
         dfs = []
         for j, (u, v) in enumerate(pairs):
@@ -446,13 +443,13 @@ def run_2word_uany(task):
         for cv in range(q):
             bss = []
             for si, (ent, s) in enumerate(shifts_by_E[E]):
-                pairs = [aligned_slots(ent, s, j, m) for j in range(m - s)]
-                slots_t = sorted({x for p in pairs for x in p})
+                pairs = [aligned_pos(ent, s, j, m) for j in range(m - s)]
+                pos_t = sorted({x for p in pairs for x in p})
                 bs = vp.id(("bs", E, cv, si))
                 bss.append(bs)
                 if not (ent == 1 and s == 0):
                     cnf.append([-bs, -b_var(ent, s)])
-                for u in slots_t:
+                for u in pos_t:
                     cnf.append([-bs, sInPV[u]])
                 for u, v in pairs:
                     cnf.append([-bs, -sIsV[u], -sInP[v], col(v, cv)])
@@ -481,21 +478,16 @@ def run_2word_uany(task):
     else:
         raise ValueError(query)
 
-    slv = Cadical195(bootstrap_with=cnf.clauses)
-    timer = threading.Timer(timeout_s, slv.interrupt)
-    timer.start()
-    res = slv.solve_limited(expect_interrupt=True)
-    timer.cancel()
+    res, model_list = solve_cadical_with_timeout(cnf.clauses, timeout_s=timeout_s)
     dt = time.monotonic() - t0
     info = ""
-    if res is True:
-        mdl = set(slv.get_model())
+    if res is True and model_list is not None:
+        mdl = set(model_list)
         M_bits = {(E, s): (b_var(E, s) in mdl) for E in range(4) for s in range(m)}
         vstar = [r for r in range(N) if pickV[r] in mdl][0]
         P = {r for r in range(N) if inP[r] in mdl}
         pcols = {r: [c for c in range(q) if col(r, c) in mdl][0] for r in P}
         info = verify_uany_model(m, q, query, M_bits, vstar, P, pcols)
-    slv.delete()
     st = "SAT" if res is True else ("UNSAT" if res is False else "TIMEOUT")
     return ("2W", m, q, query, st, dt, info)
 
@@ -504,7 +496,7 @@ def main() -> None:
     print("=== Suite C: 1-word U_any Rosetta Stone (`1w_eff >= 2`, m = 3..10, q = 2, 3) ===", flush=True)
     c_tasks = [(m, q, 30.0) for q in (2, 3) for m in range(3, 11)]
     c_res = {}
-    with ProcessPoolExecutor(max_workers=6) as ex:
+    with ThreadPoolExecutor(max_workers=6) as ex:
         for fut in as_completed([ex.submit(run_1word_uany, t) for t in c_tasks]):
             _, m, q, st, dt, info = fut.result()
             c_res[(q, m)] = (st, dt, info)
@@ -524,7 +516,7 @@ def main() -> None:
     b_tasks = [(m, 5, "eff_total>=4", 45.0) for m in range(4, 10)]
 
     ab_res = {}
-    with ProcessPoolExecutor(max_workers=6) as ex:
+    with ThreadPoolExecutor(max_workers=6) as ex:
         for fut in as_completed([ex.submit(run_2word_uany, t) for t in (a_tasks + b_tasks)]):
             _, m, q, qy, st, dt, info = fut.result()
             ab_res[(q, m, qy)] = (st, dt, info)
