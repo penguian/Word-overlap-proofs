@@ -1,6 +1,6 @@
 # Visibility-Horizon Analysis for `U_any`
 
-> Historical pre-completion research note (Phase 1–3). For the current unified terminology and simplified Lean 4 architecture (`31` files, `21,452` lines), see [TERMINOLOGY.md](./TERMINOLOGY.md) and [CODEBASE_WALKTHROUGH.md](./CODEBASE_WALKTHROUGH.md).
+> Historical pre-completion research note (Phase 1–3). For the current unified terminology and simplified Lean 4 architecture (`31` files, `21,453` lines), see [TERMINOLOGY.md](./TERMINOLOGY.md) and [CODEBASE_WALKTHROUGH.md](./CODEBASE_WALKTHROUGH.md).
 
 This note documents the pure-word reduction of the `U_any` neighbourhood bound (`<= 3` blocked colours from the pre-coloured shell) via the visibility-horizon model, together with verified SAT evidence and proofs for the single-wildcard regime (`1H`) and the centred regime (`C_center`).
 

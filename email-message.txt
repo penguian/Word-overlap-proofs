@@ -15,7 +15,7 @@ Specifically, the repository proves two main theorems:
 1. g2_three_degenerate: for every finite alphabet size q, every length m >= 1, and every q-realizable 2x2 pair-correlation matrix M, the forced conflict graph G_2(M) on equality components is 3-degenerate.
 2. pair_saturation_q4: every realizable 2x2 pair-correlation matrix over any finite alphabet [q] is already realizable over [4], giving b(m, q) = b(m, 4) for all q > 4 and m >= 1.
 
-The formalization spans 31 files (21,452 lines) and compiles in Lean v4.36.0 core with zero Mathlib or external dependencies, zero sorry placeholders, zero custom axioms, zero compiler warnings, and a 541-line specification base. The repository also includes a 15-page working draft (paper/word_overlap_pair_saturation.tex), an architectural walkthrough (docs/CODEBASE_WALKTHROUGH.md), a unified terminology guide (docs/TERMINOLOGY.md), and the exploratory Python/SAT/C scripts used during discovery (unused by the Lean kernel).
+The formalization spans 31 files (21,453 lines) and compiles in Lean v4.36.0 core with zero Mathlib or external dependencies, zero sorry placeholders, zero custom axioms, zero compiler warnings, and a 541-line specification base. The repository also includes a 15-page working draft (paper/word_overlap_pair_saturation.tex), an architectural walkthrough (docs/CODEBASE_WALKTHROUGH.md), a unified terminology guide (docs/TERMINOLOGY.md), and the exploratory Python/SAT/C scripts used during discovery (unused by the Lean kernel).
 
 I would very much welcome any comments, pointers to related work I may have missed, or suggestions on the working draft before I prepare it for arXiv and journal submission.
 

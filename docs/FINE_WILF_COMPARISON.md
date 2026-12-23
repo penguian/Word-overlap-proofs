@@ -1,6 +1,6 @@
 # Fine–Wilf Comparison: WordOverlapProofs vs. Mathlib4
 
-> Historical pre-completion research note (Phase 1–3). For the current unified terminology and simplified Lean 4 architecture (`31` files, `21,452` lines), see [TERMINOLOGY.md](./TERMINOLOGY.md) and [CODEBASE_WALKTHROUGH.md](./CODEBASE_WALKTHROUGH.md).
+> Historical pre-completion research note (Phase 1–3). For the current unified terminology and simplified Lean 4 architecture (`31` files, `21,453` lines), see [TERMINOLOGY.md](./TERMINOLOGY.md) and [CODEBASE_WALKTHROUGH.md](./CODEBASE_WALKTHROUGH.md).
 
 Mathlib4 includes Fine and Wilf's Periodicity Lemma in `Mathlib/Data/List/PeriodicityLemma.lean` (authored by Štěpán Holub in 2025). This note compares that Mathlib4 formalization against the standalone proof in `WordOverlapProofs/FineWilf.lean`.
 

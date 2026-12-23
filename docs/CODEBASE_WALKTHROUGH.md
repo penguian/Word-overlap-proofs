@@ -2,7 +2,7 @@
 
 ## 1. Overview and Reading Map
 
-This guide documents the Lean 4 codebase, visual architecture, verification audit, and development provenance for `Word-overlap-proofs` at commit `e2cc7a5`. For the unified vocabulary mapping literature terms to Lean 4 identifiers, see [TERMINOLOGY.md](./TERMINOLOGY.md). For formal mathematical definitions, Theorem 1.1, the five-step proof sketch, Phase 1–2 SAT/C tables, landmark SAT-proof comparison, proof complexity assessment, dated Left to Solve benchmark status (8 December 2026), glossary, symbol table, and verified bibliography, see [word_overlap_pair_saturation.tex](../paper/word_overlap_pair_saturation.tex) alongside [references.bib](../paper/references.bib) and [citation_evidence.md](../paper/citation_evidence.md). For build and quick-check commands, see [README.md](../README.md).
+This guide documents the Lean 4 codebase, visual architecture, verification audit, and development provenance for `Word-overlap-proofs`. For the unified vocabulary mapping literature terms to Lean 4 identifiers, see [TERMINOLOGY.md](./TERMINOLOGY.md). For formal mathematical definitions, Theorem 1.1, the five-step proof sketch, Phase 1–2 SAT/C tables, landmark SAT-proof comparison, proof complexity assessment, dated Left to Solve benchmark status (8 December 2026), glossary, symbol table, and verified bibliography, see [word_overlap_pair_saturation.tex](../paper/word_overlap_pair_saturation.tex) alongside [references.bib](../paper/references.bib) and [citation_evidence.md](../paper/citation_evidence.md). For build and quick-check commands, see [README.md](../README.md).
 
 ---
 
@@ -61,7 +61,7 @@ flowchart TD
 
 ---
 
-## 3. Lean 4 Codebase Walkthrough (31 Files, 21,452 Lines at `e2cc7a5`)
+## 3. Lean 4 Codebase Walkthrough (31 Files, 21,453 Lines)
 
 Every module below compiles cleanly in Lean 4.36.0 core with zero external dependencies, zero `sorry`, zero custom `axiom`, zero `maxHeartbeats` overrides, zero compiler warnings, standardized Purpose / Main exports / Key idea headers, 100% public docstring coverage (317/317), and zero theorems of 120 or more lines.
 
@@ -95,11 +95,11 @@ Every module below compiles cleanly in Lean 4.36.0 core with zero external depen
 - [NoWideCross.lean](../WordOverlapProofs/Pair/NoWideCross.lean) (718 lines): proves the absence of four blocked colours without a wide cross-overlap, exporting `exists_wide_cross_of_bound`.
 - [OverlapBounds.lean](../WordOverlapProofs/Pair/OverlapBounds.lean) (91 lines): proves `selfBlocks_ge_dstar_add_one_of_two`, `targetConn_exists_star_cross`, and `selfOverlap_no_short_period_of_star`.
 
-### 3.4 Layer 4: Modular Cycle Helpers and One-Sided Closure (6,854 lines)
+### 3.4 Layer 4: Modular Cycle Helpers and One-Sided Closure (6,855 lines)
 
 - [ModularCycle.lean](../WordOverlapProofs/Pair/ModularCycle.lean) (940 lines): provides four-colour pigeonhole lemmas, `pure_rotation_hits_break`, `period_on_fin_eq_mod`, `cycle_eq_three_colors`, `contractX_ss`, and `cross_neg_window_at_most_two`.
 - [OneSidedReduce.lean](../WordOverlapProofs/Pair/OneSidedReduce.lean) (1,674 lines): defines `OneSidedInv` and contracts one-sided multi-target configurations via `one_sided_X_contract_to_single_star`, `Y_contract_to_min`, and `longY_noShortPeriod_reduce_to_eqLen`.
-- [OneSidedClose.lean](../WordOverlapProofs/Pair/OneSidedClose.lean) (2,535 lines): defines `CloseXPair` and `PseudoXYPos`, subsuming the former `SingleStar.lean` normalization inside the short-$Y$ closure `shortY_at_most_three`.
+- [OneSidedClose.lean](../WordOverlapProofs/Pair/OneSidedClose.lean) (2,536 lines): defines `CloseXPair` and `PseudoXYPos`, subsuming the former `SingleStar.lean` normalization inside the short-$Y$ closure `shortY_at_most_three`.
 - [OneSidedMain.lean](../WordOverlapProofs/Pair/OneSidedMain.lean) (1,705 lines): closes the remaining long-$Y$ cases and exports `one_sided_at_most_three`.
 
 ### 3.5 Layer 5: Arbitrary-Length Two-Sided Multi-Target Reduction and Main Assembly (4,271 lines)
@@ -119,7 +119,7 @@ Every module below compiles cleanly in Lean 4.36.0 core with zero external depen
 
 ## 4. Verification and Axiom Audit
 
-At commit `e2cc7a5`, the repository passes the following verification checks from the repository root:
+The repository passes the following verification checks from the repository root:
 
 - Clean full build: `lake build` compiles all 64 jobs with exit code 0 and zero compiler warnings on Lean 4.36.0 core with zero Mathlib or external dependencies.
 - Completeness and purity: comment-stripped auditing across all 31 `.lean` files confirms zero occurrences of `sorry`, `admit`, custom `axiom`, `maxHeartbeats`, `native_decide`, or `unsafe`.
@@ -139,7 +139,7 @@ At commit `e2cc7a5`, the repository passes the following verification checks fro
 4. Phase 4 — Arbitrary-length lifting of multi-target contractions (3–7 Dec 2026, `ce82bc3`–`460bcfa`): Generalized equal-length pairs to arbitrary-length pairs (`TwoSidedMultiDefs.lean`) and arbitrary-length `1+1` (`TwoSidedPair11Rect.lean`), completing five of six contractions plus the master strong-induction assembly (`TwoSidedMain.lean`).
 5. Phase 5 — Resolving `R1_CX` and closing the main theorems (7–8 Dec 2026, `582a535`–`5fb9cb8`): PySAT checks on period tuples up to $m_Y \le 250$ ruled out fixed period tables ($m_Y = 111$), Critical Factorization ($m_Y = 120$), and single-word $Y$-contraction under a middle cross-overlap, leading to the simultaneous splice in `TwoSidedMultiR1Splice.lean` that first discharged `g2_three_degenerate` and `pair_saturation_q4` with zero `sorry`.
 6. Phase 6 — Post-completion cleanup and decoupling (8 Dec 2026, `10af83f`–`f0c93f5`): Deleted superseded equal-length `TwoSidedPair11.lean`, pruned 386 unused declarations (shrinking total Lean code from 80,850 to 68,947 lines), trimmed `Regimes.lean` to standalone `pair_saturation_unbordered`, and decoupled `MinDist.lean`.
-7. Phase 7 — Proof simplification and universal blocking transfer (22–23 Dec 2026, `3d7e82d`–`9256096`): PySAT feasibility and ablation probes (`scripts/stage11_probe_*.py`) guided extraction of `BorderProj.lean`, `BlocksTransfer.lean` (`universal_blocks_transfer`), and `FactorExcision.lean`. That eliminated `TwoSidedMultiR1Splice.lean` (collapsing 9,714 lines to 361 lines in `MultiTargetSelfPeriod.lean`), subsumed `SingleStar.lean` into `ShortYInv`, retired `TriggerR4_CY_Ov` and `SemanticSingleWordG2.lean`, and compressed the `1+1` base case from 17,057 to 2,689 lines (cutting total Lean code by 68.9% from 68,947 to 21,452 lines).
+7. Phase 7 — Proof simplification and universal blocking transfer (22–23 Dec 2026, `3d7e82d`–`9256096`): PySAT feasibility and ablation probes (`scripts/stage11_probe_*.py`) guided extraction of `BorderProj.lean`, `BlocksTransfer.lean` (`universal_blocks_transfer`), and `FactorExcision.lean`. That eliminated `TwoSidedMultiR1Splice.lean` (collapsing 9,714 lines to 361 lines in `MultiTargetSelfPeriod.lean`), subsumed `SingleStar.lean` into `ShortYInv`, retired `TriggerR4_CY_Ov` and `SemanticSingleWordG2.lean`, and compressed the `1+1` base case from 17,057 to 2,689 lines (cutting total Lean code by 68.9% from 68,947 to 21,453 lines).
 8. Phase 8 — Unified terminology standard and Lean readability refactor (23 Dec 2026, `9797014`–`e2cc7a5`): Created [TERMINOLOGY.md](./TERMINOLOGY.md), renamed 13 modules and all identifiers (including `Slot`→`Pos`, `alignedSlots`→`alignedPos`, `evalSlot`→`evalPos`, `slotPosDist`→`posDist2`), introduced `Distinct4`/`Blocked4` and `section`/`variable` blocks, split all 28 theorems of 120 or more lines into named `private theorem` helpers, and documented 317/317 public declarations.
 
 ### 5.2 SAT-Oracle Diagnostic Loop

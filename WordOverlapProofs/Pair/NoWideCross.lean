@@ -31,7 +31,7 @@ private structure SplitShellInv (X : MaskedWord mX q) (Y : MaskedWord mY q)
     (dstar : Nat) (D : Distinct4 q) : Prop where
   minX : HasMinTargetDist1 X dstar
   noStarY : ∀ j : Fin mY, Y j ≠ .target
-  noQmark : ∀ u : PairPos mX mY, pairAt X Y u ≠ .hole
+  noHole : ∀ u : PairPos mX mY, pairAt X Y u ≠ .hole
   starConnX : ∀ i₁ i₂ : Fin mX, X i₁ = .target → X i₂ = .target → TargetConn1 X i₁ i₂
   reachX : ∀ i : Fin mX, D.symMem (X i) → ShellReach1 X dstar i
   reachY : ∀ j : Fin mY, D.symMem (Y j) → ShellReach1 Y dstar j
@@ -85,7 +85,7 @@ private theorem isolated_pos_unique_X {D : Distinct4 q} (hinv : SplitShellInv X 
       rcases hinv.minX.1 with ⟨i₀, hi₀_st, hi₀_d⟩
       exact (show i₀ ≠ i by intro h; subst h; omega)
         (sameSymPath_ne_of_deg0 hdeg (hinv.starConnX i i₀ hst hi₀_st)))
-    (hinv.reachX i) (hinv.noQmark (.inl i))
+    (hinv.reachX i) (hinv.noHole (.inl i))
     (fun c hc hi hnr => hinv.unreachX c hc i hi hnr)
 
 /-- Symmetric isolation lemma for `Y`: any degree-`0` interior position (`posDist > d*`) of `Y`
@@ -98,7 +98,7 @@ private theorem isolated_pos_unique_Y {D : Distinct4 q} (hinv : SplitShellInv X 
     (∀ i : Fin mX, X i ≠ Y j) ∧
     (∀ j' : Fin mY, Y j' = Y j → j' = j) :=
   isolated_pos_unique_side hgt hdeg (hinv.noStarY j)
-    (hinv.reachY j) (hinv.noQmark (.inr j))
+    (hinv.reachY j) (hinv.noHole (.inr j))
     (fun c hc hj hnr => hinv.unreachY c hc j hj hnr)
 
 /-! ### Part 2: Contraction of `SplitShellInv` and `Blocks` Under `X → B_X` and `Y → B_Y` -/
@@ -110,7 +110,7 @@ private theorem contractX_splitVisInv {p₀ : Nat} {D : Distinct4 q}
     (hmd : 2 * dstar + 1 ≤ mX - p₀) (hpd : p₀ ≤ mX - dstar - 2) :
     SplitShellInv (fun i : Fin (mX - p₀) => X ⟨i.val, by omega⟩) Y dstar D := by
   refine ⟨border_preserves_hasMinTargetDist1 hp₀ rfl hmd hpd hinv.minX, hinv.noStarY,
-    fun u => by cases u with | inl i => exact hinv.noQmark (.inl ⟨i.val, by omega⟩) | inr j => exact hinv.noQmark (.inr j),
+    fun u => by cases u with | inl i => exact hinv.noHole (.inl ⟨i.val, by omega⟩) | inr j => exact hinv.noHole (.inr j),
     fun i₁ i₂ h1 h2 => border_proj_sameSymPath_prefix hp₀_pos hp₀_lt hp₀ hmin_p rfl
       (hinv.starConnX ⟨i₁.val, by omega⟩ ⟨i₂.val, by omega⟩ h1 h2),
     fun i hi => border_proj_shellReach1_prefix hp₀_pos hp₀_lt hp₀ hmin_p rfl (by omega)
@@ -193,7 +193,7 @@ private theorem contractY_splitVisInv {pY : Nat} {D : Distinct4 q}
     (hmd : dstar + 2 ≤ mY - pY) :
     SplitShellInv X (fun j : Fin (mY - pY) => Y ⟨j.val, by omega⟩) dstar D := by
   refine ⟨hinv.minX, fun j hj => hinv.noStarY ⟨j.val, by omega⟩ hj,
-    fun u => by cases u with | inl i => exact hinv.noQmark (.inl i) | inr j => exact hinv.noQmark (.inr ⟨j.val, by omega⟩),
+    fun u => by cases u with | inl i => exact hinv.noHole (.inl i) | inr j => exact hinv.noHole (.inr ⟨j.val, by omega⟩),
     hinv.starConnX, hinv.reachX,
     fun j hj => border_proj_shellReach1_prefix hpY_pos hpY_lt hpY hmin_p rfl hmd
       (hinv.reachY ⟨j.val, by omega⟩ hj),

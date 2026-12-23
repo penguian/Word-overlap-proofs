@@ -184,7 +184,7 @@ def SelfBlocks {m q : Nat} (X : MaskedWord m q) (c : Fin q) (s : Nat) : Prop :=
       (X ⟨j, by omega⟩ = .col c ∧ X ⟨j + s, hj⟩ = .target))
 
 /-- Left position in any aligned pair of a self-blocking shift is not a hole. -/
-theorem selfBlocks_not_qmark_left {m q : Nat} {X : MaskedWord m q} {c : Fin q} {s : Nat}
+theorem selfBlocks_not_hole_left {m q : Nat} {X : MaskedWord m q} {c : Fin q} {s : Nat}
     (hb : SelfBlocks X c s) {j : Nat} (hj : j + s < m) : X ⟨j, by omega⟩ ≠ .hole :=
   (hb.2.2.1 j hj).1
 

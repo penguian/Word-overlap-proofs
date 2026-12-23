@@ -1,6 +1,6 @@
 # Salvage Notes for Word-Overlap Conjectures
 
-> Historical pre-completion research note (Phase 1–3). For the current unified terminology and simplified Lean 4 architecture (`31` files, `21,452` lines), see [TERMINOLOGY.md](./TERMINOLOGY.md) and [CODEBASE_WALKTHROUGH.md](./CODEBASE_WALKTHROUGH.md).
+> Historical pre-completion research note (Phase 1–3). For the current unified terminology and simplified Lean 4 architecture (`31` files, `21,453` lines), see [TERMINOLOGY.md](./TERMINOLOGY.md) and [CODEBASE_WALKTHROUGH.md](./CODEBASE_WALKTHROUGH.md).
 
 This note records what the original Gemini session in `Gemini_AI-Agents-in-OEIS-Conjectures_20261126-2232.md` got right, where it erred or hallucinated, and what this repository provides instead.
 

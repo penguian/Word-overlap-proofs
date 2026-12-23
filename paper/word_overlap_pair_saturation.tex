@@ -45,12 +45,12 @@
 
 \author{Paul Leopardi}
 \date{23 December 2026 (Working Draft)}
-\thanks{Working draft synchronized with Lean~4 library commit \id{e2cc7a5} at \url{https://github.com/penguian/Word-overlap-proofs}.}
+\thanks{Working draft synchronized with the Lean~4 library at \url{https://github.com/penguian/Word-overlap-proofs}.}
 \subjclass[2020]{68R15 (Primary); 05C15, 05C65, 68V20 (Secondary)}
 \keywords{Combinatorics on words, correlation matrix, alphabet saturation, $k$-degenerate graphs, chordal $3$-trees, Zimin words, Lean~4, SAT solving}
 
 \begin{abstract}
-Let $b(m, q)$ count the equivalence classes of $2 \times 2$ correlation matrices of distinct length-$m$ words over an alphabet of size $q$, modulo word swap and reversal. In 2008, Paul Leopardi conjectured that $b(m, q) = b(m, 4)$ for all $q > 4$ and all $m \ge 1$ (OEIS A152139 and A152959). We prove this conjecture unconditionally. We also show that the forced conflict graph $G_2(M)$ on equality components is always $3$-degenerate. The proof orders components by boundary distance, projects each blocked step onto masked words, and closes arbitrary-length pairs via five contractions and universal $1$-colour blocking transfer. A zero-dependency Lean~4.36.0 core library of 31 files and 21,452 lines verifies every step with no \id{sorry} or custom axioms. The same ordering yields a deterministic $O(m^3)$ greedy $4$-colouring algorithm.
+Let $b(m, q)$ count the equivalence classes of $2 \times 2$ correlation matrices of distinct length-$m$ words over an alphabet of size $q$, modulo word swap and reversal. In 2008, Paul Leopardi conjectured that $b(m, q) = b(m, 4)$ for all $q > 4$ and all $m \ge 1$ (OEIS A152139 and A152959). We prove this conjecture unconditionally. We also show that the forced conflict graph $G_2(M)$ on equality components is always $3$-degenerate. The proof orders components by boundary distance, projects each blocked step onto masked words, and closes arbitrary-length pairs via five contractions and universal $1$-colour blocking transfer. A zero-dependency Lean~4.36.0 core library of 31 files and 21,453 lines verifies every step with no \id{sorry} or custom axioms. The same ordering yields a deterministic $O(m^3)$ greedy $4$-colouring algorithm.
 \end{abstract}
 
 \maketitle
@@ -101,7 +101,7 @@ This work combines two instruments with strict trust separation:
   \item Exploratory enumeration and SAT solving \cite{Ignatiev2018,Biere2024,AudemardSimon2018}: Restricted Growth Strings, C heuristics ($m \le 24$), and bounded SAT checks ($m \le 16$; period tuples to $m_Y \le 250$) screened invariants and caught bugs. No SAT certificate enters the Lean kernel.
 \end{enumerate}
 
-The paper proceeds as follows. Section~\ref{sec:correspondence} links word pairs to equality components, mismatch constraints, and masked words. Section~\ref{sec:strategy} proves Theorem~\ref{thm:main} via lemmas, propositions, and a worked example. Section~\ref{sec:lean-audit} audits the Lean~4 library at commit \id{e2cc7a5}. Section~\ref{sec:computational} covers computational representations, SAT results, and strategy evolution. Section~\ref{sec:comparison} compares landmark SAT proofs, proof complexity, benchmark status, and open problems. Appendices~\ref{app:glossary} and~\ref{app:symbols} supply the glossary and symbol table.
+The paper proceeds as follows. Section~\ref{sec:correspondence} links word pairs to equality components, mismatch constraints, and masked words. Section~\ref{sec:strategy} proves Theorem~\ref{thm:main} via lemmas, propositions, and a worked example. Section~\ref{sec:lean-audit} audits the Lean~4 library. Section~\ref{sec:computational} covers computational representations, SAT results, and strategy evolution. Section~\ref{sec:comparison} compares landmark SAT proofs, proof complexity, benchmark status, and open problems. Appendices~\ref{app:glossary} and~\ref{app:symbols} supply the glossary and symbol table.
 
 \section{Word Pairs, Correlation Matrices, and Constraint Systems}\label{sec:correspondence}
 
@@ -247,9 +247,10 @@ Three standard graph notions support our empirical study in Section~\ref{sec:com
 \begin{table}[t]
 \centering
 \caption{Dictionary linking mathematical objects, Lean~4 declarations, and computational code.}\label{tab:correspondence}
-\footnotesize
-\setlength{\tabcolsep}{4pt}
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.29\textwidth}>{\raggedright\arraybackslash}p{0.36\textwidth}>{\raggedright\arraybackslash}p{0.29\textwidth}@{}}
+\scriptsize
+\renewcommand{\arraystretch}{0.92}
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.31\textwidth}>{\raggedright\arraybackslash}p{0.37\textwidth}>{\raggedright\arraybackslash}p{0.28\textwidth}@{}}
 \toprule
 Mathematical object & Lean~4 declaration & Python / C / note \\
 \midrule
@@ -274,6 +275,10 @@ Universal blocking transfer & \id{universal\_blocks\_transfer} & \id{BlocksTrans
 Two-sided invariant / triggers & \id{TwoSidedInv}, \id{multi\_target\_trigger} & \id{MultiTargetDefs.lean} \\
 Factor excision & \id{deleteFactor}, \id{embedded\_cross\_contract} & \id{FactorExcision.lean} \\
 Two-sided $1{+}1$ impossibility & \id{two\_sided\_11\_false} & \id{TwoSidedPair11.lean} \\
+Split-shell isolation \& modular cycles & \id{SplitShellInv}, \id{cycle\_eq\_three\_colors} & \id{NoWideCross.lean}, \id{ModularCycle.lean} \\
+One-sided suffix-period windows & \id{OneSidedInv}, \id{CloseXPair}, \id{PseudoXYPos} & \id{OneSidedReduce.lean}, \id{OneSidedClose.lean} \\
+Border projection \& soft invariant & \id{SameSymPath}, \id{SoftTwoSidedInv} & \id{BorderProj.lean}, \id{MultiTarget.lean} \\
+Two-sided $1{+}1$ core \& zone dispatch & \id{Pair11Norm}, \id{BlocksDisp11}, \id{CoreWindow}, \id{ThreePosDisp} & \id{TwoSidedPair11.lean} \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -393,7 +398,11 @@ Any equal-length masked-word pair $(X, Y)$ blocking four distinct colours under 
 \end{lemma}
 
 \begin{proof}[Proof idea]
-If $d^* = 0$, at least one target sits at an endpoint. Shell reachability places each blocked colour at one of the four endpoints of $X$ and $Y$, so at most three colours fit. If $m \le 2d^* + 2$, every position lies in the boundary shell $B(d^*)$ and direct shell closure bounds blocked colours by $3$. Without a wide cross-overlap ($w \ge d^* + 2$), local shell periods prevent four colours from colliding. Finally, if all targets lie in one word, contracting through unequal-length intermediate pairs reduces $(X, Y)$ to the short-$Y$ base case, where at most three colours can be blocked.
+For (a), if $d^* = 0$, a target sits at an endpoint. Shell reachability places each blocked colour at one of the four endpoints of $X$ and $Y$. Thus at most three colours fit. If $m \le 2d^* + 2$, every position lies in $B(d^*)$, and direct shell closure bounds blocked colours by~$3$.
+
+For (b), suppose no cross-overlap has width at least $d^* + 2$. Then target connectivity keeps every target inside one word. Isolating degree-$0$ interior positions and contracting border periods reduces the pair to short-shell closure.
+
+For (c), suppose every target lies in $X$. Target-successor propagation forces a cross-overlap right after the last target of $X$. Border contractions then shrink $(X, Y)$ through unequal-length pairs to a single target in $X$ and a minimal $Y$-period. When $m_Y \le m_X$, close blocking shifts and cross-shift witnesses force short periods on the suffix $X[d^* + 1 \dots m_X - 1]$. Four-colour pigeonhole and modular-cycle exclusions rule out every case. When $m_Y > m_X$, either $Y$ has no short period and contracts to equal lengths, or a two-prefix contraction closes the mid-range period.
 \end{proof}
 
 \begin{lemma}[Universal $1$-colour blocking transfer]\label{lem:universal-transfer}
@@ -429,12 +438,16 @@ Let $(X, Y)$ satisfy the two-sided invariant with $m_Y \le m_X$ and $|S| \ge 3$.
 Each trigger either yields a contradiction or produces a pair $(X', Y')$ satisfying the two-sided invariant with $m_X' + m_Y' < m_X + m_Y$.
 \end{proposition}
 
+\begin{proof}[Proof idea]
+Suppose $|S| \ge 3$ and $m_X \ge 2d^* + 3$. Target connectivity forces minimal self- or cross-overlaps linking the target positions. Classifying how these overlaps sit inside $(X, Y)$ yields one of the five triggers. Each contraction preserves the two-sided invariant via border projection, factor excision, or Lemma~\ref{lem:universal-transfer}. If an intermediate step produces $m_X' = m_Y'$ with $X' = Y'$, equal-word elimination closes the branch at once.
+\end{proof}
+
 \begin{proposition}[Arbitrary-length $1{+}1$ impossibility]\label{prop:pair11}
 No pair $(X, Y)$ satisfying the two-sided invariant has $|S_X| = |S_Y| = 1$ (\id{TwoSidedPair11.lean}).
 \end{proposition}
 
 \begin{proof}[Proof idea]
-Unique target positions fix a rigid alignment between $X$ and $Y$. Every blocking shift reduces to a boundary displacement on this fixed frame. Finite casework over the displacement windows shows that at most three distinct colours can be blocked at once.
+First, normalize the two unique targets to $y_{d^*}$ and $x_{d^* + \delta_0}$, aligned by an exact cross-overlap. Next, write all four blocking shifts as signed displacements inside a core window around $y_{d^*}$. Partition those displacements into three boundary zones. Periodicity and modular orbit arguments then rule out every short- and long-displacement case.
 \end{proof}
 
 \begin{corollary}[Unconditional closure of Theorem~\ref{thm:main}]\label{cor:closure}
@@ -447,13 +460,13 @@ The induction cannot stay inside equal-length pairs ($m_X = m_Y$). Both the one-
 
 \section{Lean 4 Core Formalization and Verification Audit}\label{sec:lean-audit}
 
-At commit \id{e2cc7a5}, the Lean~4 library spans 31 files and 21,452 lines: one root import file (\id{WordOverlapProofs.lean}, 30 lines) and six dependency layers (Table~\ref{tab:lean-layers}). In Lean~4, every proved statement uses the keyword \id{theorem} uniformly, whether this paper labels it a lemma, proposition, theorem, or corollary.
+The Lean~4 library spans 31 files and 21,453 lines: one root import file (\id{WordOverlapProofs.lean}, 30 lines) and six dependency layers (Table~\ref{tab:lean-layers}). In Lean~4, every proved statement uses the keyword \id{theorem} uniformly, whether this paper labels it a lemma, proposition, theorem, or corollary.
 
 Every module compiles cleanly in Lean~\id{v4.36.0} core (64 Lake jobs) with zero external dependencies. Layer~1 proves Fine--Wilf periodicity \cite{FineWilf1965}, single-word binary saturation \cite{GuibasOdlyzko1981Periods}, and single-word $G_2(v)$ $1$-degeneracy. Layer~2 defines pair matrices, the mismatch constraint system equivalence, boundary-distance peeling, the standalone unbordered proof \id{pair\_saturation\_unbordered}, the $m = 4, 6, 7, 9$ witnesses, and both top-level theorems. Layers~3--6 implement masked-word boundary shells, universal blocking transfer, one-sided closures, five-trigger contractions, and the $1{+}1$ base case. See \id{docs/CODEBASE\_WALKTHROUGH.md} for the module index and \id{docs/TERMINOLOGY.md} for the vocabulary map.
 
 \begin{table}[t]
 \centering
-\caption{Dependency layers and module sizes of the Lean~4 library at commit \id{e2cc7a5}.}\label{tab:lean-layers}
+\caption{Dependency layers and module sizes of the Lean~4 library.}\label{tab:lean-layers}
 \footnotesize
 \setlength{\tabcolsep}{5pt}
 \begin{tabular}{@{}l >{\raggedright\arraybackslash}p{0.68\textwidth} r@{}}
@@ -464,17 +477,17 @@ Root & \id{WordOverlapProofs.lean} (30) & 30 \\
 Layer 1 & \id{Basic} (175), \id{FineWilf} (184), \id{SingleWord} (547), \id{SingleWordG2} (822) & 1,728 \\
 Layer 2 & \id{Defs} (144), \id{HypergraphDefs} (189), \id{MinDist} (86), \id{Regimes} (100), \id{Witnesses} (144), \id{Hypergraph} (33) & 696 \\
 Layer 3 & \id{MaskedWordDefs} (591), \id{SelfPush} (117), \id{ShellClosure} (1,286), \id{BorderProj} (454), \id{BlocksTransfer} (660), \id{UniversalPush} (250), \id{ShellBridge} (1,017), \id{NoWideCross} (718), \id{OverlapBounds} (91) & 5,184 \\
-Layer 4 & \id{ModularCycle} (940), \id{OneSidedReduce} (1,674), \id{OneSidedClose} (2,535), \id{OneSidedMain} (1,705) & 6,854 \\
+Layer 4 & \id{ModularCycle} (940), \id{OneSidedReduce} (1,674), \id{OneSidedClose} (2,536), \id{OneSidedMain} (1,705) & 6,855 \\
 Layer 5 & \id{MultiTargetDefs} (1,083), \id{MultiTarget} (1,253), \id{FactorExcision} (641), \id{MultiTargetDoubleShift} (784), \id{MultiTargetSelfPeriod} (361), \id{TwoSidedMain} (149) & 4,271 \\
 Layer 6 & \id{TwoSidedPair11} (2,689) & 2,689 \\
 \midrule
-Total & 31 files (zero external dependencies) & 21,452 \\
+Total & 31 files (zero external dependencies) & 21,453 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \subsection{Verification and Axiom Audit}\label{subsec:audit}
-At commit \id{e2cc7a5}, the library passes five checks:
+The library passes five checks:
 \begin{itemize}
   \item Clean full build: \id{lake build} runs 64 jobs with exit code 0 and zero warnings on Lean~4.36.0 core.
   \item Completeness and purity: comment-stripped scanning of all 31 \id{.lean} files finds zero \id{sorry}, \id{admit}, custom \id{axiom}, \id{maxHeartbeats}, \id{native\_decide}, or \id{unsafe}.
@@ -563,7 +576,7 @@ First, enumeration found the $m = 4, 6, 7$ witnesses, the $m = 9$ $K_5$ obstruct
 
 In Phase~5, PySAT checks up to $m_Y \le 250$ ruled out fixed period tables ($m_Y = 111$), Critical Factorization \cite{Lothaire2002} ($m_Y = 120$), and single-word $Y$-contraction under a spanning cross-overlap. Those checks led to an initial simultaneous splice (\id{TwoSidedMultiR1Splice.lean}) closing the main theorems in 80,850 lines (trimmed to 68,947 in Phase~6).
 
-In Phases~7--8, PySAT ablation probes (\id{scripts/stage11\_probe\_*.py}) guided a 68.9\% reduction to 21,452 lines. Extracting Lemma~\ref{lem:universal-transfer} (\id{BlocksTransfer.lean}), \id{BorderProj.lean}, and \id{FactorExcision.lean} deleted the splice module and cut \id{MultiTargetSelfPeriod.lean} to 361 lines. The $1{+}1$ base case dropped from 17,057 to 2,689 lines. Throughout, SAT solvers acted only as bounded falsification oracles.
+In Phases~7--8, PySAT ablation probes (\id{scripts/stage11\_probe\_*.py}) guided a 68.9\% reduction to 21,453 lines. Extracting Lemma~\ref{lem:universal-transfer} (\id{BlocksTransfer.lean}), \id{BorderProj.lean}, and \id{FactorExcision.lean} deleted the splice module and cut \id{MultiTargetSelfPeriod.lean} to 361 lines. The $1{+}1$ base case dropped from 17,057 to 2,689 lines. Throughout, SAT solvers acted only as bounded falsification oracles.
 
 \section{SAT-Proof Comparison, Proof Complexity, and Open Problems}\label{sec:comparison}
 
@@ -596,7 +609,7 @@ Pair saturation (\id{pair\_saturation\_q4}) & All word lengths $m$ & Infinite ($
 \subsection{Proof Complexity and External Benchmark Status}\label{subsec:complexity}
 Theorem~\ref{thm:main} is deeper than single-word saturation because of coupled cross-overlaps and $K_5$ merge obstructions. Still, elementary periodicity, induction, and SAT-guided discovery solve it completely in Lean~4 core.
 
-Four factors explain the 21,452-line scale. First, extremal bounds leave zero slack ($m = 4, 6, 7, 9$ witnesses and Zimin $3$-trees). Second, the proof maintains a partial-colouring invariant across all clause sizes and unequal lengths. Third, endpoint casework remains sizable without Mathlib: the one-sided branch totals 5,914 lines and \id{TwoSidedPair11.lean} totals 2,689 lines. Fourth, the kernel verifies all $m \ge 1$ unconditionally. Even so, cutting from 80,850 to 68,947 and then 21,452 lines suggests a still shorter human proof may exist.
+Four factors explain the 21,453-line scale. First, extremal bounds leave zero slack ($m = 4, 6, 7, 9$ witnesses and Zimin $3$-trees). Second, the proof maintains a partial-colouring invariant across all clause sizes and unequal lengths. Third, endpoint casework remains sizable without Mathlib: the one-sided branch totals 5,915 lines and \id{TwoSidedPair11.lean} totals 2,689 lines. Fourth, the kernel verifies all $m \ge 1$ unconditionally. Even so, cutting from 80,850 to 68,947 and then 21,453 lines suggests a still shorter human proof may exist.
 
 \begin{remark}[Left to Solve benchmark status]\label{rem:lefttosolve}
 On 8 December 2026, Left to Solve (\url{https://lefttosolve.com/p/oeis-a152139}) listed OEIS A152139 as open (38 points, difficulty 36/100):
@@ -611,13 +624,16 @@ The proof relies on elementary discrete tools: equality-component quotients, bou
 \begin{enumerate}[label=(\arabic*)]
   \item Graph characterization and list colouring: which $3$-degenerate graphs arise as $G_2(M)$? Do boundary-distance simpliciality ($m \le 11$) and absence of $K_5 - e$ double-locked $0$-bit clauses (\id{D4\_lock}, $m \le 12$) hold for all $m \ge 1$? Can greedy $4$-list colouring be proved for $\mathcal{H}(M)$ without same-colour connectivity?
   \item Higher $k$-tuples: single-word autocorrelation saturates at $q^*(1) = 2$ and pair correlation at $q^*(2) = 4$. What is the exact threshold $q^*(k)$ for $k \times k$ correlation matrices when $k \ge 3$?
-  \item Shorter human proof: can the 2,689-line $1{+}1$ proof (\id{TwoSidedPair11.lean}) and the 21,452-line library be distilled to a short pen-and-paper argument?
+  \item Shorter human proof: can the 2,689-line $1{+}1$ proof (\id{TwoSidedPair11.lean}) and the 21,453-line library be distilled to a short pen-and-paper argument?
 \end{enumerate}
 
 \appendix
 
 \section{Glossary}\label{app:glossary}
 
+{\footnotesize
+\renewcommand{\arraystretch}{0.94}
+\setlength{\tabcolsep}{4pt}
 \begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.27\textwidth}p{0.68\textwidth}@{}}
 \caption{Alphabetical glossary of key mathematical and Lean~4 terms.}\label{tab:glossary}\\
 \toprule
@@ -662,12 +678,14 @@ UNSAT core & Minimal unsatisfiable subset of assumptions (\id{Glucose42.get\_cor
 Universal blocking transfer & Prefix--suffix transfer of blocked colours (\id{universal\_blocks\_transfer}). \\
 Zimin words & $Z_1 = b$, $Z_k = Z_{k-1} c_k Z_{k-1}$ ($k \ge 2$) \cite{BeanEhrenfeuchtMcNulty1979,Zimin1984}; $a Z_k d$ ($k \ge 2$) realizes $3$-trees. \\
 \end{longtable}
+}
 
 \section{Table of Symbols}\label{app:symbols}
 
 {\footnotesize
-\setlength{\tabcolsep}{4pt}
-\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.20\textwidth}>{\raggedright\arraybackslash}p{0.41\textwidth}>{\raggedright\arraybackslash}p{0.33\textwidth}@{}}
+\renewcommand{\arraystretch}{0.92}
+\setlength{\tabcolsep}{3pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.23\textwidth}>{\raggedright\arraybackslash}p{0.40\textwidth}>{\raggedright\arraybackslash}p{0.32\textwidth}@{}}
 \caption{Mathematical symbols and codebase identifiers.}\label{tab:symbols}\\
 \toprule
 Symbol & Meaning & Code identifier \\

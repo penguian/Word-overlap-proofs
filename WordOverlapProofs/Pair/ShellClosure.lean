@@ -621,7 +621,7 @@ private theorem singleShell_wide_X {mX mY q dstar : Nat} {X : MaskedWord mX q} {
     have hlen : ∀ {c : Fin q} {s : Nat}, SelfBlocks X c s → s = mX - 1 - dstar := fun hs =>
       Classical.byContradiction fun hne => by
         have := selfBlocks_le_sub_dstar hs hminX
-        exact selfBlocks_not_qmark_left hs (j := dstar + 1) (by omega) hX_qm
+        exact selfBlocks_not_hole_left hs (j := dstar + 1) (by omega) hX_qm
     have hsa := hlen ha; have hsb := hlen hb'; subst hsa; subst hsb
     exact selfBlocks_same_shift_eq_col ha hb'
   have hcr_one : ∀ {c : Fin q} {d : Int}, CrossBlocks X Y c d →

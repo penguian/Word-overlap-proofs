@@ -6,7 +6,7 @@ Machine-checked Lean 4.36.0 core formalization settling two open combinatorics-o
 - `pair_saturation_q4` ([Hypergraph.lean](WordOverlapProofs/Pair/Hypergraph.lean)): Leopardi's $q = 4$ pair-correlation saturation conjecture (OEIS [A152139](https://oeis.org/A152139) / [A152959](https://oeis.org/A152959)) — every realizable $2 \times 2$ correlation matrix over any finite alphabet $[q]$ is already realizable over $[4]$, so $b(m, q) = b(m, 4)$ for all $q > 4$ and all $m \ge 1$.
 - Constructive consequences ([ShellBridge.lean](WordOverlapProofs/Pair/ShellBridge.lean), [TwoSidedMain.lean](WordOverlapProofs/Pair/TwoSidedMain.lean)): the same boundary-shell proof establishes the unconditional bridges `pair_g2_three_degenerate_of_bound` and `pair_saturation_q4_of_bound` (via internal `ShellBridge.lean` helpers `pair_m2_strong_of_bound` and `extend_validPartialColoring_of_bound`), proves the arbitrary-length masked-word impossibility `two_sided_false`, and yields a deterministic, backtrack-free $O(m^3)$ greedy $4$-colouring algorithm along non-decreasing component boundary distance (`minDistLeComp` / `compMinDist`).
 
-The repository compiles cleanly (`lake build`, 64 jobs) in Lean `v4.36.0` core across 31 Lean files (21,452 lines) with zero Mathlib dependencies. It contains zero `sorry` placeholders, zero custom `axiom` declarations, zero `maxHeartbeats` overrides, and zero compiler warnings, backed by a 541-line specification base, 100% public docstring coverage (317/317), and zero theorems of 120 or more lines.
+The repository compiles cleanly (`lake build`, 64 jobs) in Lean `v4.36.0` core across 31 Lean files (21,453 lines) with zero Mathlib dependencies. It contains zero `sorry` placeholders, zero custom `axiom` declarations, zero `maxHeartbeats` overrides, and zero compiler warnings, backed by a 541-line specification base, 100% public docstring coverage (317/317), and zero theorems of 120 or more lines.
 
 ## Reading Map
 
@@ -22,10 +22,10 @@ The repository compiles cleanly (`lake build`, 64 jobs) in Lean `v4.36.0` core a
 | Layer 1 | Core word primitives, Fine–Wilf, single-word saturation and $G_2(v)$ | 4 files under `WordOverlapProofs/` | 1,728 | `fine_wilf`, `autocorr_q2_saturation`, `single_word_g2_m2_strong` |
 | Layer 2 | Pair matrices, mismatch constraint system, boundary distance, witnesses, top-level theorems | 6 files in `WordOverlapProofs/Pair/` | 696 | `g2_three_degenerate`, `pair_saturation_q4`, `pair_saturation_unbordered` |
 | Layer 3 | Masked-word boundary shells, universal blocking transfer, shell bridge, no-wide-cross closure | 9 files in `WordOverlapProofs/Pair/` | 5,184 | `EqLenBlockedBoundAt`, `pair_saturation_q4_of_bound`, `universal_blocks_transfer`, `exists_wide_cross_of_bound` |
-| Layer 4 | Modular cycle helpers and one-sided closure | 4 files in `WordOverlapProofs/Pair/` | 6,854 | `one_sided_at_most_three`, `shortY_at_most_three` |
+| Layer 4 | Modular cycle helpers and one-sided closure | 4 files in `WordOverlapProofs/Pair/` | 6,855 | `one_sided_at_most_three`, `shortY_at_most_three` |
 | Layer 5 | Arbitrary-length two-sided multi-target contractions, factor excision, and main wiring | 6 files in `WordOverlapProofs/Pair/` | 4,271 | `self_period_prefix_contract`, `embedded_cross_contract`, `straddling_cross_contract`, `double_shift_case1_contract`, `simultaneous_period_contract`, `eq_len_blocked_bound` |
 | Layer 6 | Arbitrary-length two-sided `1+1` base case | [TwoSidedPair11.lean](WordOverlapProofs/Pair/TwoSidedPair11.lean) | 2,689 | `two_sided_11_false` |
-| Total | Lean 4.36.0 core (zero external dependencies) | 31 files | 21,452 | 541-line specification base |
+| Total | Lean 4.36.0 core (zero external dependencies) | 31 files | 21,453 | 541-line specification base |
 
 ## Documentation and Exploratory Scripts
 
