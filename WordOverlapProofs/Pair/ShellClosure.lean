@@ -830,7 +830,7 @@ theorem two_word_singleTarget_at_most_three {mX mY q dstar : Nat} {X : MaskedWor
         exact houter u.swap (by simpa using hu))
       hb.swap
 
-/-! ### Part 4: Complete Proof of `C_center` -/
+/-! ### Part 4: Complete Proof of Short-Shell Closure -/
 
 private theorem shortShell_no_two_stars_X {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     (hd_pos : 1 ≤ dstar)
@@ -1168,7 +1168,7 @@ private theorem shortShell_delta_one {mY q dstar : Nat} {X : MaskedWord (2 * dst
       D.h01 D.h02 D.h03 D.h12 D.h13 D.h23
       (hmem hb.hb0) (hmem hb.hb1) (hmem hb.hb2) (hmem hb.hb3)
 
-/-- **Two-Word `C_center` Theorem**:
+/-- **Two-Word Short-Shell Closure Theorem**:
     If `mX, mY ≤ 2*d* + 2`, every non-`?` position reaches `Shell(W)` through `G_F`, and all `*`
     positions lie in one connected component of `G_F`, then at most `3` distinct colours admit
     blocking shifts. -/

@@ -106,7 +106,7 @@ private theorem minDistLeComp1_total {m : Nat} {v : BoolVec m} (A B : Comp1 v) :
     | inl hlt => exact ⟨j, hj, Nat.le_of_lt hlt⟩
     | inr hge => exact False.elim (hno ⟨i, hi, hge⟩)
 
-/-- Undirected `2`-edge `{C₁, C₂}` in `G_2(v)`: a `0`-shift `v s = false` whose
+/-- Undirected edge `{C₁, C₂}` in the single-word forced conflict graph `G_2(v)`: a `0`-shift `v s = false` whose
     disagreeing pairs involve only `{C₁, C₂}`. -/
 def G2Edge1 {m : Nat} (v : BoolVec m) (C₁ C₂ : Comp1 v) : Prop :=
   C₁ ≠ C₂ ∧
@@ -763,7 +763,7 @@ private theorem single_word_g2_bordered {m q p : Nat} (w : Word m q)
 
 /-! ### Main Theorem (`single_word_g2_m2_strong`) and `1`-Degeneracy Corollary -/
 
-/-- **1-word `M2_strong` (Rosetta Stone)**: in any single-word `2`-edge graph `G_2(autocorrOf w)`,
+/-- **1-word `M2_strong` (Rosetta Stone)**: in any forced conflict graph `G_2(autocorrOf w)`,
     any component `C` has at most one `G_2`-neighbour `N` with `minDist N ≤ minDist C`. -/
 theorem single_word_g2_m2_strong :
     ∀ (m q : Nat) (w : Word m q) (C N₁ N₂ : Comp1 (autocorrOf w)),

@@ -651,7 +651,7 @@ private theorem build_splitVisInv_of_S_in_X {m q dstar : Nat} {X Y : MaskedWord 
 
 /-- **No-Wide-Cross-`F` Ceiling**:
     Under the hypotheses of `EqLenBlockedBoundAt m dstar` (or without even requiring `2*d* + 3 ≤ m`),
-    if every cross-word full-match shift `CrossOverlap X Y delta` has overlap width `≤ d* + 1`,
+    if every cross-overlap shift `CrossOverlap X Y delta` has overlap width `≤ d* + 1`,
     then at most `3` distinct colours admit blocking shifts. -/
 private theorem no_wide_cross_at_most_three {m q dstar : Nat} {X Y : MaskedWord m q}
     (hd1 : 1 ≤ dstar)
@@ -693,7 +693,7 @@ private theorem no_wide_cross_at_most_three {m q dstar : Nat} {X Y : MaskedWord 
 
 /-- Contrapositive structural theorem for the equal-length blocked-colour bound:
     any hypothetical counterexample to `EqLenBlockedBoundAt m dstar` must contain a
-    cross-word full-match shift `CrossOverlap X Y delta` of overlap width `≥ d* + 2`
+    cross-overlap shift `CrossOverlap X Y delta` of overlap width `≥ d* + 2`
     (equivalently `1 ≤ delta.natAbs ∧ delta.natAbs ≤ m - d* - 2`). -/
 theorem exists_wide_cross_of_bound {m q dstar : Nat} {X Y : MaskedWord m q}
     (hd1 : 1 ≤ dstar)

@@ -131,7 +131,7 @@ theorem posDist_reverse {m : Nat} (i : Fin m) :
 
 /-! ### Single-Word Definitions and Periodicity Bridge -/
 
-/-- Exact full-match self-shift `XX(p)`: `X[j] = X[j + p]` for all `0 ≤ j` with `j + p < m`. -/
+/-- Self-overlap shift `XX(p)`: `X[j] = X[j + p]` for all `0 ≤ j` with `j + p < m`. -/
 def SelfOverlap {m q : Nat} (X : MaskedWord m q) (p : Nat) : Prop :=
   ∀ (j : Nat) (hj : j + p < m), X ⟨j, by omega⟩ = X ⟨j + p, hj⟩
 
@@ -257,7 +257,7 @@ def HasMinTargetDist {mX mY q : Nat} (X : MaskedWord mX q) (Y : MaskedWord mY q)
   (∃ u : PairPos mX mY, pairAt X Y u = .target ∧ pairPosDist mX mY u = dstar) ∧
   (∀ u : PairPos mX mY, pairAt X Y u = .target → dstar ≤ pairPosDist mX mY u)
 
-/-- Signed cross-shift exact full match `S(delta)`: aligns `X[x]` with `Y[y]` where `(x : Int) - delta = y`.
+/-- Signed cross-overlap shift `S(delta)`: aligns `X[x]` with `Y[y]` where `(x : Int) - delta = y`.
     Excludes `delta = 0` when `mX = mY`. -/
 def CrossOverlap {mX mY q : Nat} (X : MaskedWord mX q) (Y : MaskedWord mY q) (delta : Int) : Prop :=
   (mX = mY → delta ≠ 0) ∧
@@ -282,7 +282,7 @@ def CrossBlocks {mX mY q : Nat} (X : MaskedWord mX q) (Y : MaskedWord mY q) (c :
 def Blocks {mX mY q : Nat} (X : MaskedWord mX q) (Y : MaskedWord mY q) (c : Fin q) : Prop :=
   (∃ s, SelfBlocks X c s) ∨ (∃ s, SelfBlocks Y c s) ∨ (∃ delta : Int, CrossBlocks X Y c delta)
 
-/-- Undirected exact full-match edge in `G_{F(W)}`. -/
+/-- Undirected overlap-equivalence edge in `G_{F(W)}`. -/
 def OverlapEdge {mX mY q : Nat} (X : MaskedWord mX q) (Y : MaskedWord mY q) (u v : PairPos mX mY) : Prop :=
   (∃ (i₁ i₂ : Fin mX) (p : Nat), 0 < p ∧ SelfOverlap X p ∧ i₂.val = i₁.val + p ∧
     ((u = .inl i₁ ∧ v = .inl i₂) ∨ (u = .inl i₂ ∧ v = .inl i₁))) ∨

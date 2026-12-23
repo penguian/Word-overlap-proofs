@@ -1364,7 +1364,7 @@ theorem Y_contract_to_min :
       exact ih (mY - pY) (by omega) X _ hinv' hb'
     · exact ⟨mY, Y, hinv, fun p hp0 hple hfm => hper ⟨p, hp0, hple, hfm⟩, hb⟩
 
-/-! ### Part 4: Reduction of State 1 (`mY > mX`, no `p ≤ mY - d* - 2`) to Square -/
+/-! ### Part 4: Reduction of State 1 (`mY > mX`, no `p ≤ mY - d* - 2`) to Equal Lengths -/
 
 section LongYNoShortPeriod
 
@@ -1442,7 +1442,7 @@ private theorem longY_noShortPeriod_gap_isolated {D : Distinct4 q}
         exact absurd hedge (hdeg b)
     exact hnv ⟨j, hj, hcc_eq v hcc, hge, hle⟩
 
-/-- Pushes any `OverlapEdge X Y a b` outside the isolated middle of `Y` to the square pair `(X, Y')`. -/
+/-- Pushes any `OverlapEdge X Y a b` outside the isolated middle of `Y` to the equal-length pair `(X, Y')`. -/
 private theorem longY_noShortPeriod_edge_push {D : Distinct4 q}
     (hinv : OneSidedInv X Y dstar D) (hmXY : mX < mY)
     (hno_per : ∀ p : Nat, 0 < p → p ≤ mY - dstar - 2 → ¬ SelfOverlap Y p)
@@ -1504,7 +1504,7 @@ private theorem longY_noShortPeriod_edge_push {D : Distinct4 q}
       · rw [hπ_X ix, hπ_Y_lo jy hjy_lo]
         exact Or.inr (Or.inr ⟨ix, ⟨jy.val, by omega⟩, delta, hfc', hrel, Or.inr ⟨rfl, rfl⟩⟩)
 
-/-- Descends `Blocked4 X Y D` to the square pair `(X, Y')` when `Y` has no short period. -/
+/-- Descends `Blocked4 X Y D` to the equal-length pair `(X, Y')` when `Y` has no short period. -/
 private theorem longY_noShortPeriod_blocks_descend {D : Distinct4 q}
     (hinv : OneSidedInv X Y dstar D) (hmXY : mX < mY)
     (hno_per : ∀ p : Nat, 0 < p → p ≤ mY - dstar - 2 → ¬ SelfOverlap Y p)

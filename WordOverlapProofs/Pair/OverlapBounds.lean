@@ -35,7 +35,7 @@ theorem selfBlocks_ge_dstar_add_one_of_two {m q dstar s₁ s₂ : Nat} {W : Mask
       subst heq
       exact absurd (selfBlocks_same_shift_eq_col hb₁ hb₂) h12
 
-/-- Whenever `S` touches both `X` and `Y`, `TargetConn` forces a cross-word full-match shift
+/-- Whenever `S` touches both `X` and `Y`, `TargetConn` forces a cross-overlap shift
     `S(delta)` that aligns some `*` of `X` with some `*` of `Y`. -/
 theorem targetConn_exists_star_cross {mX mY q : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     (hsconn : ∀ u v : PairPos mX mY, pairAt X Y u = .target → pairAt X Y v = .target → TargetConn X Y u v)
@@ -73,7 +73,7 @@ theorem targetConn_exists_star_cross {mX mY q : Nat} {X : MaskedWord mX q} {Y : 
 /-! ### Short-Period No-Go Along `*`-Aligning Cross-Shifts -/
 
 /-- No masked word with a `*` and minimum `*`-boundary distance `d*` can have a positive
-    full-match period `p ≤ d*`. -/
+    self-overlap period `p ≤ d*`. -/
 theorem selfOverlap_no_short_period_of_star {L q dstar p : Nat} {V : MaskedWord L q}
     (hmin : ∀ k : Fin L, V k = .target → dstar ≤ posDist L k)
     (hstar : ∃ k : Fin L, V k = .target)

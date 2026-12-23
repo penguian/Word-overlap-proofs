@@ -432,7 +432,7 @@ private theorem blocks_of_zeroShift {m q₀ q : Nat} {M : CorrMatrix m}
     · rcases hex with ⟨j, hj, hexj⟩
       exact ⟨j, by omega, s.val + j, hj, by omega, hexj.symm.imp And.symm And.symm⟩
 
-/-! ### Part 3: Unified Square Pure-Word Ceiling (`EqLenBlockedBoundAt`) -/
+/-! ### Part 3: Unified Equal-Length Blocked-Colour Ceiling (`EqLenBlockedBoundAt`) -/
 
 /-- Equal-length blocked-colour target at fixed `(m, dstar)`:
     given `?`-free `(X, Y)` of length `m ≥ 2*d* + 3` (`d* ≥ 1`), connected `*`-component,
@@ -457,7 +457,7 @@ def EqLenBlockedBoundAt (m dstar : Nat) : Prop :=
 def EqLenBlockedBound : Prop :=
   ∀ m dstar : Nat, EqLenBlockedBoundAt m dstar
 
-/-- Complete equal-length boundary-shell ceiling combining `d* = 0`, `C_center`, and
+/-- Complete equal-length boundary-shell ceiling combining `d* = 0`, short-shell closure, and
     `EqLenBlockedBoundAt m dstar`. -/
 private theorem eqLen_shell_at_most_three_of_bound {m q dstar : Nat}
     (hreg2 : EqLenBlockedBoundAt m dstar)

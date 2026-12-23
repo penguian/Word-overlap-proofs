@@ -332,7 +332,7 @@ private theorem soft_eq_words_false {m q dstar : Nat} {W : MaskedWord m q} {D : 
   exact one_word_four_blocks_false m W dstar (D := D) hd1 hm hmin1 hnq1 hsconn1
     hreach1 hbs0 hbs1 hbs2 hbs3
 
-/-- Close any square equal-words landing `X = Y` under the two-sided invariants. -/
+/-- Close any equal-length equal-words landing `X = Y` under the two-sided invariants. -/
 theorem eq_words_false {m q dstar : Nat} {W : MaskedWord m q} {D : Distinct4 q}
     (hd1 : 1 ≤ dstar) (hm : 2 * dstar + 1 ≤ m)
     (hmin : HasMinTargetDist W W dstar)
