@@ -40,24 +40,24 @@ def verify_horizon_model(
     vals: list[int],
 ) -> str:
     N = mX + mY
-    STAR = q
-    QMARK = q + 1
+    TARGET = q
+    HOLE = q + 1
     SYMS = "0123456789"[:q] + "*?"
 
-    stars = [u for u in range(N) if vals[u] == STAR]
-    assert stars, "No STAR position!"
+    stars = [u for u in range(N) if vals[u] == TARGET]
+    assert stars, "No TARGET position!"
     dstar = min(unequal_pos_dist_own(u, mX, mY) for u in stars)
 
-    # Exact boundary constraint: dist < d* cannot be QMARK
+    # Exact boundary constraint: dist < d* cannot be HOLE
     for u in range(N):
         if unequal_pos_dist_own(u, mX, mY) < dstar:
-            assert vals[u] != QMARK, f"QMARK inside dist < d* at u={u}"
+            assert vals[u] != HOLE, f"HOLE inside dist < d* at u={u}"
 
     if mode == "1H":
-        assert len(stars) == 1, f"1H must have 1 STAR, got {len(stars)}"
+        assert len(stars) == 1, f"1H must have 1 TARGET, got {len(stars)}"
         for u in range(N):
             if unequal_pos_dist_own(u, mX, mY) > dstar:
-                assert vals[u] == QMARK, f"1H has non-? at dist > d* (u={u})"
+                assert vals[u] == HOLE, f"1H has non-? at dist > d* (u={u})"
 
     shifts = unequal_all_shifts(mX, mY, include_yx0=False)
     ename = ("XX", "XY", "YX", "YY")
@@ -71,7 +71,7 @@ def verify_horizon_model(
             pairs = [unequal_aligned_pos(E, s, j, mX, mY) for j in range(unequal_width(E, s, mX, mY))]
             ok = True
             for u, v in pairs:
-                if not allow_qq and (vals[u] == QMARK or vals[v] == QMARK):
+                if not allow_qq and (vals[u] == HOLE or vals[v] == HOLE):
                     ok = False
                     break
                 if vals[u] != vals[v]:
@@ -89,22 +89,22 @@ def verify_horizon_model(
             while st:
                 cur = st.pop()
                 for nb in adj[cur]:
-                    if vals[nb] == STAR and nb not in seen_s:
+                    if vals[nb] == TARGET and nb not in seen_s:
                         seen_s.add(nb)
                         st.append(nb)
-            assert len(seen_s) == len(stars), "STAR positions not connected by overlap shifts!"
+            assert len(seen_s) == len(stars), "TARGET positions not connected by overlap shifts!"
 
-        shell = {u for u in range(N) if vals[u] != QMARK and unequal_pos_dist_own(u, mX, mY) <= dstar}
+        shell = {u for u in range(N) if vals[u] != HOLE and unequal_pos_dist_own(u, mX, mY) <= dstar}
         vis = set(shell)
         st = list(shell)
         while st:
             cur = st.pop()
             for nb in adj[cur]:
-                if vals[nb] != QMARK and nb not in vis:
+                if vals[nb] != HOLE and nb not in vis:
                     vis.add(nb)
                     st.append(nb)
         for u in range(N):
-            if vals[u] != QMARK:
+            if vals[u] != HOLE:
                 assert u in vis, (
                     f"Position u={u} (val={SYMS[vals[u]]}, dist={unequal_pos_dist_own(u, mX, mY)}) "
                     f"unanchored to dist<={dstar}!"
@@ -119,10 +119,10 @@ def verify_horizon_model(
             has_sc = False
             for u, v in pairs:
                 au, av = vals[u], vals[v]
-                if au == QMARK or av == QMARK:
+                if au == HOLE or av == HOLE:
                     ok = False
                     break
-                if (au == STAR and av == c) or (av == STAR and au == c):
+                if (au == TARGET and av == c) or (av == TARGET and au == c):
                     has_sc = True
                 elif au != av:
                     ok = False
@@ -137,7 +137,7 @@ def verify_horizon_model(
     wx = "".join(SYMS[vals[i]] for i in range(mX))
     wy = "".join(SYMS[vals[mX + j]] for j in range(mY))
 
-    # Diagnostic against true U_any: unify fm-connected QMARK/STAR/colour positions, keep remaining ? distinct
+    # Diagnostic against true U_any: unify fm-connected HOLE/TARGET/colour positions, keep remaining ? distinct
     diag = ""
     fm_comp = [-1] * N
     cid = 0
@@ -154,7 +154,7 @@ def verify_horizon_model(
             cid += 1
 
     word = [
-        vals[u] if vals[u] < q else (99 if vals[u] == STAR else 100 + fm_comp[u])
+        vals[u] if vals[u] < q else (99 if vals[u] == TARGET else 100 + fm_comp[u])
         for u in range(N)
     ]
     X_w, Y_w = tuple(word[:mX]), tuple(word[mX:])
@@ -178,7 +178,7 @@ def verify_horizon_model(
             diag = f" [* in {len(star_cls)} classes]"
         else:
             vstar = next(iter(star_cls))
-            non_star = [SYMS[vals[u]] for u in members[vstar] if vals[u] != STAR]
+            non_star = [SYMS[vals[u]] for u in members[vstar] if vals[u] != TARGET]
             if non_star:
                 diag = f" [* merged w/ {non_star}]"
             else:
@@ -200,8 +200,8 @@ def run_horizon_probe(task):
     mX, mY, mode, q, block_k, timeout_s = task
     t0 = time.monotonic()
     N = mX + mY
-    STAR = q
-    QMARK = q + 1
+    TARGET = q
+    HOLE = q + 1
     num_syms = q + 2
 
     vp = IDPool()
@@ -219,14 +219,14 @@ def run_horizon_probe(task):
     if mode == "1H":
         cnf.extend(
             CardEnc.equals(
-                [val(u, STAR) for u in range(N)],
+                [val(u, TARGET) for u in range(N)],
                 bound=1,
                 vpool=vp,
                 encoding=EncType.seqcounter,
             )
         )
     else:
-        cnf.append([val(u, STAR) for u in range(N)])
+        cnf.append([val(u, TARGET) for u in range(N)])
 
     # star_le[d] <-> (d* <= d), where d* = min{dist(u) : W[u] = *}
     D_max = (max(mX, mY) - 1) // 2
@@ -234,7 +234,7 @@ def run_horizon_probe(task):
     for d in range(D_max + 1):
         sl = vp.id(("sle", d))
         star_le[d] = sl
-        us = [val(u, STAR) for u in range(N) if unequal_pos_dist_own(u, mX, mY) <= d]
+        us = [val(u, TARGET) for u in range(N) if unequal_pos_dist_own(u, mX, mY) <= d]
         for vu in us:
             cnf.append([-vu, sl])
         cnf.append([-sl] + us)
@@ -242,14 +242,14 @@ def run_horizon_probe(task):
     # Exact boundary condition: dist(u) < d*  <->  -star_le[dist(u)]  ->  W[u] != ?
     for u in range(N):
         du = unequal_pos_dist_own(u, mX, mY)
-        cnf.append([star_le[du], -val(u, QMARK)])
+        cnf.append([star_le[du], -val(u, HOLE)])
 
     if mode == "1H":
         for u in range(N):
             du = unequal_pos_dist_own(u, mX, mY)
             if du > 0:
                 # dist(u) > d*  <->  star_le[du - 1]  ->  W[u] = ?
-                cnf.append([-star_le[du - 1], val(u, QMARK)])
+                cnf.append([-star_le[du - 1], val(u, HOLE)])
 
     shifts = unequal_all_shifts(mX, mY, include_yx0=False)
 
@@ -263,17 +263,17 @@ def run_horizon_probe(task):
             pairs = [unequal_aligned_pos(E, s, j, mX, mY) for j in range(unequal_width(E, s, mX, mY))]
             sc_lits = []
             for j, (u, v) in enumerate(pairs):
-                cnf.append([-w, -val(u, QMARK)])
-                cnf.append([-w, -val(v, QMARK)])
+                cnf.append([-w, -val(u, HOLE)])
+                cnf.append([-w, -val(v, HOLE)])
                 for a in range(q + 1):
                     for b in range(q + 1):
-                        if a != b and {a, b} != {STAR, c}:
+                        if a != b and {a, b} != {TARGET, c}:
                             cnf.append([-w, -val(u, a), -val(v, b)])
                 sc = vp.id(("sc", c, ti, j))
                 sc_lits.append(sc)
-                cnf.append([-sc, val(u, STAR), val(v, STAR)])
+                cnf.append([-sc, val(u, TARGET), val(v, TARGET)])
                 cnf.append([-sc, val(u, c), val(v, c)])
-                cnf.append([-sc, -val(u, STAR), -val(v, STAR)])
+                cnf.append([-sc, -val(u, TARGET), -val(v, TARGET)])
                 cnf.append([-sc, -val(u, c), -val(v, c)])
             cnf.append([-w] + sc_lits)
         cnf.append([-blk[c]] + wits)
@@ -296,8 +296,8 @@ def run_horizon_probe(task):
             pairs = [unequal_aligned_pos(E, s, j, mX, mY) for j in range(unequal_width(E, s, mX, mY))]
             for u, v in pairs:
                 if not allow_qq:
-                    cnf.append([-f, -val(u, QMARK)])
-                    cnf.append([-f, -val(v, QMARK)])
+                    cnf.append([-f, -val(u, HOLE)])
+                    cnf.append([-f, -val(v, HOLE)])
                 max_a = num_syms if allow_qq else (q + 1)
                 for a in range(max_a):
                     cnf.append([-f, -val(u, a), val(v, a)])
@@ -318,12 +318,12 @@ def run_horizon_probe(task):
         L_max = N - 1
 
         if mode in ("2H_strict", "2H_relaxed"):
-            # 1) STAR component connectivity via overlap edges
+            # 1) TARGET component connectivity via overlap edges
             root = [vp.id(("rt", u)) for u in range(N)]
             for u in range(N):
-                cnf.append([-root[u], val(u, STAR)])
+                cnf.append([-root[u], val(u, TARGET)])
                 for w in range(u):
-                    cnf.append([-root[u], -val(w, STAR)])
+                    cnf.append([-root[u], -val(w, TARGET)])
             cnf.append(root)
 
             def slvl(u: int, t: int) -> int:
@@ -331,7 +331,7 @@ def run_horizon_probe(task):
 
             for u in range(N):
                 for t in range(1, L_max + 1):
-                    cnf.append([-slvl(u, t), val(u, STAR)])
+                    cnf.append([-slvl(u, t), val(u, TARGET)])
                 for t in range(2, L_max + 1):
                     cnf.append([-slvl(u, t), slvl(u, t - 1)])
                 cnf.append([-root[u], -slvl(u, 1)])
@@ -344,31 +344,31 @@ def run_horizon_probe(task):
                         pw = vp.id(("sp", u, w))
                         pls.append(pw)
                         cnf.append([-pw, fe])
-                        cnf.append([-pw, val(w, STAR)])
+                        cnf.append([-pw, val(w, TARGET)])
                         cnf.append([-pw, -root[u]])
                         cnf.append([-pw, slvl(u, 1)])
                         for t in range(1, L_max):
                             cnf.append([-pw, -slvl(w, t), slvl(u, t + 1)])
                         cnf.append([-pw, -slvl(w, L_max)])
-                    cnf.append([-val(u, STAR), root[u]] + pls)
+                    cnf.append([-val(u, TARGET), root[u]] + pls)
 
         # 2) Boundary shell reachability: every non-? position reaches shell {dist <= d* and non-?} via fm_edge
         anchor = [vp.id(("anc", u)) for u in range(N)]
         for u in range(N):
             du = unequal_pos_dist_own(u, mX, mY)
-            cnf.append([-anchor[u], -val(u, QMARK)])
+            cnf.append([-anchor[u], -val(u, HOLE)])
             if du == 0:
-                cnf.append([val(u, QMARK), anchor[u]])
+                cnf.append([val(u, HOLE), anchor[u]])
             else:
                 cnf.append([-anchor[u], -star_le[du - 1]])
-                cnf.append([star_le[du - 1], val(u, QMARK), anchor[u]])
+                cnf.append([star_le[du - 1], val(u, HOLE), anchor[u]])
 
         def vlvl(u: int, t: int) -> int:
             return vp.id(("vlvl", u, t))
 
         for u in range(N):
             for t in range(1, L_max + 1):
-                cnf.append([-vlvl(u, t), -val(u, QMARK)])
+                cnf.append([-vlvl(u, t), -val(u, HOLE)])
             for t in range(2, L_max + 1):
                 cnf.append([-vlvl(u, t), vlvl(u, t - 1)])
             cnf.append([-anchor[u], -vlvl(u, 1)])
@@ -380,13 +380,13 @@ def run_horizon_probe(task):
                 pw = vp.id(("vp", u, w))
                 pls.append(pw)
                 cnf.append([-pw, fe])
-                cnf.append([-pw, -val(w, QMARK)])
+                cnf.append([-pw, -val(w, HOLE)])
                 cnf.append([-pw, -anchor[u]])
                 cnf.append([-pw, vlvl(u, 1)])
                 for t in range(1, L_max):
                     cnf.append([-pw, -vlvl(w, t), vlvl(u, t + 1)])
                 cnf.append([-pw, -vlvl(w, L_max)])
-            cnf.append([val(u, QMARK), anchor[u]] + pls)
+            cnf.append([val(u, HOLE), anchor[u]] + pls)
 
     res, raw_mdl = solve_cadical_with_timeout(cnf.clauses, timeout_s=timeout_s)
     dt = time.monotonic() - t0

@@ -37,20 +37,20 @@ from stage4_unequal_len_sat_probes import (
 from stage5_unequal_len_deep_probes import verify_unequal_uany_model
 
 
-STAR = 4
-QMARK = 5
+TARGET = 4
+HOLE = 5
 SYMS = "0123*?"
 
 
 # -------------------- Experiment A: Wildcard-Completion Hierarchy --------------------
 def _verify_wildcard_model(mX: int, mY: int, level: int, vals: list[int]) -> tuple[str, str]:
     N = mX + mY
-    stars = [u for u in range(N) if vals[u] == STAR]
-    assert stars, "No STAR position!"
+    stars = [u for u in range(N) if vals[u] == TARGET]
+    assert stars, "No TARGET position!"
     dstar = min(unequal_pos_dist_own(u, mX, mY) for u in stars)
     for u in range(N):
         if unequal_pos_dist_own(u, mX, mY) < dstar:
-            assert vals[u] != QMARK, f"QMARK at dist < d* (u={u})"
+            assert vals[u] != HOLE, f"HOLE at dist < d* (u={u})"
     if level == 1:
         assert len(stars) == 1, f"Level 1 has {len(stars)} stars!"
 
@@ -62,9 +62,9 @@ def _verify_wildcard_model(mX: int, mY: int, level: int, vals: list[int]) -> tup
         for E, s in shifts:
             w = unequal_width(E, s, mX, mY)
             pairs = [unequal_aligned_pos(E, s, j, mX, mY) for j in range(w)]
-            if all(vals[u] != QMARK and vals[v] != QMARK and vals[u] == vals[v] for u, v in pairs):
+            if all(vals[u] != HOLE and vals[v] != HOLE and vals[u] == vals[v] for u, v in pairs):
                 for u, v in pairs:
-                    if vals[u] == STAR and u != v:
+                    if vals[u] == TARGET and u != v:
                         star_adj[u].add(v)
                         star_adj[v].add(u)
         seen = {stars[0]}
@@ -86,10 +86,10 @@ def _verify_wildcard_model(mX: int, mY: int, level: int, vals: list[int]) -> tup
             has_sc = False
             for u, v in pairs:
                 au, av = vals[u], vals[v]
-                if au == QMARK or av == QMARK:
+                if au == HOLE or av == HOLE:
                     ok = False
                     break
-                if au == STAR and av == c or av == STAR and au == c:
+                if au == TARGET and av == c or av == TARGET and au == c:
                     has_sc = True
                 elif au != av:
                     ok = False
@@ -102,11 +102,11 @@ def _verify_wildcard_model(mX: int, mY: int, level: int, vals: list[int]) -> tup
     wx = "".join(SYMS[vals[i]] for i in range(mX))
     wy = "".join(SYMS[vals[mX + j]] for j in range(mY))
 
-    # Bonus diagnostic: check if assigning distinct fresh symbols to `?` and STAR
+    # Bonus diagnostic: check if assigning distinct fresh symbols to `?` and TARGET
     # makes a realizable U_any counterexample or why it fails U_any!
     diag = ""
     if level in (1, 2):
-        word = [vals[u] if vals[u] < 4 else (99 if vals[u] == STAR else 100 + u) for u in range(N)]
+        word = [vals[u] if vals[u] < 4 else (99 if vals[u] == TARGET else 100 + u) for u in range(N)]
         X_w, Y_w = tuple(word[:mX]), tuple(word[mX:])
         if mX == mY and X_w == Y_w:
             diag = " [X==Y]"
@@ -128,7 +128,7 @@ def _verify_wildcard_model(mX: int, mY: int, level: int, vals: list[int]) -> tup
             else:
                 vstar = next(iter(star_classes))
                 # Check if any non-star position landed inside vstar!
-                non_star_in_v = [SYMS[vals[u]] for u in members[vstar] if vals[u] != STAR]
+                non_star_in_v = [SYMS[vals[u]] for u in members[vstar] if vals[u] != TARGET]
                 if non_star_in_v:
                     diag = f" [* merged with {non_star_in_v}]"
                 else:
@@ -162,29 +162,29 @@ def run_wildcard_probe(task):
             for a2 in range(a1 + 1, 6):
                 cnf.append([-val(u, a1), -val(u, a2)])
 
-    # At least one STAR; for Level 1, exactly one STAR
+    # At least one TARGET; for Level 1, exactly one TARGET
     if level == 1:
-        cnf.extend(CardEnc.equals([val(u, STAR) for u in range(N)], bound=1, vpool=vp, encoding=EncType.seqcounter))
+        cnf.extend(CardEnc.equals([val(u, TARGET) for u in range(N)], bound=1, vpool=vp, encoding=EncType.seqcounter))
     else:
-        cnf.append([val(u, STAR) for u in range(N)])
+        cnf.append([val(u, TARGET) for u in range(N)])
 
-    # d* = min { posDist_own(u) : val(u, STAR) }
+    # d* = min { posDist_own(u) : val(u, TARGET) }
     D_max = (mX - 1) // 2
-    # star_le[d] <-> exists u with dist(u) <= d and val(u, STAR)
+    # star_le[d] <-> exists u with dist(u) <= d and val(u, TARGET)
     star_le = {}
     for d in range(D_max + 1):
         sl = vp.id(("sle", d))
         star_le[d] = sl
-        us = [val(u, STAR) for u in range(N) if unequal_pos_dist_own(u, mX, mY) <= d]
+        us = [val(u, TARGET) for u in range(N) if unequal_pos_dist_own(u, mX, mY) <= d]
         for vu in us:
             cnf.append([-vu, sl])
         cnf.append([-sl] + us)
 
-    # Every u with dist(u) < d* (i.e. not star_le[dist(u)]) cannot be QMARK
+    # Every u with dist(u) < d* (i.e. not star_le[dist(u)]) cannot be HOLE
     for u in range(N):
         du = unequal_pos_dist_own(u, mX, mY)
         if du > 0:
-            cnf.append([star_le[du - 1], -val(u, QMARK)])
+            cnf.append([star_le[du - 1], -val(u, HOLE)])
 
     shifts = unequal_all_shifts(mX, mY, include_yx0=False)
     if mX == mY:
@@ -194,7 +194,7 @@ def run_wildcard_probe(task):
         # check whether (1, 0) overlap makes X=Y identically! Better forbid (1, 0) overlap on level 2 when mX==mY!
         pass
 
-    # For each c in 0..3, some shift (E, s) becomes an overlap under STAR -> c with >=1 (STAR, c)/(c, STAR)
+    # For each c in 0..3, some shift (E, s) becomes an overlap under TARGET -> c with >=1 (TARGET, c)/(c, TARGET)
     for c in range(4):
         wits = []
         for ti, (E, s) in enumerate(shifts):
@@ -203,28 +203,28 @@ def run_wildcard_probe(task):
             pairs = [unequal_aligned_pos(E, s, j, mX, mY) for j in range(unequal_width(E, s, mX, mY))]
             sc_lits = []
             for j, (u, v) in enumerate(pairs):
-                cnf.append([-w, -val(u, QMARK)])
-                cnf.append([-w, -val(v, QMARK)])
+                cnf.append([-w, -val(u, HOLE)])
+                cnf.append([-w, -val(v, HOLE)])
                 # Allowed pairs (au, av) under * -> c: equal pairs, (*, c), (c, *)
                 for a in range(5):
                     for b in range(5):
                         if a == b:
                             continue
-                        if {a, b} == {STAR, c}:
+                        if {a, b} == {TARGET, c}:
                             continue
                         cnf.append([-w, -val(u, a), -val(v, b)])
                 sc = vp.id(("sc", c, ti, j))
                 sc_lits.append(sc)
                 # sc -> (u=*, v=c) \/ (u=c, v=*)
                 # Encode sc -> (u=* \/ v=*) AND sc -> (u=c \/ v=c) AND sc -> (u!=v) (via above: a!=b, {a,b}!={*,c})
-                cnf.append([-sc, val(u, STAR), val(v, STAR)])
+                cnf.append([-sc, val(u, TARGET), val(v, TARGET)])
                 cnf.append([-sc, val(u, c), val(v, c)])
-                cnf.append([-sc, -val(u, STAR), -val(v, STAR)])
+                cnf.append([-sc, -val(u, TARGET), -val(v, TARGET)])
                 cnf.append([-sc, -val(u, c), -val(v, c)])
             cnf.append([-w] + sc_lits)
         cnf.append(wits)
 
-    # Level 2: all STAR positions form a single connected component under overlap shifts
+    # Level 2: all TARGET positions form a single connected component under overlap shifts
     if level == 2:
         fm = []
         for ti, (E, s) in enumerate(shifts):
@@ -235,19 +235,19 @@ def run_wildcard_probe(task):
                 continue
             pairs = [unequal_aligned_pos(E, s, j, mX, mY) for j in range(unequal_width(E, s, mX, mY))]
             for u, v in pairs:
-                cnf.append([-f, -val(u, QMARK)])
-                cnf.append([-f, -val(v, QMARK)])
+                cnf.append([-f, -val(u, HOLE)])
+                cnf.append([-f, -val(v, HOLE)])
                 for a in range(5):
                     cnf.append([-f, -val(u, a), val(v, a)])
                     cnf.append([-f, val(u, a), -val(v, a)])
 
-        # Smallest-index STAR is root
+        # Smallest-index TARGET is root
         root = [vp.id(("rt", u)) for u in range(N)]
         for u in range(N):
-            cnf.append([-root[u], val(u, STAR)])
+            cnf.append([-root[u], val(u, TARGET)])
             for w in range(u):
-                cnf.append([-root[u], -val(w, STAR)])
-        # At least one root (in fact unique smallest STAR)
+                cnf.append([-root[u], -val(w, TARGET)])
+        # At least one root (in fact unique smallest TARGET)
         cnf.append(root)
 
         # Pairwise star-edge between u != w via some overlap shift
@@ -256,8 +256,8 @@ def run_wildcard_probe(task):
             for w in range(u + 1, N):
                 se = vp.id(("se", u, w))
                 star_edge[(u, w)] = se
-                cnf.append([-se, val(u, STAR)])
-                cnf.append([-se, val(w, STAR)])
+                cnf.append([-se, val(u, TARGET)])
+                cnf.append([-se, val(w, TARGET)])
                 trig = []
                 for ti, (E, s) in enumerate(shifts):
                     pairs = [unequal_aligned_pos(E, s, j, mX, mY) for j in range(unequal_width(E, s, mX, mY))]
@@ -272,7 +272,7 @@ def run_wildcard_probe(task):
 
         for u in range(N):
             for t in range(1, L_max + 1):
-                cnf.append([-lvl(u, t), val(u, STAR)])
+                cnf.append([-lvl(u, t), val(u, TARGET)])
             for t in range(2, L_max + 1):
                 cnf.append([-lvl(u, t), lvl(u, t - 1)])
             cnf.append([-root[u], -lvl(u, 1)])
@@ -290,7 +290,7 @@ def run_wildcard_probe(task):
                     for t in range(1, L_max):
                         cnf.append([-pw, -lvl(w, t), lvl(u, t + 1)])
                     cnf.append([-pw, -lvl(w, L_max)])
-                cnf.append([-val(u, STAR), root[u]] + pls)
+                cnf.append([-val(u, TARGET), root[u]] + pls)
 
     res, raw_mdl = solve_cadical_with_timeout(cnf.clauses, timeout_s=timeout_s)
     dt = time.monotonic() - t0

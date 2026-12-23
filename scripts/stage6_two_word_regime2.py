@@ -40,21 +40,21 @@ def make_cross_pairs(mX: int, mY: int, delta: int) -> list[tuple[int, int]]:
 
 
 def add_blk_pairs(vp: IDPool, cnf: CNF, val, pairs: list[tuple[int, int]], c: int, q: int, tag) -> int:
-    STAR, QMARK = q, q + 1
+    TARGET, HOLE = q, q + 1
     w = vp.id(("w", tag))
     sc_lits = []
     for j, (u, v) in enumerate(pairs):
-        cnf.append([-w, -val(u, QMARK)])
-        cnf.append([-w, -val(v, QMARK)])
+        cnf.append([-w, -val(u, HOLE)])
+        cnf.append([-w, -val(v, HOLE)])
         for a in range(q + 1):
             for b in range(q + 1):
-                if a != b and {a, b} != {STAR, c}:
+                if a != b and {a, b} != {TARGET, c}:
                     cnf.append([-w, -val(u, a), -val(v, b)])
         sc = vp.id(("sc", tag, j))
         sc_lits.append(sc)
-        cnf.append([-sc, val(u, STAR), val(v, STAR)])
+        cnf.append([-sc, val(u, TARGET), val(v, TARGET)])
         cnf.append([-sc, val(u, c), val(v, c)])
-        cnf.append([-sc, -val(u, STAR), -val(v, STAR)])
+        cnf.append([-sc, -val(u, TARGET), -val(v, TARGET)])
         cnf.append([-sc, -val(u, c), -val(v, c)])
     cnf.append([-w] + sc_lits)
     return w
@@ -64,7 +64,7 @@ def run_push_probe(task):
     kind, mX, mY = task
     t0 = time.monotonic()
     q = 3
-    STAR, ns = q, q + 2
+    TARGET, ns = q, q + 2
     N = mX + mY
     vp = IDPool()
     cnf = CNF()
@@ -77,14 +77,14 @@ def run_push_probe(task):
         for a1 in range(ns):
             for a2 in range(a1 + 1, ns):
                 cnf.append([-val(u, a1), -val(u, a2)])
-    cnf.append([val(u, STAR) for u in range(N)])
+    cnf.append([val(u, TARGET) for u in range(N)])
 
     D_max = (max(mX, mY) - 1) // 2
     star_le = {}
     for d in range(D_max + 1):
         sl = vp.id(("sle", d))
         star_le[d] = sl
-        us = [val(u, STAR) for u in range(N) if unequal_pos_dist_own(u, mX, mY) <= d]
+        us = [val(u, TARGET) for u in range(N) if unequal_pos_dist_own(u, mX, mY) <= d]
         for vu in us:
             cnf.append([-vu, sl])
         cnf.append([-sl] + us)
@@ -176,7 +176,7 @@ def run_push_probe(task):
             mdl = set(slv.get_model())
             syms = "012*?"
             vals = [[a for a in range(ns) if val(u, a) in mdl][0] for u in range(N)]
-            ds = min(unequal_pos_dist_own(u, mX, mY) for u, v in enumerate(vals) if v == STAR)
+            ds = min(unequal_pos_dist_own(u, mX, mY) for u, v in enumerate(vals) if v == TARGET)
             return (kind, mX, mY, "SAT", dt, f"({''.join(syms[v] for v in vals[:mX])}, {''.join(syms[v] for v in vals[mX:])}) d*={ds}")
         return (kind, mX, mY, "UNSAT", dt, "")
 
@@ -185,7 +185,7 @@ def run_fixed_dstar(task):
     mX, mY, dstar, xx_only, timeout_s = task
     t0 = time.monotonic()
     q = 4
-    STAR, QMARK, ns = 4, 5, 6
+    TARGET, HOLE, ns = 4, 5, 6
     N = mX + mY
     vp = IDPool()
     cnf = CNF()
@@ -200,8 +200,8 @@ def run_fixed_dstar(task):
                 cnf.append([-val(u, a1), -val(u, a2)])
     for u in range(N):
         if unequal_pos_dist_own(u, mX, mY) < dstar:
-            cnf.append([-val(u, STAR)])
-    cnf.append([val(u, STAR) for u in range(N) if unequal_pos_dist_own(u, mX, mY) == dstar])
+            cnf.append([-val(u, TARGET)])
+    cnf.append([val(u, TARGET) for u in range(N) if unequal_pos_dist_own(u, mX, mY) == dstar])
 
     shifts = unequal_all_shifts(mX, mY, include_yx0=False)
     for c in range(4):
@@ -243,9 +243,9 @@ def run_fixed_dstar(task):
     L_max = N - 1
     root = [vp.id(("rt", u)) for u in range(N)]
     for u in range(N):
-        cnf.append([-root[u], val(u, STAR)])
+        cnf.append([-root[u], val(u, TARGET)])
         for w in range(u):
-            cnf.append([-root[u], -val(w, STAR)])
+            cnf.append([-root[u], -val(w, TARGET)])
     cnf.append(root)
 
     def slvl(u: int, t: int) -> int:
@@ -253,7 +253,7 @@ def run_fixed_dstar(task):
 
     for u in range(N):
         for t in range(1, L_max + 1):
-            cnf.append([-slvl(u, t), val(u, STAR)])
+            cnf.append([-slvl(u, t), val(u, TARGET)])
         for t in range(2, L_max + 1):
             cnf.append([-slvl(u, t), slvl(u, t - 1)])
         cnf.append([-root[u], -slvl(u, 1)])
@@ -265,19 +265,19 @@ def run_fixed_dstar(task):
                 pw = vp.id(("sp", u, w))
                 pls.append(pw)
                 cnf.append([-pw, fm_edge[(min(u, w), max(u, w))]])
-                cnf.append([-pw, val(w, STAR)])
+                cnf.append([-pw, val(w, TARGET)])
                 cnf.append([-pw, -root[u]])
                 cnf.append([-pw, slvl(u, 1)])
                 for t in range(1, L_max):
                     cnf.append([-pw, -slvl(w, t), slvl(u, t + 1)])
                 cnf.append([-pw, -slvl(w, L_max)])
-            cnf.append([-val(u, STAR), root[u]] + pls)
+            cnf.append([-val(u, TARGET), root[u]] + pls)
 
     anchor = [vp.id(("anc", u)) for u in range(N)]
     for u in range(N):
         if unequal_pos_dist_own(u, mX, mY) <= dstar:
-            cnf.append([-anchor[u], -val(u, QMARK)])
-            cnf.append([val(u, QMARK), anchor[u]])
+            cnf.append([-anchor[u], -val(u, HOLE)])
+            cnf.append([val(u, HOLE), anchor[u]])
         else:
             cnf.append([-anchor[u]])
 
@@ -286,7 +286,7 @@ def run_fixed_dstar(task):
 
     for u in range(N):
         for t in range(1, L_max + 1):
-            cnf.append([-vlvl(u, t), -val(u, QMARK)])
+            cnf.append([-vlvl(u, t), -val(u, HOLE)])
         for t in range(2, L_max + 1):
             cnf.append([-vlvl(u, t), vlvl(u, t - 1)])
         cnf.append([-anchor[u], -vlvl(u, 1)])
@@ -297,13 +297,13 @@ def run_fixed_dstar(task):
             pw = vp.id(("vp", u, w))
             pls.append(pw)
             cnf.append([-pw, fm_edge[(min(u, w), max(u, w))]])
-            cnf.append([-pw, -val(w, QMARK)])
+            cnf.append([-pw, -val(w, HOLE)])
             cnf.append([-pw, -anchor[u]])
             cnf.append([-pw, vlvl(u, 1)])
             for t in range(1, L_max):
                 cnf.append([-pw, -vlvl(w, t), vlvl(u, t + 1)])
             cnf.append([-pw, -vlvl(w, L_max)])
-        cnf.append([val(u, QMARK), anchor[u]] + pls)
+        cnf.append([val(u, HOLE), anchor[u]] + pls)
 
     res, raw_mdl = solve_cadical_with_timeout(cnf.clauses, timeout_s=timeout_s)
     dt = time.monotonic() - t0

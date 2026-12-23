@@ -97,7 +97,7 @@ def run_suite1_task(task: tuple) -> dict:
 def check_c2_contraction_on_vals(m: int, dstar: int, q: int, vals: list[int], delta0: int, q0: int) -> tuple[bool, str]:
     """Check in pure Python whether `X' = X[:m-q0], Y' = Y[q0:]` preserves
     `d*`, `TargetConn`, `ShellReach2` on blocked colours, and all blocked colours."""
-    STAR = q
+    TARGET = q
     ename = ("XX", "XY", "YX", "YY")
 
     # Original blocked colours
@@ -110,7 +110,7 @@ def check_c2_contraction_on_vals(m: int, dstar: int, q: int, vals: list[int], de
             has_sc = False
             for u, v in pairs:
                 au, av = vals[u], vals[v]
-                if (au == STAR and av == c) or (av == STAR and au == c):
+                if (au == TARGET and av == c) or (av == TARGET and au == c):
                     has_sc = True
                 elif au != av:
                     ok = False
@@ -126,7 +126,7 @@ def check_c2_contraction_on_vals(m: int, dstar: int, q: int, vals: list[int], de
     vals2 = X2 + Y2
     N2 = 2 * m2
 
-    stars2 = [u for u in range(N2) if vals2[u] == STAR]
+    stars2 = [u for u in range(N2) if vals2[u] == TARGET]
     if not stars2:
         return False, "fail(i):no_stars"
     d2 = min(unequal_pos_dist_own(u, m2, m2) for u in stars2)
@@ -150,7 +150,7 @@ def check_c2_contraction_on_vals(m: int, dstar: int, q: int, vals: list[int], de
     while st:
         cur = st.pop()
         for nb in adj2[cur]:
-            if vals2[nb] == STAR and nb not in seen_s:
+            if vals2[nb] == TARGET and nb not in seen_s:
                 seen_s.add(nb)
                 st.append(nb)
     if len(seen_s) != len(stars2):
@@ -181,7 +181,7 @@ def check_c2_contraction_on_vals(m: int, dstar: int, q: int, vals: list[int], de
             has_sc = False
             for u, v in pairs:
                 au, av = vals2[u], vals2[v]
-                if (au == STAR and av == c) or (av == STAR and au == c):
+                if (au == TARGET and av == c) or (av == TARGET and au == c):
                     has_sc = True
                 elif au != av:
                     ok = False
@@ -199,10 +199,10 @@ def check_c2_contraction_on_vals(m: int, dstar: int, q: int, vals: list[int], de
 
 
 def parse_word_str(wx: str, wy: str, q: int) -> list[int]:
-    STAR = q
+    TARGET = q
     res = []
     for ch in wx + wy:
-        res.append(STAR if ch == "*" else int(ch))
+        res.append(TARGET if ch == "*" else int(ch))
     return res
 
 
@@ -338,7 +338,7 @@ def harvest_and_test_suite2() -> list[str]:
 def run_suite3_task(task: tuple) -> dict:
     m, dstar, delta0, q0, single_star = task
     q = 4
-    STAR = q
+    TARGET = q
     base = build_eq_len_cnf(
         m,
         dstar,
@@ -371,14 +371,14 @@ def run_suite3_task(task: tuple) -> dict:
             bad_vars.append(bv)
             for a in range(q + 1):
                 for b in range(q + 1):
-                    valid_ab = (a == b) or (a == STAR and b == 0) or (a == 0 and b == STAR)
+                    valid_ab = (a == b) or (a == TARGET and b == 0) or (a == 0 and b == TARGET)
                     if not valid_ab:
                         cnf.append([-x[u][a], -x[v][b], bv])
                     else:
                         cnf.append([-bv, -x[u][a], -x[v][b]])
         for u, v in orig_pairs:
-            cnf.append(bad_vars + [-x[u][STAR], -x[v][0]])
-            cnf.append(bad_vars + [-x[u][0], -x[v][STAR]])
+            cnf.append(bad_vars + [-x[u][TARGET], -x[v][0]])
+            cnf.append(bad_vars + [-x[u][0], -x[v][TARGET]])
 
     status, model, dt = solve_cadical(cnf)
     desc = ""
@@ -405,7 +405,7 @@ def run_suite3_task(task: tuple) -> dict:
 def run_suite4_task(task: tuple) -> dict:
     kind, m, dstar = task
     q = 4
-    STAR = q
+    TARGET = q
     base = build_eq_len_cnf(
         m,
         dstar,
@@ -436,13 +436,13 @@ def run_suite4_task(task: tuple) -> dict:
         for c in (0, 1, 2, 3):
             cnf.append([base["blk_col"][c]])
         for j in range(m):
-            cnf.append([-base["x"][m + j][STAR]])
+            cnf.append([-base["x"][m + j][TARGET]])
     elif kind == "SelfOnly_no_cross_F_blk4":
         min_blk = 4
         for c in (0, 1, 2, 3):
             cnf.append([base["blk_col"][c]])
         for j in range(m):
-            cnf.append([-base["x"][m + j][STAR]])
+            cnf.append([-base["x"][m + j][TARGET]])
         for (E, s), fv in fm.items():
             if E in (1, 2):
                 cnf.append([-fv])

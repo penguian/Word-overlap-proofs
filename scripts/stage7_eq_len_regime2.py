@@ -66,12 +66,12 @@ def verify_eq_len_model(
     require_uvz: bool = False,
 ) -> tuple[str, dict]:
     N = 2 * m
-    STAR = q
+    TARGET = q
     SYMS = "0123456789"[:q] + "*"
     ename = ("XX", "XY", "YX", "YY")
 
-    stars = [u for u in range(N) if vals[u] == STAR]
-    assert stars, "No STAR position!"
+    stars = [u for u in range(N) if vals[u] == TARGET]
+    assert stars, "No TARGET position!"
     actual_dstar = min(unequal_pos_dist_own(u, m, m) for u in stars)
     assert actual_dstar == dstar, f"d* mismatch: got {actual_dstar}, expected {dstar}"
     if single_star:
@@ -97,7 +97,7 @@ def verify_eq_len_model(
         while st:
             cur = st.pop()
             for nb in adj[cur]:
-                if vals[nb] == STAR and nb not in seen_s:
+                if vals[nb] == TARGET and nb not in seen_s:
                     seen_s.add(nb)
                     st.append(nb)
         assert len(seen_s) == len(stars), f"Stars disconnected in G_F: {seen_s} vs {stars}"
@@ -139,7 +139,7 @@ def verify_eq_len_model(
             has_sc = False
             for u, v in pairs:
                 au, av = vals[u], vals[v]
-                if (au == STAR and av == c) or (av == STAR and au == c):
+                if (au == TARGET and av == c) or (av == TARGET and au == c):
                     has_sc = True
                 elif au != av:
                     ok = False
@@ -177,7 +177,7 @@ def encode_eq_len_base(
     color_conn_cols: set[int] = frozenset(),
 ) -> dict:
     N = 2 * m
-    STAR = q
+    TARGET = q
     vp = IDPool()
     cnf = CNF()
 
@@ -190,18 +190,18 @@ def encode_eq_len_base(
 
     # Exact HasMinTargetDist
     if single_star:
-        cnf.append([x[dstar][STAR]])
+        cnf.append([x[dstar][TARGET]])
         for u in range(N):
             if u != dstar:
-                cnf.append([-x[u][STAR]])
+                cnf.append([-x[u][TARGET]])
     else:
         dstar_pos = []
         for u in range(N):
             sd = unequal_pos_dist_own(u, m, m)
             if sd < dstar:
-                cnf.append([-x[u][STAR]])
+                cnf.append([-x[u][TARGET]])
             elif sd == dstar:
-                dstar_pos.append(x[u][STAR])
+                dstar_pos.append(x[u][TARGET])
         assert dstar_pos
         cnf.append(dstar_pos)
 
@@ -284,7 +284,7 @@ def encode_eq_len_base(
             cnf.append([-pred_vars[u], reach[T][u]])
 
     if require_star_conn and not single_star:
-        add_component_conn("star", [x[u][STAR] for u in range(N)])
+        add_component_conn("star", [x[u][TARGET] for u in range(N)])
 
     for c in sorted(color_conn_cols):
         add_component_conn(f"col{c}", [x[u][c] for u in range(N)])
@@ -336,20 +336,20 @@ def encode_eq_len_base(
                     vp.id(("bokcase", E, s, c, idx, tag)) for tag in range(q + 3)
                 ])
                 # Cleaner direct encoding via x[u], x[v]:
-                # Exact disallowed pairs when bv is true: (u != v) unless {u, v} == {STAR, c}
+                # Exact disallowed pairs when bv is true: (u != v) unless {u, v} == {TARGET, c}
                 for a in range(q + 1):
                     for b in range(q + 1):
-                        if a != b and not ((a == STAR and b == c) or (a == c and b == STAR)):
+                        if a != b and not ((a == TARGET and b == c) or (a == c and b == TARGET)):
                             cnf.append([-bv, -x[u][a], -x[v][b]])
                 sc = vp.id(("bsc", E, s, c, idx))
                 sc1 = vp.id(("bsc1", E, s, c, idx))
                 sc2 = vp.id(("bsc2", E, s, c, idx))
-                cnf.append([-sc1, x[u][STAR]])
+                cnf.append([-sc1, x[u][TARGET]])
                 cnf.append([-sc1, x[v][c]])
-                cnf.append([-x[u][STAR], -x[v][c], sc1])
+                cnf.append([-x[u][TARGET], -x[v][c], sc1])
                 cnf.append([-sc2, x[u][c]])
-                cnf.append([-sc2, x[v][STAR]])
-                cnf.append([-x[u][c], -x[v][STAR], sc2])
+                cnf.append([-sc2, x[v][TARGET]])
+                cnf.append([-x[u][c], -x[v][TARGET], sc2])
                 cnf.append([-sc, sc1, sc2])
                 cnf.append([-sc1, sc])
                 cnf.append([-sc2, sc])
@@ -376,7 +376,7 @@ def build_eq_len_cnf(
     color_conn_cols: set[int] = frozenset(),
 ) -> dict:
     N = 2 * m
-    STAR = q
+    TARGET = q
     vp = IDPool()
     cnf = CNF()
 
@@ -388,18 +388,18 @@ def build_eq_len_cnf(
                 cnf.append([-x[u][a], -x[u][b]])
 
     if single_star:
-        cnf.append([x[dstar][STAR]])
+        cnf.append([x[dstar][TARGET]])
         for u in range(N):
             if u != dstar:
-                cnf.append([-x[u][STAR]])
+                cnf.append([-x[u][TARGET]])
     else:
         dstar_pos = []
         for u in range(N):
             sd = unequal_pos_dist_own(u, m, m)
             if sd < dstar:
-                cnf.append([-x[u][STAR]])
+                cnf.append([-x[u][TARGET]])
             elif sd == dstar:
-                dstar_pos.append(x[u][STAR])
+                dstar_pos.append(x[u][TARGET])
         assert dstar_pos
         cnf.append(dstar_pos)
 
@@ -481,7 +481,7 @@ def build_eq_len_cnf(
             cnf.append([-pred_vars[u], reach[T][u]])
 
     if require_star_conn and not single_star:
-        add_component_conn("star", [x[u][STAR] for u in range(N)])
+        add_component_conn("star", [x[u][TARGET] for u in range(N)])
 
     for c in sorted(color_conn_cols):
         add_component_conn(f"col{c}", [x[u][c] for u in range(N)])
@@ -526,17 +526,17 @@ def build_eq_len_cnf(
             for idx, (u, v) in enumerate(pairs):
                 for a in range(q + 1):
                     for b in range(q + 1):
-                        if a != b and not ((a == STAR and b == c) or (a == c and b == STAR)):
+                        if a != b and not ((a == TARGET and b == c) or (a == c and b == TARGET)):
                             cnf.append([-bv, -x[u][a], -x[v][b]])
                 sc = vp.id(("bsc", E, s, c, idx))
                 sc1 = vp.id(("bsc1", E, s, c, idx))
                 sc2 = vp.id(("bsc2", E, s, c, idx))
-                cnf.append([-sc1, x[u][STAR]])
+                cnf.append([-sc1, x[u][TARGET]])
                 cnf.append([-sc1, x[v][c]])
-                cnf.append([-x[u][STAR], -x[v][c], sc1])
+                cnf.append([-x[u][TARGET], -x[v][c], sc1])
                 cnf.append([-sc2, x[u][c]])
-                cnf.append([-sc2, x[v][STAR]])
-                cnf.append([-x[u][c], -x[v][STAR], sc2])
+                cnf.append([-sc2, x[v][TARGET]])
+                cnf.append([-x[u][c], -x[v][TARGET], sc2])
                 cnf.append([-sc, sc1, sc2])
                 cnf.append([-sc1, sc])
                 cnf.append([-sc2, sc])
@@ -673,8 +673,8 @@ def run_task(task: tuple) -> dict:
         for (E, s), fv in fm.items():
             if E in (0, 3):
                 cnf.append([-fv])
-        STAR = q
-        cnf.extend(CardEnc.atleast([base["x"][u][STAR] for u in range(2 * m)], 2, vpool=vp, encoding=EncType.seqcounter).clauses)
+        TARGET = q
+        cnf.extend(CardEnc.atleast([base["x"][u][TARGET] for u in range(2 * m)], 2, vpool=vp, encoding=EncType.seqcounter).clauses)
     else:
         raise ValueError(query_kind)
 

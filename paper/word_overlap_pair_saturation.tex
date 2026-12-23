@@ -493,7 +493,7 @@ The library passes five checks:
   \item Completeness and purity: comment-stripped scanning of all 31 \id{.lean} files finds zero \id{sorry}, \id{admit}, custom \id{axiom}, \id{maxHeartbeats}, \id{native\_decide}, or \id{unsafe}.
   \item Kernel axiom audit: \id{\#print axioms} on \id{g2\_three\_degenerate}, \id{pair\_saturation\_q4}, \id{two\_sided\_false}, \id{eq\_len\_blocked\_bound}, \id{SingleWord.autocorr\_q2\_saturation}, and \id{SingleWord.single\_word\_g2\_one\_degenerate} reports only \id{propext}, \id{Classical.choice}, and \id{Quot.sound}.
   \item Minimal specification base: referees need inspect only \id{Basic.lean} (175 lines), \id{Pair/Defs.lean} (144), \id{Pair/HypergraphDefs.lean} (189), and \id{Pair/Hypergraph.lean} (33) --- 541 lines total.
-  \item Readability metrics: all 317 public declarations have docstrings, 542 helpers are \id{private}, and no theorem reaches 120 lines (maximum 119).
+  \item Readability metrics: all 317 public declarations have docstrings, 542 helpers are \id{private}, and no theorem reaches 120 lines (maximum 117).
 \end{itemize}
 
 \section{Computational Exploration and the Role of SAT Oracles}\label{sec:computational}
