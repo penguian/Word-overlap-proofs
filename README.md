@@ -31,7 +31,7 @@ The repository compiles cleanly (`lake build`, 64 jobs) in Lean `v4.36.0` core a
 ## Documentation and Exploratory Scripts
 
 - Active documents: [word_overlap_pair_saturation.tex](paper/word_overlap_pair_saturation.tex), [references.bib](paper/references.bib), [citation_evidence.md](paper/citation_evidence.md), [TERMINOLOGY.md](docs/TERMINOLOGY.md), and [CODEBASE_WALKTHROUGH.md](docs/CODEBASE_WALKTHROUGH.md).
-- Historical Phase 1–3 research notes (pre-completion): [SALVAGE_NOTES.md](docs/SALVAGE_NOTES.md), [FINE_WILF_COMPARISON.md](docs/FINE_WILF_COMPARISON.md), [G2_THREE_DEGENERATE_ANALYSIS.md](docs/G2_THREE_DEGENERATE_ANALYSIS.md), [PAIR_SATURATION_STRATEGY.md](docs/PAIR_SATURATION_STRATEGY.md), [CLOSURE_PLAN.md](docs/CLOSURE_PLAN.md), and [VISIBILITY_HORIZON_ANALYSIS.md](docs/VISIBILITY_HORIZON_ANALYSIS.md).
+- Historical development narrative (initial salvage through `main` at `ac335e9`, preserving original terminology): [PROOF_DEVELOPMENT_HISTORY.md](docs/PROOF_DEVELOPMENT_HISTORY.md).
 - Exploratory enumeration and SAT/C scripts: indexed in [scripts/README.md](scripts/README.md) ([verify_oeis.py](scripts/verify_oeis.py), [parallel_corr_search.py](scripts/parallel_corr_search.py), `scripts/stage0*` through [stage10_deep_analysis.py](scripts/stage10_deep_analysis.py), and the simplification probes `scripts/stage11_*.py`, plus three C11 probes; requiring Python 3 + `python-sat` and a C11 compiler, unused by the Lean 4 proof kernel).
 
 ## Usage and Verification

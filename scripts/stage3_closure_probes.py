@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Step 1 of `docs/CLOSURE_PLAN.md`: Decisive SAT probes before formalizing `g2_three_degenerate`
+Stage 2 closure probes (see `docs/PROOF_DEVELOPMENT_HISTORY.md`, formerly `docs/CLOSURE_PLAN.md`): Decisive SAT probes before formalizing `g2_three_degenerate`
 and `pair_saturation_q4`.
 
 Runs three suites in parallel via PySAT/CaDiCaL:

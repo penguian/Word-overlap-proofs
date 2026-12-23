@@ -133,6 +133,8 @@ The repository passes the following verification checks from the repository root
 
 ### 5.1 Eight-Phase Git History (`181a3b3` through `e2cc7a5`)
 
+For the full chronological narrative from initial salvage through `main` (`ac335e9`) in the original development terminology, see [PROOF_DEVELOPMENT_HISTORY.md](./PROOF_DEVELOPMENT_HISTORY.md).
+
 1. Phase 1 — Foundations and early obstructions (26 Nov 2026, `181a3b3`–`672eaf9`): Set up Lean 4 core primitives, proved Fine–Wilf (`FineWilf.lean`) and single-word binary saturation (`SingleWord.lean`), formalized the mismatch constraint system bridge, verified the $m = 4, 6, 7$ forcing witnesses and $m = 9$ $K_5$ global-merge refutation, and proved early unbordered regimes (`Regimes.lean`).
 2. Phase 2 — SAT-guided peeling and the boundary-distance invariant (27 Nov 2026, `afd7ad7`–`6c82db3`): Bounded SAT and C searches ($m = 14\text{–}24$ greedy colouring and $m = 15\text{–}16$ cube-and-conquer $4$-core elimination) singled out component boundary distance, culminating in the single-word $1$-degeneracy theorem (`SingleWordG2.lean`).
 3. Phase 3 — Early visibility model and one-sided closure (28–29 Nov 2026, `db90191`–`b8e5f56`): Translated greedy $4$-colouring across all clause sizes into the equal-length blocked-colour bound (`VisibilityDefs.lean`, `VisibilityBridge.lean`), closed the no-wide-cross (`NoCrossF.lean`), single-target (`SingleStar.lean`, `SingleStarClose.lean`), and one-sided multi-target (`OneSidedMain.lean`) branches, and laid down the equal-length `1+1` base case and six-trigger multi-target decomposition.
