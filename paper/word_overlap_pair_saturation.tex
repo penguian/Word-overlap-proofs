@@ -393,7 +393,7 @@ Any equal-length masked-word pair $(X, Y)$ blocking four distinct colours under 
 \end{lemma}
 
 \begin{proof}[Proof idea]
-If $d^* = 0$, every target lies at an endpoint, leaving too few distinct blocking shifts. If $m \le 2d^* + 2$, every position lies in the boundary shell $B(d^*)$ and direct shell closure bounds blocked colours by $3$. Without a wide cross-overlap ($w \ge d^* + 2$), local shell periods prevent four colours from colliding. Finally, if all targets lie in one word, contracting through unequal-length intermediate pairs reduces $(X, Y)$ to the short-$Y$ base case, where at most three colours can be blocked.
+If $d^* = 0$, at least one target sits at an endpoint. Shell reachability places each blocked colour at one of the four endpoints of $X$ and $Y$, so at most three colours fit. If $m \le 2d^* + 2$, every position lies in the boundary shell $B(d^*)$ and direct shell closure bounds blocked colours by $3$. Without a wide cross-overlap ($w \ge d^* + 2$), local shell periods prevent four colours from colliding. Finally, if all targets lie in one word, contracting through unequal-length intermediate pairs reduces $(X, Y)$ to the short-$Y$ base case, where at most three colours can be blocked.
 \end{proof}
 
 \begin{lemma}[Universal $1$-colour blocking transfer]\label{lem:universal-transfer}
@@ -415,10 +415,10 @@ Take $(X, Y) = (\id{0*10*10}, \id{10*1001})$ from the last row of Table~\ref{tab
 The extremal targets $s_L = x_1$ and $s_R = x_4$ satisfy $1 + 2 + 1 = 4 \le M$. Target connectivity survives because $x_1$ and $y_2$ align under the width-$4$ cross-overlap $\delta = -1$ ($X'[0..3] = Y[1..4] = \id{0*10}$). In $(X, Y)$, colour $0$ is blocked by $(YY, 3)$, $(XY, -4)$, and $(XY, -1)$, while colour $1$ is blocked by $(XY, -5)$. Contraction destroys $(XY, -1)$, because $X'$ now matches $Y[1..4]$ exactly. Yet Lemma~\ref{lem:universal-transfer} keeps both colours blocked: colour $0$ survives via $(YY, 3)$ and $(XY, -4)$, and colour $1$ survives via $(XY, -5)$.
 \end{example}
 
-To close the remaining two-sided case by induction, lift from equal lengths $(m, m)$ to \emph{arbitrary-length} pairs $(m_X, m_Y)$ with $m_X, m_Y \ge 2d^* + 1$ and $m_X = m_Y \implies X \neq Y$, normalized so $m_Y \le m_X$. Whenever a contraction produces equal words ($m_X = m_Y$ and $X = Y$), equal-word elimination closes immediately (\id{MultiTarget.lean}).
+To close the remaining two-sided case by induction, lift from equal lengths $(m, m)$ to arbitrary-length pairs $(m_X, m_Y)$. We say $(X, Y)$ satisfies the \emph{two-sided invariant} (\id{TwoSidedInv}) when it is hole-free with $d^* \ge 1$, $m_X, m_Y \ge 2d^* + 1$, and $m_X = m_Y \implies X \neq Y$. It must also have minimum target distance $d^*$, targets in both words ($S_X \neq \emptyset$, $S_Y \neq \emptyset$), and target connectivity. Finally, four distinct colours must be blocked, and every position carrying any of those four colours must satisfy shell reachability. Whenever a contraction yields equal words ($m_X = m_Y$ and $X = Y$), equal-word elimination closes immediately (\id{MultiTarget.lean}).
 
 \begin{proposition}[Five-trigger multi-target contraction]\label{prop:five-triggers}
-Let $(X, Y)$ be an arbitrary-length two-sided masked-word pair blocking four distinct colours, with $m_Y \le m_X$ and $|S| \ge 3$. If both lengths are at most $2d^* + 2$, shell closure gives an immediate contradiction. Otherwise, up to word swap and reversal, one of five triggers applies (\id{MultiTargetDefs.lean}):
+Let $(X, Y)$ satisfy the two-sided invariant with $m_Y \le m_X$ and $|S| \ge 3$. If both lengths are at most $2d^* + 2$, shell closure gives an immediate contradiction. Otherwise, up to word swap and reversal, one of five triggers applies (\id{MultiTargetDefs.lean}):
 \begin{enumerate}[label=(\arabic*)]
   \item Self-period prefix contraction in $X$: replaces $X$ by its length-$(m_X - p_X)$ prefix via Lemma~\ref{lem:universal-transfer} (\id{MultiTargetSelfPeriod.lean}).
   \item Embedded cross-shift excision: removes an interior factor from $X$ (\id{FactorExcision.lean}).
@@ -426,11 +426,11 @@ Let $(X, Y)$ be an arbitrary-length two-sided masked-word pair blocking four dis
   \item Overhanging double-shift contraction: either contracts directly or reduces to a swapped trigger~(1) (\id{MultiTargetDoubleShift.lean}).
   \item Simultaneous-period contraction: shrinks both $X$ and $Y$ together (\id{MultiTarget.lean}).
 \end{enumerate}
-Each trigger either yields a contradiction or produces a valid pair $(X', Y')$ with $m_X' + m_Y' < m_X + m_Y$.
+Each trigger either yields a contradiction or produces a pair $(X', Y')$ satisfying the two-sided invariant with $m_X' + m_Y' < m_X + m_Y$.
 \end{proposition}
 
 \begin{proposition}[Arbitrary-length $1{+}1$ impossibility]\label{prop:pair11}
-No arbitrary-length two-sided masked-word pair $(X, Y)$ with $|S_X| = |S_Y| = 1$ blocks four distinct colours (\id{TwoSidedPair11.lean}).
+No pair $(X, Y)$ satisfying the two-sided invariant has $|S_X| = |S_Y| = 1$ (\id{TwoSidedPair11.lean}).
 \end{proposition}
 
 \begin{proof}[Proof idea]
@@ -438,7 +438,7 @@ Unique target positions fix a rigid alignment between $X$ and $Y$. Every blockin
 \end{proof}
 
 \begin{corollary}[Unconditional closure of Theorem~\ref{thm:main}]\label{cor:closure}
-Strong induction on $m_X + m_Y$ using Propositions~\ref{prop:five-triggers} and~\ref{prop:pair11} rules out every arbitrary-length two-sided pair blocking four colours (\id{TwoSidedMain.lean}). Together with Lemma~\ref{lem:easy-closures}, this verifies the hypothesis of Lemma~\ref{lem:bridge} and proves both parts of Theorem~\ref{thm:main} (\id{Hypergraph.lean}).
+Strong induction on $m_X + m_Y$ using Propositions~\ref{prop:five-triggers} and~\ref{prop:pair11} rules out every pair satisfying the two-sided invariant (\id{TwoSidedMain.lean}). Together with Lemma~\ref{lem:easy-closures}, this verifies the hypothesis of Lemma~\ref{lem:bridge} and proves both parts of Theorem~\ref{thm:main} (\id{Hypergraph.lean}).
 \end{corollary}
 
 \begin{remark}[Why arbitrary-length lifting is essential]\label{rem:why-arbitrary-length}
@@ -509,10 +509,10 @@ Five findings shaped the final proof:
   \begin{align*}
     Z_1 &= bcb, & Z_k &= Z_{k-1} c_k Z_{k-1}.
   \end{align*}
-  Pairing $X = a Z_k$ and $Y = Z_k d$ (length $m = 2^k$) yields a $3$-tree on $n = k + 3$ components with $3n - 6$ edges and $\Delta(G_2(M)) = n - 1$. Peeling $c_k, \dots, c_1$ shows degeneracy $3$. Thus no proof can bound $\Delta(G_2(M))$ by a constant.
+  Pairing $X = a Z_k$ and $Y = Z_k d$ (length $m = 2^{k+1}$) yields a $3$-tree on $n = k + 3$ components with $3n - 6$ edges and $\Delta(G_2(M)) = n - 1$. Peeling $c_k, \dots, c_1$ shows degeneracy $3$. Thus no proof can bound $\Delta(G_2(M))$ by a constant.
   \item No $4$-cores through $m = 16$ (\id{stage0a\_g2\_sat.py}): SAT returns \id{UNSAT} for every $m \in [4, 16]$ (Table~\ref{tab:sat-summary}), peaking at $42{,}926$ variables and $281{,}804$ clauses in $163.95\text{s}$. In $16$-thread C search (\id{stage0c\_search.c}, $186.1\text{M}$ pairs, $m = 11 \dots 20$), \id{max\_degen = 3}, \id{max\_4core = 0}, and every densest $3$-core satisfies $e = 3n - 6$.
   \item Weaker peeling orders fail (\id{stage0\_peeling\_sat.py}): smallest-component peeling (\id{M1}) fails at $m = 8$ on $a Z_2 d$. Interior-first peeling (\id{M3}, \id{M3\_strong}) fails at $m = 13$, where singletons $\{x_1\}, \{y_{11}\}$ reach degree $4$. Position counting also fails at $m = 6$ on $(\id{abbcbb}, \id{bbcbbd})$.
-  \item Boundary-distance ordering succeeds: bound~\eqref{eq:m2-strong} (\id{M2\_strong}) returns \id{UNSAT} for all $m \le 15$ and passes $56.6\text{M}$ C pairs up to $m = 24$. All $20$ tight $3$-cores ($m = 5 \dots 9$) are boundary-distance simplicial (\id{M2\_simplicial}, \id{UNSAT} through $m = 11$). No $(K_5 - e)$ subgraph appears through $m = 12$ (\id{D4\_lock}, \id{UNSAT}).
+  \item Boundary-distance ordering succeeds: bound~\eqref{eq:m2-strong} (\id{M2\_strong}) returns \id{UNSAT} for all $m \le 15$ and passes $56.6\text{M}$ C pairs up to $m = 24$. All $20$ tight $3$-cores ($m = 5 \dots 9$) are boundary-distance simplicial (\id{M2\_simplicial}, \id{UNSAT} through $m = 11$). No $0$-bit clause is locked by two distinct $K_5 - e$ non-edges through $m = 12$ (\id{D4\_lock}, \id{UNSAT}).
   \item Per-entry degree bounds (\id{stage2\_unsat\_cores.py}, Table~\ref{tab:stage2}): one entry can give $2$ neighbours ($XY \ge 2$ at $m = 5$; $XX \ge 2$ at $m = 6$), and mixed entries reach $3$ ($XX + XY \ge 3$ at $m = 7$). Yet $XX \ge 3$, $XY \ge 3$, $|D(C^*)| \ge 3$, $|K(C^*)| \ge 3$, and \id{all4\_distinct} are all \id{UNSAT} for $m \in [5, 9]$.
 \end{itemize}
 
@@ -609,7 +609,7 @@ Earlier reductions (\id{PR \#132662}, \id{PR \#150976}) left pair saturation ope
 \subsection{Methodological Positioning and Open Problems}\label{subsec:positioning-open}
 The proof relies on elementary discrete tools: equality-component quotients, boundary-distance peeling, Fine--Wilf periodicity, arbitrary-length contractions, and SAT falsification. Its novelty lies in coupling these tools so no overlap pattern can force a fifth colour. Three open questions remain:
 \begin{enumerate}[label=(\arabic*)]
-  \item Graph characterization: which $3$-degenerate graphs arise as $G_2(M)$? Do boundary-distance simpliciality ($m \le 11$) and absence of $K_5 - e$ subgraphs ($m \le 12$) hold for all $m \ge 1$?
+  \item Graph characterization: which $3$-degenerate graphs arise as $G_2(M)$? Do boundary-distance simpliciality ($m \le 11$) and absence of $K_5 - e$ double-locked $0$-bit clauses (\id{D4\_lock}, $m \le 12$) hold for all $m \ge 1$?
   \item Higher $k$-tuples: single-word autocorrelation saturates at $q^*(1) = 2$ and pair correlation at $q^*(2) = 4$. What is the exact threshold $q^*(k)$ for $k \times k$ correlation matrices when $k \ge 3$?
   \item Shorter human proof: can the 2,689-line $1{+}1$ proof (\id{TwoSidedPair11.lean}) and the 21,452-line library be distilled to a short pen-and-paper argument?
 \end{enumerate}
