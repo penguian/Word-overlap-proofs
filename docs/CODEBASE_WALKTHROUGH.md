@@ -2,7 +2,7 @@
 
 ## 1. Overview and Reading Map
 
-This guide documents the Lean 4 codebase, visual architecture, verification audit, and development provenance for `Word-overlap-proofs`. For the unified vocabulary mapping literature terms to Lean 4 identifiers, see [TERMINOLOGY.md](./TERMINOLOGY.md). For formal mathematical definitions, Theorem 1.1, the five-step proof sketch, Phase 1–2 SAT/C tables, landmark SAT-proof comparison, proof complexity assessment, dated Left to Solve benchmark status (8 December 2026), glossary, symbol table, and verified bibliography, see [word_overlap_pair_saturation.tex](../paper/word_overlap_pair_saturation.tex) alongside [references.bib](../paper/references.bib) and [citation_evidence.md](../paper/citation_evidence.md). For build and quick-check commands, see [README.md](../README.md).
+This guide documents the Lean 4 codebase, visual architecture, verification audit, and development provenance for `Word-overlap-proofs`. For the unified vocabulary mapping literature terms to Lean 4 identifiers, see [TERMINOLOGY.md](./TERMINOLOGY.md). For formal mathematical definitions, Theorem 1.1, the five-step proof sketch, Phase 1–2 SAT/C tables, landmark SAT-proof comparison, proof complexity assessment, dated Left to Solve benchmark status (8 December 2026), glossary, symbol table, and verified bibliography, see [word_overlap_pair_saturation.tex](../paper/word_overlap_pair_saturation.tex) alongside [references.bib](../paper/references.bib) and [citation_evidence.md](../paper/citation_evidence.md). For build and quick-check commands, see [README.md](../README.md). For a complete index of the 28 Python scripts and 3 C11 probes that complement the Lean 4 library, see [scripts/README.md](../scripts/README.md).
 
 ---
 
@@ -152,4 +152,4 @@ flowchart LR
   SAT -->|"Zero models"| PROOF["Extract UNSAT mechanism and prove in Lean 4"]
 ```
 
-No SAT solver output or certificate enters the Lean 4 proof kernel: once SAT falsification caught missing hypotheses (such as shell reachability, self-period bounds, or cross-blocking alternatives), every argument was formalized purely inside Lean 4 core.
+No SAT solver output or certificate enters the Lean 4 proof kernel: once SAT falsification caught missing hypotheses (such as shell reachability, self-period bounds, or cross-blocking alternatives), every argument was formalized purely inside Lean 4 core. See [scripts/README.md](../scripts/README.md) for the per-script index mapping each Python/C oracle to the Lean 4 modules it informed.
