@@ -12,12 +12,11 @@ Tests whether any realizable correlation matrix M of length m violates:
 """
 
 import argparse
-from concurrent.futures import ProcessPoolExecutor, as_completed
-import threading
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import time
 from pysat.card import CardEnc, EncType
-from pysat.solvers import Cadical195
 
+from sat_timeout import solve_cadical_with_timeout
 from stage0a_g2_sat import (
     add_min_deg_guard,
     analyze_matrix_pure_python,
@@ -120,7 +119,7 @@ def add_comp_dist_vars(base: dict):
     rep = base["rep"]
     D_max = (m - 1) // 2
 
-    def slot_dist(u: int) -> int:
+    def pos_dist(u: int) -> int:
         pos = u % m
         return min(pos, m - 1 - pos)
 
@@ -130,7 +129,7 @@ def add_comp_dist_vars(base: dict):
         for d in range(1, D_max + 1):
             gd = vpool.id(("ge_dist", r, d))
             ge_dist[r][d] = gd
-            bad = [rep(u, r) for u in range(r, N) if slot_dist(u) < d]
+            bad = [rep(u, r) for u in range(r, N) if pos_dist(u) < d]
             for bu in bad:
                 cnf.append([-gd, -bu])
             cnf.append(bad + [gd])
@@ -188,14 +187,14 @@ def encode_query(m: int, query: str, symbreak: bool = True):
     elif query in ("M3", "M3_strong"):
         ge_size = add_comp_size_vars(base)
         rep = base["rep"]
-        bdry_slots = sorted({0, m - 1, m, 2 * m - 1})
+        bdry_pos = sorted({0, m - 1, m, 2 * m - 1})
 
         def is_bdry(r: int) -> int:
             return vpool.id(("bdry", r))
 
         for r in range(N):
             br = is_bdry(r)
-            bs = [rep(u, r) for u in bdry_slots if u >= r]
+            bs = [rep(u, r) for u in bdry_pos if u >= r]
             for bu in bs:
                 cnf.append([-bu, br])
             cnf.append([-br] + bs)
@@ -358,14 +357,10 @@ def run_one(task):
     t0 = time.monotonic()
     base = encode_query(m, query, symbreak=True)
     cnf = base["cnf"]
-    solver = Cadical195(bootstrap_with=cnf.clauses)
-    timer = threading.Timer(timeout_s, solver.interrupt)
-    timer.start()
-    res = solver.solve_limited(expect_interrupt=True)
-    timer.cancel()
+    res, model_list = solve_cadical_with_timeout(cnf.clauses, timeout_s=timeout_s)
     elapsed = time.monotonic() - t0
-    if res is True:
-        model = set(solver.get_model())
+    if res is True and model_list is not None:
+        model = set(model_list)
         M_bits = {(E, s): (base["b_var"](E, s) in model) for E in range(4) for s in range(m)}
         active_S = [r for r in range(base["N"]) if base["inS"](r) in model]
         ok = verify_query_model(m, query, M_bits, active_S)
@@ -374,9 +369,7 @@ def run_one(task):
             f"{name}={''.join('1' if M_bits[(idx, s)] else '0' for s in range(m))}"
             for idx, name in enumerate(["XX", "XY", "YX", "YY"])
         )
-        solver.delete()
         return m, query, "SAT", elapsed, len(active_S), mat_str
-    solver.delete()
     if res is False:
         return m, query, "UNSAT", elapsed, 0, ""
     return m, query, "TIMEOUT", elapsed, 0, ""
@@ -401,7 +394,7 @@ def main() -> None:
     print(f"Running {len(tasks)} SAT peeling/structure queries (m={args.m_min}..{args.m_max}, timeout={args.timeout}s, workers={args.workers})", flush=True)
 
     results = {}
-    with ProcessPoolExecutor(max_workers=args.workers) as ex:
+    with ThreadPoolExecutor(max_workers=args.workers) as ex:
         futs = {ex.submit(run_one, t): t for t in tasks}
         for fut in as_completed(futs):
             m, q, st, dt, nS, mstr = fut.result()

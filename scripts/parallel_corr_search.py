@@ -34,7 +34,7 @@ def canonical_class(mat: tuple[tuple[bool, ...], ...]) -> tuple[tuple[bool, ...]
 
 
 def g2_degeneracy(mat: tuple[tuple[bool, ...], ...]) -> int:
-    """Compute the degeneracy of the 2-edge subgraph G_2(M) of H(M)."""
+    """Compute the degeneracy of the forced conflict graph G_2(M) of H(M)."""
     m = len(mat[0])
     parent = list(range(2 * m))
 

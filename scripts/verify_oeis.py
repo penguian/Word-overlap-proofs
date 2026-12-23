@@ -52,8 +52,8 @@ def count_classes(m: int, q: int) -> dict[tuple[tuple[bool, ...], ...], tuple[tu
     return classes
 
 
-def is_k_colorable_hypergraph(mat: tuple[tuple[bool, ...], ...], k: int) -> bool:
-    """Exact backtracking check for k-colorability of the 1-bit component hypergraph H(M)."""
+def is_k_colorable_constraint_system(mat: tuple[tuple[bool, ...], ...], k: int) -> bool:
+    """Exact backtracking check for k-colourability of the 1-bit component mismatch constraint system H(M)."""
     m = len(mat[0])
     parent = list(range(2 * m))
 
@@ -139,8 +139,8 @@ def main() -> None:
     for name, x, y, expected_bits in witnesses:
         mat = corr_matrix(x, y)
         assert fmt_mat(mat) == expected_bits, f"{name}: got {fmt_mat(mat)}, expected {expected_bits}"
-        assert not is_k_colorable_hypergraph(mat, 3), f"{name}: unexpectedly 3-colorable"
-        assert is_k_colorable_hypergraph(mat, 4), f"{name}: unexpectedly not 4-colorable"
+        assert not is_k_colorable_constraint_system(mat, 3), f"{name}: unexpectedly 3-colorable"
+        assert is_k_colorable_constraint_system(mat, 4), f"{name}: unexpectedly not 4-colorable"
         print(f"OK: {name} verified (q=4 required, M={expected_bits})")
 
     # Verify the m = 9 K_5 counterexample to naive global symbol merging

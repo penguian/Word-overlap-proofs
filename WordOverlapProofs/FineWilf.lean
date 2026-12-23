@@ -1,6 +1,16 @@
 /-
-  Fine and Wilf's Periodicity Theorem (1965) for finite words.
-  Zero external dependencies (Lean 4 core only).
+  Purpose:
+    Fine and Wilf's Periodicity Theorem (1965) for finite words.
+
+  Main exports:
+    - `HasPeriod`, `fine_wilf`
+    - `hasPeriod_iff_overlapMatch`, `hasPeriod_mul`, `hasPeriod_eq_of_mod_eq`
+
+  Key idea:
+    Strong induction on `p + q` shifts the word by the smaller period `p` to
+    replace `(p, q)` with `(p, q - p)`, preserving `gcd p q`.
+
+  Zero external dependencies (Lean 4 core only), zero `sorry`, zero `axiom`.
 -/
 import WordOverlapProofs.Basic
 
@@ -10,15 +20,16 @@ namespace WordOverlapProofs
 def HasPeriod {m q : Nat} (w : Word m q) (p : Nat) : Prop :=
   ∀ (j : Nat) (hj : p + j < m), w ⟨p + j, hj⟩ = w ⟨j, by omega⟩
 
+/-- A word `w` has period `s.val` iff its self-overlap indicator at shift `s` is `true`. -/
 theorem hasPeriod_iff_overlapMatch {m q : Nat} {w : Word m q} {s : Fin m} :
     HasPeriod w s.val ↔ overlapMatch w w s = true :=
   overlapMatch_eq_true_iff.symm
 
-theorem hasPeriod_zero {m q : Nat} (w : Word m q) : HasPeriod w 0 := by
+private theorem hasPeriod_zero {m q : Nat} (w : Word m q) : HasPeriod w 0 := by
   intro j hj
   simp
 
-theorem hasPeriod_add {m q : Nat} {w : Word m q} {p₁ p₂ : Nat}
+private theorem hasPeriod_add {m q : Nat} {w : Word m q} {p₁ p₂ : Nat}
     (h₁ : HasPeriod w p₁) (h₂ : HasPeriod w p₂) : HasPeriod w (p₁ + p₂) := by
   intro j hj
   have hstep1 : w ⟨p₁ + (p₂ + j), by omega⟩ = w ⟨p₂ + j, by omega⟩ := h₁ (p₂ + j) (by omega)
@@ -28,6 +39,7 @@ theorem hasPeriod_add {m q : Nat} {w : Word m q} {p₁ p₂ : Nat}
   rw [hidx]
   exact hstep1.trans hstep2
 
+/-- Every natural-number multiple `k * p` of a period `p` is also a period of `w`. -/
 theorem hasPeriod_mul {m q : Nat} {w : Word m q} {p : Nat}
     (hp : HasPeriod w p) (k : Nat) : HasPeriod w (k * p) := by
   induction k with
@@ -36,12 +48,13 @@ theorem hasPeriod_mul {m q : Nat} {w : Word m q} {p : Nat}
     have h := hasPeriod_add ih hp
     simpa [Nat.succ_mul] using h
 
-theorem hasPeriod_of_dvd {m q : Nat} {w : Word m q} {d p : Nat}
+private theorem hasPeriod_of_dvd {m q : Nat} {w : Word m q} {d p : Nat}
     (hd : HasPeriod w d) (hdvd : d ∣ p) : HasPeriod w p := by
   rcases hdvd with ⟨k, rfl⟩
   have h := hasPeriod_mul hd k
   simpa [Nat.mul_comm] using h
 
+/-- Positions congruent modulo a period `p` of `w` carry equal letters. -/
 theorem hasPeriod_eq_of_mod_eq {m q : Nat} {w : Word m q} {p : Nat}
     (hp : HasPeriod w p) (i j : Fin m) (hmod : i.val % p = j.val % p) :
     w i = w j := by
@@ -60,20 +73,6 @@ theorem hasPeriod_eq_of_mod_eq {m q : Nat} {w : Word m q} {p : Nat}
   by_cases hle : i.val ≤ j.val
   · exact (h_le i j hle hmod).symm
   · exact h_le j i (by omega) hmod.symm
-
-private theorem gcd_sub_self_right {p q : Nat} (hle : p ≤ q) :
-    Nat.gcd p (q - p) = Nat.gcd p q := by
-  apply Nat.dvd_antisymm
-  · apply Nat.dvd_gcd
-    · exact Nat.gcd_dvd_left p (q - p)
-    · have h1 := Nat.gcd_dvd_left p (q - p)
-      have h2 := Nat.gcd_dvd_right p (q - p)
-      have h3 := Nat.dvd_add h1 h2
-      have hq : p + (q - p) = q := by omega
-      rwa [hq] at h3
-  · apply Nat.dvd_gcd
-    · exact Nat.gcd_dvd_left p q
-    · exact Nat.dvd_sub (Nat.gcd_dvd_right p q) (Nat.gcd_dvd_left p q)
 
 private theorem fine_wilf_step {m α : Nat} {w : Word m α} {p q : Nat}
     (hp : HasPeriod w p) (hq : HasPeriod w q)
@@ -109,7 +108,7 @@ private theorem fine_wilf_step {m α : Nat} {w : Word m α} {p q : Nat}
     have hc : (⟨p + j, by omega⟩ : Fin m) = ⟨j + p, by omega⟩ :=
       Fin.ext (by dsimp; omega)
     rw [ha, hb, ← h2, hc]
-  have hgcd_sub : Nat.gcd p (q - p) = d := gcd_sub_self_right (by omega)
+  have hgcd_sub : Nat.gcd p (q - p) = d := Nat.gcd_sub_self_right (by omega)
   have hlen_sub : p + (q - p) - Nat.gcd p (q - p) ≤ m - p := by
     change p + (q - p) - Nat.gcd p (q - p) ≤ m - p
     rw [hgcd_sub]

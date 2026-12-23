@@ -2,28 +2,28 @@
 """
 Stage 10 deep SAT analysis for Square Regime 2:
   - Suite 1: Remaining `2H_single` (`UVZ`) base cases:
-      * `1a_short_pV_YX`: `1 <= pV <= d*`, NO `Reach2`, `blk = 4` & `YX` blocked colour counts.
+      * `1a_short_pV_YX`: `1 <= pV <= d*`, NO `ShellReach2`, `blk = 4` & `YX` blocked colour counts.
       * `1b_subcase2c`: minimal `pV` of `V` with `L - d* < 2*pV <= L + d* + 1`,
         checking `blk = 4` (`q = 4, 5`) and `blk = 3` (`ColorConn({3})`, with/without `YY(pV) in F`).
       * `1c_case3_no_V_period`: `V` has NO period `p <= L - d* - 1`, checking `blk = 4` (`q = 4, 5`)
-        and `blk = 3` WITH `Reach2({0, 1, 2})` and `ColorConn({3})`.
-  - Suite 2: `XX2_YY2` & `1c_overlap3` `Reach2` obstruction and `XX2_YY1` anatomy.
-  - Suite 3: `WideOnly_blk3` WITH `Reach2({0, 1, 2})` + `ColorConn({3})` in `2*d*+3 <= m <= 4*d*+4`.
+        and `blk = 3` WITH `ShellReach2({0, 1, 2})` and `ColorConn({3})`.
+  - Suite 2: `XX2_YY2` & `1c_overlap3` `ShellReach2` obstruction and `XX2_YY1` anatomy.
+  - Suite 3: `WideOnly_blk3` WITH `ShellReach2({0, 1, 2})` + `ColorConn({3})` in `2*d*+3 <= m <= 4*d*+4`.
 """
 
 from __future__ import annotations
 
-from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures import ProcessPoolExecutor
 import time
 from pysat.solvers import Cadical195
 
-from stage4_rect_sat_probes import rect_slot_dist_own
-from stage7_square_regime2 import (
-    build_square_cnf,
+from stage4_unequal_len_sat_probes import unequal_pos_dist_own
+from stage7_eq_len_regime2 import (
+    build_eq_len_cnf,
     extract_vals,
+    get_eq_len_shifts,
     get_shift_pairs,
-    get_square_shifts,
-    verify_square_model,
+    verify_eq_len_model,
 )
 
 
@@ -52,7 +52,7 @@ def run_suite1_task(task: tuple) -> dict:
     L = m - dstar - 1
 
     if kind == "1a_short_pV_blk4":
-        base = build_square_cnf(
+        base = build_eq_len_cnf(
             m, dstar, q, single_star=True, require_uvz=True,
             require_star_conn=False, reach2_cols=EMPTY, color_conn_cols=EMPTY,
         )
@@ -65,7 +65,7 @@ def run_suite1_task(task: tuple) -> dict:
         rcols, ccols = EMPTY, EMPTY
     elif kind == "1a_short_pV_YX":
         # p_arg is target count k in {1, 2, 3} of distinct YX-blocked colours (any r >= 1)
-        base = build_square_cnf(
+        base = build_eq_len_cnf(
             m, dstar, q, single_star=True, require_uvz=True,
             require_star_conn=False, reach2_cols=EMPTY, color_conn_cols=EMPTY,
         )
@@ -81,7 +81,7 @@ def run_suite1_task(task: tuple) -> dict:
         cc = frozenset({4}) if (kind == "1b_sub2c_blk4" and q == 5) else (
             frozenset({3}) if kind != "1b_sub2c_blk4" else EMPTY
         )
-        base = build_square_cnf(
+        base = build_eq_len_cnf(
             m, dstar, q, single_star=True, require_uvz=True,
             require_star_conn=False, reach2_cols=reach, color_conn_cols=cc,
         )
@@ -102,7 +102,7 @@ def run_suite1_task(task: tuple) -> dict:
         cc = frozenset({4}) if (kind == "1c_case3_blk4" and q == 5) else (
             frozenset({3}) if kind == "1c_case3_blk3" else EMPTY
         )
-        base = build_square_cnf(
+        base = build_eq_len_cnf(
             m, dstar, q, single_star=True, require_uvz=True,
             require_star_conn=False, reach2_cols=reach, color_conn_cols=cc,
         )
@@ -122,7 +122,7 @@ def run_suite1_task(task: tuple) -> dict:
     info_extra = ""
     if status == "SAT":
         vals = extract_vals(model, base["x"], q)
-        desc, info = verify_square_model(
+        desc, info = verify_eq_len_model(
             m, dstar, q, vals,
             require_star_conn=False,
             require_reach2_cols=rcols,
@@ -145,7 +145,7 @@ def run_suite2_task(task: tuple) -> dict:
     EMPTY = frozenset()
     R3 = frozenset({0, 1, 2})
     if kind == "2a_overlap3_inspect":
-        base = build_square_cnf(
+        base = build_eq_len_cnf(
             m, dstar, q, single_star=False, require_uvz=False,
             require_star_conn=True, reach2_cols=EMPTY, color_conn_cols=EMPTY,
         )
@@ -156,7 +156,7 @@ def run_suite2_task(task: tuple) -> dict:
         cnf.append([base["blk_E_col"][(3, 2)]])
         rcols, ccols, min_blk = EMPTY, EMPTY, 3
     elif kind == "2b_XX2_YY1_full":
-        base = build_square_cnf(
+        base = build_eq_len_cnf(
             m, dstar, q, single_star=False, require_uvz=False,
             require_star_conn=True, reach2_cols=R3, color_conn_cols=frozenset({3}),
         )
@@ -167,7 +167,7 @@ def run_suite2_task(task: tuple) -> dict:
         rcols, ccols, min_blk = R3, frozenset({3}), 3
     elif kind == "2c_overlap3_full":
         cc = frozenset({3}) if q == 4 else frozenset({3, 4})
-        base = build_square_cnf(
+        base = build_eq_len_cnf(
             m, dstar, q, single_star=False, require_uvz=False,
             require_star_conn=True, reach2_cols=R3, color_conn_cols=cc,
         )
@@ -185,7 +185,7 @@ def run_suite2_task(task: tuple) -> dict:
     extra = ""
     if status == "SAT":
         vals = extract_vals(model, base["x"], q)
-        desc, _ = verify_square_model(
+        desc, _ = verify_eq_len_model(
             m, dstar, q, vals,
             require_star_conn=True,
             require_reach2_cols=rcols,
@@ -195,14 +195,14 @@ def run_suite2_task(task: tuple) -> dict:
         if kind == "2a_overlap3_inspect":
             N = 2 * m
             adj: dict[int, set[int]] = {u: set() for u in range(N)}
-            for E, s in get_square_shifts(m, for_fm=True):
+            for E, s in get_eq_len_shifts(m, for_fm=True):
                 pairs = get_shift_pairs(m, E, s)
                 if all(vals[u] == vals[v] for u, v in pairs):
                     for u, v in pairs:
                         if u != v:
                             adj[u].add(v)
                             adj[v].add(u)
-            shell = {u for u in range(N) if rect_slot_dist_own(u, m, m) <= dstar}
+            shell = {u for u in range(N) if unequal_pos_dist_own(u, m, m) <= dstar}
             vis = set(shell)
             st = list(shell)
             while st:
@@ -228,7 +228,7 @@ def run_suite3_task(task: tuple) -> dict:
     q = 4
     R3 = frozenset({0, 1, 2})
     C3 = frozenset({3})
-    base = build_square_cnf(
+    base = build_eq_len_cnf(
         m, dstar, q, single_star=False, require_uvz=False,
         require_star_conn=True, reach2_cols=R3, color_conn_cols=C3,
     )
@@ -242,7 +242,7 @@ def run_suite3_task(task: tuple) -> dict:
     desc = ""
     if status == "SAT":
         vals = extract_vals(model, base["x"], q)
-        desc, _ = verify_square_model(
+        desc, _ = verify_eq_len_model(
             m, dstar, q, vals,
             require_star_conn=True,
             require_reach2_cols=R3,
@@ -346,7 +346,7 @@ def main() -> None:
             for r in sats[:8]:
                 print(f"     m={r['m']:2d} d*={r['dstar']} p={r['p_arg']} q={r['q']} ({r['dt']:.2f}s): {r['desc']}")
 
-    print("\n=== Suite 2: XX2_YY2 & 1c_overlap3 Reach2 Obstruction ===")
+    print("\n=== Suite 2: XX2_YY2 & 1c_overlap3 ShellReach2 Obstruction ===")
     for kind in ("2a_overlap3_inspect", "2b_XX2_YY1_full", "2c_overlap3_full"):
         rows = sorted([r for r in s2_res if r["kind"] == kind], key=lambda x: (x["q"], x["m"], x["dstar"]))
         sats = [r for r in rows if r["status"] == "SAT"]
@@ -354,7 +354,7 @@ def main() -> None:
         for r in sats[:10]:
             print(f"     m={r['m']:2d} d*={r['dstar']} q={r['q']} ({r['dt']:.2f}s): {r['desc']}")
 
-    print("\n=== Suite 3: WideOnly_blk3 WITH Reach2 + ColorConn(3) ===")
+    print("\n=== Suite 3: WideOnly_blk3 WITH ShellReach2 + ColorConn(3) ===")
     for r in sorted(s3_res, key=lambda x: (x["dstar"], x["m"])):
         extra = f" -> {r['desc']}" if r["desc"] else ""
         print(f"  m={r['m']:2d} d*={r['dstar']} : {r['status']:7s} ({r['dt']:.2f}s){extra}")

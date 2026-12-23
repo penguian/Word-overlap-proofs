@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
 """
-Stage 8 SAT probes for square-case quadrant ceilings (`XX <= 2`, `XY + YX <= 2`,
-`XX + YY <= 3` disjoint) and `2H_single` (`|S| = 1` with `Reach2`), pushing up
+Stage 8 SAT probes for equal-length quadrant ceilings (`XX <= 2`, `XY + YX <= 2`,
+`XX + YY <= 3` disjoint) and `2H_single` (`|S| = 1` with `ShellReach2`), pushing up
 to `m = 12..16` with canonical colour-symmetry breaking.
 """
 
 from __future__ import annotations
 
-from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import time
 
-from stage7_square_regime2 import (
-    build_square_cnf,
+from stage7_eq_len_regime2 import (
+    build_eq_len_cnf,
     extract_vals,
     solve_cnf_timed,
-    verify_square_model,
+    verify_eq_len_model,
 )
 
 
@@ -33,7 +33,7 @@ def run_quad_task(task: tuple) -> dict:
         timeout_s,
     ) = task
 
-    base = build_square_cnf(
+    base = build_eq_len_cnf(
         m,
         dstar,
         q,
@@ -76,7 +76,7 @@ def run_quad_task(task: tuple) -> dict:
     desc = ""
     if status == "SAT":
         vals = extract_vals(model, base["x"], q)
-        desc, info = verify_square_model(
+        desc, info = verify_eq_len_model(
             m,
             dstar,
             q,
@@ -158,7 +158,7 @@ def main() -> None:
         for d in valid_dstars(m, 3):
             tasks.append(("SuiteC_XX2_YY2", "XX2_YY2_starconn_only", m, d, 4, False, True, EMPTY, EMPTY, "XX2_YY2", 20.0))
 
-    # Suite D: 2H_single WITH Reach2
+    # Suite D: 2H_single WITH ShellReach2
     for m in range(5, 17):
         for d in valid_dstars(m):
             tasks.append(("SuiteD_2H_single", "2H_single_blk4_q4", m, d, 4, True, False, R4, EMPTY, "blk4", 25.0))
@@ -169,7 +169,7 @@ def main() -> None:
 
     print(f"Dispatching {len(tasks)} Stage 8 SAT tasks...", flush=True)
     results = []
-    with ProcessPoolExecutor(max_workers=8) as ex:
+    with ThreadPoolExecutor(max_workers=8) as ex:
         futs = [ex.submit(run_quad_task, t) for t in tasks]
         for fut in as_completed(futs):
             results.append(fut.result())

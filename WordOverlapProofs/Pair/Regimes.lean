@@ -1,8 +1,15 @@
 /-
-  Provable Route A sub-regime for pair-correlation alphabet saturation:
-  - Regime A1 (`pair_saturation_unbordered`): XY = YX = 0^m
+  Purpose:
+    Alphabet saturation for mutually unbordered word pairs (`XY = YX = 0^m`).
 
-  Zero external dependencies (Lean 4 core only), zero `sorry`.
+  Main exports:
+    - `pair_saturation_unbordered`
+
+  Key idea:
+    Apply `SingleWord.autocorr_q2_saturation` independently to `X` on `{0, 1}`
+    and `Y` on `{2, 3}` so all cross-overlaps remain `false`.
+
+  Zero external dependencies (Lean 4 core only), zero `sorry`, zero `axiom`.
 -/
 import WordOverlapProofs.SingleWord
 import WordOverlapProofs.Pair.Defs

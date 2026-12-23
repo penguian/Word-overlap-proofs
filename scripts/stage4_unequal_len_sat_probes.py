@@ -10,19 +10,20 @@ Gemini's rectangular overlap definition `width(A, B, s) = min(len(A) - s, len(B)
 
 from __future__ import annotations
 
-from concurrent.futures import ProcessPoolExecutor, as_completed
-import threading
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import time
 from pysat.card import CardEnc, EncType
 from pysat.formula import CNF, IDPool
 from pysat.solvers import Cadical195
 
+from sat_timeout import solve_cadical_with_timeout
 
-def rect_len(E: int, mX: int, mY: int) -> int:
+
+def unequal_len(E: int, mX: int, mY: int) -> int:
     return mX if E in (0, 1) else mY
 
 
-def rect_width(E: int, s: int, mX: int, mY: int) -> int:
+def unequal_width(E: int, s: int, mX: int, mY: int) -> int:
     if E == 0:
         return mX - s
     if E == 1:
@@ -32,33 +33,33 @@ def rect_width(E: int, s: int, mX: int, mY: int) -> int:
     return mY - s
 
 
-def rect_aligned_slots(E: int, s: int, j: int, mX: int, mY: int) -> tuple[int, int]:
-    """Return slot indices in 0..mX+mY-1 aligned by entry E (0=XX,1=XY,2=YX,3=YY), shift s, offset j."""
+def unequal_aligned_pos(E: int, s: int, j: int, mX: int, mY: int) -> tuple[int, int]:
+    """Return position indices in 0..mX+mY-1 aligned by entry E (0=XX,1=XY,2=YX,3=YY), shift s, offset j."""
     u_off = 0 if E in (0, 1) else mX
     v_off = 0 if E in (0, 2) else mX
     return u_off + s + j, v_off + j
 
 
-def rect_slot_dist_own(u: int, mX: int, mY: int) -> int:
+def unequal_pos_dist_own(u: int, mX: int, mY: int) -> int:
     if u < mX:
         return min(u, mX - 1 - u)
     j = u - mX
     return min(j, mY - 1 - j)
 
 
-def rect_all_shifts(mX: int, mY: int, include_yx0: bool = False) -> list[tuple[int, int]]:
+def unequal_all_shifts(mX: int, mY: int, include_yx0: bool = False) -> list[tuple[int, int]]:
     shifts = [(1, 0)]
     if include_yx0:
         shifts.append((2, 0))
     for E in range(4):
-        for s in range(1, rect_len(E, mX, mY)):
+        for s in range(1, unequal_len(E, mX, mY)):
             shifts.append((E, s))
     return shifts
 
 
-def analyze_rect_matrix_pure_python(mX: int, mY: int, M_bits: dict[tuple[int, int], bool]):
+def analyze_unequal_matrix_pure_python(mX: int, mY: int, M_bits: dict[tuple[int, int], bool]):
     """
-    Pure-Python verifier for rectangular M_bits.
+    Pure-Python verifier for unequal-length M_bits.
     Returns (realizable, comps, members, adj, min_dists_own, clauses, quot_words).
     """
     N = mX + mY
@@ -82,10 +83,10 @@ def analyze_rect_matrix_pure_python(mX: int, mY: int, M_bits: dict[tuple[int, in
         return False, [], {}, {}, {}, [], ("", "")
 
     for E in range(4):
-        for s in range(rect_len(E, mX, mY)):
+        for s in range(unequal_len(E, mX, mY)):
             if M_bits[(E, s)]:
-                for j in range(rect_width(E, s, mX, mY)):
-                    u, v = rect_aligned_slots(E, s, j, mX, mY)
+                for j in range(unequal_width(E, s, mX, mY)):
+                    u, v = unequal_aligned_pos(E, s, j, mX, mY)
                     union(u, v)
 
     comps = [find(i) for i in range(N)]
@@ -95,16 +96,16 @@ def analyze_rect_matrix_pure_python(mX: int, mY: int, M_bits: dict[tuple[int, in
         members[c].append(i)
 
     min_dists = {
-        c: min(rect_slot_dist_own(u, mX, mY) for u in members[c]) for c in distinct_comps
+        c: min(unequal_pos_dist_own(u, mX, mY) for u in members[c]) for c in distinct_comps
     }
 
     adj: dict[int, set[int]] = {c: set() for c in distinct_comps}
     clauses: list[tuple[int, int, frozenset[tuple[int, int]]]] = []
-    for E, s in rect_all_shifts(mX, mY, include_yx0=False):
+    for E, s in unequal_all_shifts(mX, mY, include_yx0=False):
         if not M_bits[(E, s)]:
             disagree = set()
-            for j in range(rect_width(E, s, mX, mY)):
-                u, v = rect_aligned_slots(E, s, j, mX, mY)
+            for j in range(unequal_width(E, s, mX, mY)):
+                u, v = unequal_aligned_pos(E, s, j, mX, mY)
                 cu, cv = comps[u], comps[v]
                 if cu != cv:
                     disagree.add((min(cu, cv), max(cu, cv)))
@@ -123,7 +124,7 @@ def analyze_rect_matrix_pure_python(mX: int, mY: int, M_bits: dict[tuple[int, in
     return True, comps, members, adj, min_dists, clauses, (qx, qy)
 
 
-def encode_rect_g2_base(mX: int, mY: int, min_size: int = 1) -> dict:
+def encode_unequal_g2_base(mX: int, mY: int, min_size: int = 1) -> dict:
     """
     Build base CNF + handles for any realizable rectangular correlation matrix M of shape (mX, mY),
     mX >= mY >= 1, and a subset S of equivalence classes with induced G_2(M)-edges `edgeS`.
@@ -210,10 +211,10 @@ def encode_rect_g2_base(mX: int, mY: int, min_size: int = 1) -> dict:
 
     # Realizability for all shifts except diagonal (0,0) and (3,0);
     # note (2,0) is implied by (1,0) via b(1,0) <-> b(2,0).
-    for E, s in rect_all_shifts(mX, mY, include_yx0=False):
+    for E, s in unequal_all_shifts(mX, mY, include_yx0=False):
         dis = [
-            -same(*sorted(rect_aligned_slots(E, s, j, mX, mY)))
-            for j in range(rect_width(E, s, mX, mY))
+            -same(*sorted(unequal_aligned_pos(E, s, j, mX, mY)))
+            for j in range(unequal_width(E, s, mX, mY))
         ]
         cnf.append([b_var(E, s)] + dis)
 
@@ -226,7 +227,7 @@ def encode_rect_g2_base(mX: int, mY: int, min_size: int = 1) -> dict:
     if min_size >= 1:
         cnf.extend(CardEnc.atleast([inS(r) for r in range(N)], bound=min_size, vpool=vpool, encoding=EncType.seqcounter))
 
-    shifts = rect_all_shifts(mX, mY, include_yx0=False)
+    shifts = unequal_all_shifts(mX, mY, include_yx0=False)
 
     def isG2(ti: int) -> int:
         return vpool.id(("isG2", ti))
@@ -257,19 +258,19 @@ def encode_rect_g2_base(mX: int, mY: int, min_size: int = 1) -> dict:
             for r2 in range(r1 + 1):
                 cnf.append([-r_lo(ti, r1), -r_hi(ti, r2)])
 
-        seen_slots: set[int] = set()
+        seen_pos: set[int] = set()
         seen_pairs: set[tuple[int, int]] = set()
-        for j in range(rect_width(E, s, mX, mY)):
-            u, v = rect_aligned_slots(E, s, j, mX, mY)
+        for j in range(unequal_width(E, s, mX, mY)):
+            u, v = unequal_aligned_pos(E, s, j, mX, mY)
             p_lo, p_hi = (u, v) if u < v else (v, u)
-            seen_slots.add(p_lo)
-            seen_slots.add(p_hi)
+            seen_pos.add(p_lo)
+            seen_pos.add(p_hi)
             seen_pairs.add((p_lo, p_hi))
 
         def inEnd(p: int, _ti=ti) -> int:
             return vpool.id(("inEnd", _ti, p))
 
-        for p in sorted(seen_slots):
+        for p in sorted(seen_pos):
             ep = inEnd(p)
             for r in range(p + 1):
                 cnf.append([-ep, -rep(p, r), r_lo(ti, r), r_hi(ti, r)])
@@ -324,7 +325,7 @@ def add_min_deg_guard(base: dict, guard_var_fn, k: int, tag: str) -> None:
         cnf.extend(CardEnc.atleast(inc + offs, bound=k, vpool=vpool, encoding=EncType.seqcounter))
 
 
-def add_rect_comp_dist_vars(base: dict):
+def add_unequal_comp_dist_vars(base: dict):
     """Exact ge_dist[r][d] <-> (rep(r,r) -> minDist_own(C_r) >= d) for d = 1..D_max."""
     mX, mY, N = base["mX"], base["mY"], base["N"]
     cnf, vpool, rep = base["cnf"], base["vpool"], base["rep"]
@@ -335,7 +336,7 @@ def add_rect_comp_dist_vars(base: dict):
         for d in range(1, D_max + 1):
             gd = vpool.id(("ge_dist", r, d))
             ge_dist[r][d] = gd
-            bad = [rep(u, r) for u in range(r, N) if rect_slot_dist_own(u, mX, mY) < d]
+            bad = [rep(u, r) for u in range(r, N) if unequal_pos_dist_own(u, mX, mY) < d]
             for bu in bad:
                 cnf.append([-gd, -bu])
             cnf.append(bad + [gd])
@@ -344,11 +345,11 @@ def add_rect_comp_dist_vars(base: dict):
 
 def extract_mbits(base: dict, mdl: set[int]) -> dict[tuple[int, int], bool]:
     mX, mY, b_var = base["mX"], base["mY"], base["b_var"]
-    return {(E, s): (b_var(E, s) in mdl) for E in range(4) for s in range(rect_len(E, mX, mY))}
+    return {(E, s): (b_var(E, s) in mdl) for E in range(4) for s in range(unequal_len(E, mX, mY))}
 
 
-def format_rect_witness(mX: int, mY: int, M_bits: dict[tuple[int, int], bool], focus_v: int | None = None) -> str:
-    real, comps, members, adj, mds, _, (qx, qy) = analyze_rect_matrix_pure_python(mX, mY, M_bits)
+def format_unequal_witness(mX: int, mY: int, M_bits: dict[tuple[int, int], bool], focus_v: int | None = None) -> str:
+    real, comps, members, adj, mds, _, (qx, qy) = analyze_unequal_matrix_pure_python(mX, mY, M_bits)
     assert real, "Witness failed pure-Python realizability check!"
     parts = [f"X={qx} Y={qy}"]
     if focus_v is None:
@@ -364,11 +365,11 @@ def format_rect_witness(mX: int, mY: int, M_bits: dict[tuple[int, int], bool], f
         # find shifts witnessing G2 edges from focus_v to <=dv neighbours
         nbs = sorted(u for u in adj[focus_v] if mds[u] <= dv)
         trig = {}
-        for E, s in rect_all_shifts(mX, mY, include_yx0=True):
+        for E, s in unequal_all_shifts(mX, mY, include_yx0=True):
             if not M_bits[(E, s)]:
                 dis = set()
-                for j in range(rect_width(E, s, mX, mY)):
-                    u, w = rect_aligned_slots(E, s, j, mX, mY)
+                for j in range(unequal_width(E, s, mX, mY)):
+                    u, w = unequal_aligned_pos(E, s, j, mX, mY)
                     cu, cw = comps[u], comps[w]
                     if cu != cw:
                         dis.add((min(cu, cw), max(cu, cw)))
@@ -388,19 +389,15 @@ def format_rect_witness(mX: int, mY: int, M_bits: dict[tuple[int, int], bool], f
 def run_r1(task):
     mX, mY, timeout_s = task
     t0 = time.monotonic()
-    base = encode_rect_g2_base(mX, mY, min_size=5)
+    base = encode_unequal_g2_base(mX, mY, min_size=5)
     add_min_deg_guard(base, base["inS"], k=4, tag="k4")
-    slv = Cadical195(bootstrap_with=base["cnf"].clauses)
-    timer = threading.Timer(timeout_s, slv.interrupt)
-    timer.start()
-    res = slv.solve_limited(expect_interrupt=True)
-    timer.cancel()
+    res, raw_mdl = solve_cadical_with_timeout(base["cnf"].clauses, timeout_s=timeout_s)
     dt = time.monotonic() - t0
     info = ""
-    if res is True:
-        mdl = set(slv.get_model())
+    if res is True and raw_mdl is not None:
+        mdl = set(raw_mdl)
         M_bits = extract_mbits(base, mdl)
-        real, _, _, adj, _, _, (qx, qy) = analyze_rect_matrix_pure_python(mX, mY, M_bits)
+        real, _, _, adj, _, _, (qx, qy) = analyze_unequal_matrix_pure_python(mX, mY, M_bits)
         assert real
         active = set(adj.keys())
         ch = True
@@ -412,7 +409,6 @@ def run_r1(task):
                     ch = True
         assert active, "SAT model failed 4-core verifier!"
         info = f"4-core size={len(active)} X={qx} Y={qy}"
-    slv.delete()
     return ("R1", mX, mY, "SAT" if res is True else ("UNSAT" if res is False else "TIMEOUT"), dt, info)
 
 
@@ -420,9 +416,9 @@ def run_r1(task):
 def run_r2(task):
     mX, mY, timeout_s = task
     t0 = time.monotonic()
-    base = encode_rect_g2_base(mX, mY, min_size=5)
+    base = encode_unequal_g2_base(mX, mY, min_size=5)
     cnf, vp, inS, N = base["cnf"], base["vpool"], base["inS"], base["N"]
-    D_max, ge_dist = add_rect_comp_dist_vars(base)
+    D_max, ge_dist = add_unequal_comp_dist_vars(base)
 
     pickV = [vp.id(("pickV", r)) for r in range(N)]
     cnf.append(pickV)
@@ -438,28 +434,23 @@ def run_r2(task):
                     cnf.append([-pickV[r1], -inS(r2), -ge_dist[r2][d], ge_dist[r1][d]])
 
     add_min_deg_guard(base, lambda r: pickV[r], k=4, tag="m2r")
-    slv = Cadical195(bootstrap_with=cnf.clauses)
-    timer = threading.Timer(timeout_s, slv.interrupt)
-    timer.start()
-    res = slv.solve_limited(expect_interrupt=True)
-    timer.cancel()
+    res, raw_mdl = solve_cadical_with_timeout(cnf.clauses, timeout_s=timeout_s)
     dt = time.monotonic() - t0
     info = ""
-    if res is True:
-        mdl = set(slv.get_model())
+    if res is True and raw_mdl is not None:
+        mdl = set(raw_mdl)
         M_bits = extract_mbits(base, mdl)
         vstar = [r for r in range(N) if pickV[r] in mdl][0]
-        real, _, _, adj, mds, _, _ = analyze_rect_matrix_pure_python(mX, mY, M_bits)
+        real, _, _, adj, mds, _, _ = analyze_unequal_matrix_pure_python(mX, mY, M_bits)
         assert real
         nbs = [u for u in adj[vstar] if mds[u] <= mds[vstar]]
         assert len(nbs) >= 4, "SAT model failed M2_own verifier!"
-        info = format_rect_witness(mX, mY, M_bits, focus_v=vstar)
-    slv.delete()
+        info = format_unequal_witness(mX, mY, M_bits, focus_v=vstar)
     return ("R2", mX, mY, "SAT" if res is True else ("UNSAT" if res is False else "TIMEOUT"), dt, info)
 
 
 # -------------------- Probe R3: Per-entry conservation laws --------------------
-def add_rect_per_entry_g2_to_vstar(base: dict, pickV: list[int]):
+def add_unequal_per_entry_g2_to_vstar(base: dict, pickV: list[int]):
     cnf, vp = base["cnf"], base["vpool"]
     b_var, rep, same, inS = base["b_var"], base["rep"], base["same"], base["inS"]
     mX, mY, N = base["mX"], base["mY"], base["N"]
@@ -493,9 +484,9 @@ def add_rect_per_entry_g2_to_vstar(base: dict, pickV: list[int]):
     for E in range(4):
         sw_by_r = {r: [] for r in range(N)}
         for si, (ent, s) in enumerate(shifts_by_E[E]):
-            w = rect_width(ent, s, mX, mY)
-            seen_slots = sorted({x for j in range(w) for x in rect_aligned_slots(ent, s, j, mX, mY)})
-            seen_pairs = sorted({tuple(sorted(rect_aligned_slots(ent, s, j, mX, mY))) for j in range(w)})
+            w = unequal_width(ent, s, mX, mY)
+            seen_pos = sorted({x for j in range(w) for x in unequal_aligned_pos(ent, s, j, mX, mY)})
+            seen_pairs = sorted({tuple(sorted(unequal_aligned_pos(ent, s, j, mX, mY))) for j in range(w)})
             b_ref = b_var(1, 0) if (ent == 2 and s == 0) else b_var(ent, s)
             for r in range(N):
                 sw = vp.id(("sw", E, si, r))
@@ -504,7 +495,7 @@ def add_rect_per_entry_g2_to_vstar(base: dict, pickV: list[int]):
                 cnf.append([-sw, -pickV[r]])
                 cnf.append([-sw, -b_ref])
                 inEnd = {}
-                for p in seen_slots:
+                for p in seen_pos:
                     ep = vp.id(("inE", E, si, r, p))
                     inEnd[p] = ep
                     if r <= p:
@@ -525,9 +516,9 @@ def add_rect_per_entry_g2_to_vstar(base: dict, pickV: list[int]):
 def run_r3(task):
     mX, mY, query, timeout_s = task
     t0 = time.monotonic()
-    base = encode_rect_g2_base(mX, mY, min_size=3)
+    base = encode_unequal_g2_base(mX, mY, min_size=3)
     cnf, vp, inS, N = base["cnf"], base["vpool"], base["inS"], base["N"]
-    D_max, ge_dist = add_rect_comp_dist_vars(base)
+    D_max, ge_dist = add_unequal_comp_dist_vars(base)
 
     pickV = [vp.id(("pickV", r)) for r in range(N)]
     cnf.append(pickV)
@@ -542,7 +533,7 @@ def run_r3(task):
                 if r1 != r2:
                     cnf.append([-pickV[r1], -inS(r2), -ge_dist[r2][d], ge_dist[r1][d]])
 
-    nbrE = add_rect_per_entry_g2_to_vstar(base, pickV)
+    nbrE = add_unequal_per_entry_g2_to_vstar(base, pickV)
 
     def union_var(entries: tuple[int, ...], r: int) -> int:
         uv = vp.id(("uv", entries, r))
@@ -564,41 +555,37 @@ def run_r3(task):
     elif query == "XY+YX>=3":
         cnf.extend(CardEnc.atleast([union_var((1, 2), r) for r in range(N)], bound=3, vpool=vp, encoding=EncType.seqcounter))
     elif query == "all4_distinct":
-        slots = [[vp.id(("a4", E, r)) for r in range(N)] for E in range(4)]
+        entry_vars = [[vp.id(("a4", E, r)) for r in range(N)] for E in range(4)]
         for E in range(4):
-            cnf.append(slots[E])
+            cnf.append(entry_vars[E])
             for r1 in range(N):
-                cnf.append([-slots[E][r1], nbrE[(E, r1)]])
+                cnf.append([-entry_vars[E][r1], nbrE[(E, r1)]])
                 for r2 in range(r1 + 1, N):
-                    cnf.append([-slots[E][r1], -slots[E][r2]])
+                    cnf.append([-entry_vars[E][r1], -entry_vars[E][r2]])
         for r in range(N):
             for E1 in range(4):
                 for E2 in range(E1 + 1, 4):
-                    cnf.append([-slots[E1][r], -slots[E2][r]])
+                    cnf.append([-entry_vars[E1][r], -entry_vars[E2][r]])
     else:
         raise ValueError(query)
 
-    slv = Cadical195(bootstrap_with=cnf.clauses)
-    timer = threading.Timer(timeout_s, slv.interrupt)
-    timer.start()
-    res = slv.solve_limited(expect_interrupt=True)
-    timer.cancel()
+    res, raw_mdl = solve_cadical_with_timeout(cnf.clauses, timeout_s=timeout_s)
     dt = time.monotonic() - t0
     info = ""
-    if res is True:
-        mdl = set(slv.get_model())
+    if res is True and raw_mdl is not None:
+        mdl = set(raw_mdl)
         M_bits = extract_mbits(base, mdl)
         vstar = [r for r in range(N) if pickV[r] in mdl][0]
         # Verify independently using pure Python!
-        real, comps, _, _, mds, clauses, _ = analyze_rect_matrix_pure_python(mX, mY, M_bits)
+        real, comps, _, _, mds, clauses, _ = analyze_unequal_matrix_pure_python(mX, mY, M_bits)
         assert real
         dv = mds[vstar]
         byE = {E: set() for E in range(4)}
-        for E, s in rect_all_shifts(mX, mY, include_yx0=True):
+        for E, s in unequal_all_shifts(mX, mY, include_yx0=True):
             if not M_bits[(E, s)]:
                 dis = set()
-                for j in range(rect_width(E, s, mX, mY)):
-                    u, w = rect_aligned_slots(E, s, j, mX, mY)
+                for j in range(unequal_width(E, s, mX, mY)):
+                    u, w = unequal_aligned_pos(E, s, j, mX, mY)
                     cu, cw = comps[u], comps[w]
                     if cu != cw:
                         dis.add((min(cu, cw), max(cu, cw)))
@@ -624,15 +611,17 @@ def run_r3(task):
             found = False
             for u0 in byE[0]:
                 for u1 in byE[1]:
-                    if u1 == u0: continue
+                    if u1 == u0:
+                        continue
                     for u2 in byE[2]:
-                        if u2 in (u0, u1): continue
+                        if u2 in (u0, u1):
+                            continue
                         for u3 in byE[3]:
                             if u3 not in (u0, u1, u2):
-                                found = True; break
+                                found = True
+                                break
             assert found, "all4_distinct failed pure-Python verifier!"
-        info = format_rect_witness(mX, mY, M_bits, focus_v=vstar)
-    slv.delete()
+        info = format_unequal_witness(mX, mY, M_bits, focus_v=vstar)
     return (query, mX, mY, "SAT" if res is True else ("UNSAT" if res is False else "TIMEOUT"), dt, info)
 
 
@@ -640,10 +629,10 @@ def run_r3(task):
 def run_r4_uany(task):
     mX, mY, timeout_s = task
     t0 = time.monotonic()
-    base = encode_rect_g2_base(mX, mY, min_size=1)
+    base = encode_unequal_g2_base(mX, mY, min_size=1)
     cnf, vp, N = base["cnf"], base["vpool"], base["N"]
     b_var, rep, same = base["b_var"], base["rep"], base["same"]
-    D_max, ge_dist = add_rect_comp_dist_vars(base)
+    D_max, ge_dist = add_unequal_comp_dist_vars(base)
 
     pickV = [vp.id(("pv", r)) for r in range(N)]
     cnf.append(pickV)
@@ -686,13 +675,13 @@ def run_r4_uany(task):
             cnf.append([-rep(u, r), -pickV[r], sIsV[u]])
             cnf.append([-rep(u, r), pickV[r], -sIsV[u]])
 
-    shifts = rect_all_shifts(mX, mY, include_yx0=False)
+    shifts = unequal_all_shifts(mX, mY, include_yx0=False)
     for ti, (E, s) in enumerate(shifts):
-        pairs = [rect_aligned_slots(E, s, j, mX, mY) for j in range(rect_width(E, s, mX, mY))]
-        slots_t = sorted({x for p in pairs for x in p})
+        pairs = [unequal_aligned_pos(E, s, j, mX, mY) for j in range(unequal_width(E, s, mX, mY))]
+        pos_t = sorted({x for p in pairs for x in p})
         suppP = vp.id(("suppP", ti))
-        cnf.append([-sInP[u] for u in slots_t] + [suppP])
-        for u in slots_t:
+        cnf.append([-sInP[u] for u in pos_t] + [suppP])
+        for u in pos_t:
             cnf.append([-suppP, sInP[u]])
         diff_lits = []
         for j, (u, v) in enumerate(pairs):
@@ -711,12 +700,12 @@ def run_r4_uany(task):
     for cv in range(4):
         blk_shifts = []
         for ti, (E, s) in enumerate(shifts):
-            pairs = [rect_aligned_slots(E, s, j, mX, mY) for j in range(rect_width(E, s, mX, mY))]
-            slots_t = sorted({x for p in pairs for x in p})
+            pairs = [unequal_aligned_pos(E, s, j, mX, mY) for j in range(unequal_width(E, s, mX, mY))]
+            pos_t = sorted({x for p in pairs for x in p})
             bs = vp.id(("blk", cv, ti))
             blk_shifts.append(bs)
             cnf.append([-bs, -b_var(E, s)])
-            for u in slots_t:
+            for u in pos_t:
                 cnf.append([-bs, sInPV[u]])
             for u, v in pairs:
                 cnf.append([-bs, -sIsV[u], -sInP[v], col(v, cv)])
@@ -725,20 +714,16 @@ def run_r4_uany(task):
                     cnf.append([-bs, -sInP[u], -sInP[v], -col(u, c), col(v, c)])
         cnf.append(blk_shifts)
 
-    slv = Cadical195(bootstrap_with=cnf.clauses)
-    timer = threading.Timer(timeout_s, slv.interrupt)
-    timer.start()
-    res = slv.solve_limited(expect_interrupt=True)
-    timer.cancel()
+    res, raw_mdl = solve_cadical_with_timeout(cnf.clauses, timeout_s=timeout_s)
     dt = time.monotonic() - t0
     info = ""
-    if res is True:
-        mdl = set(slv.get_model())
+    if res is True and raw_mdl is not None:
+        mdl = set(raw_mdl)
         M_bits = extract_mbits(base, mdl)
         vstar = [r for r in range(N) if pickV[r] in mdl][0]
         P = set(r for r in range(N) if inP[r] in mdl)
         pcols = {r: [c for c in range(4) if col(r, c) in mdl][0] for r in P}
-        real, comps, _, _, mds, _, (qx, qy) = analyze_rect_matrix_pure_python(mX, mY, M_bits)
+        real, comps, _, _, mds, _, (qx, qy) = analyze_unequal_matrix_pure_python(mX, mY, M_bits)
         assert real
         dv = mds[vstar]
         for r in set(comps):
@@ -750,7 +735,7 @@ def run_r4_uany(task):
         # Check P valid and all 4 colours blocked at vstar
         for E, s in shifts:
             if not M_bits[(E, s)]:
-                pairs = [rect_aligned_slots(E, s, j, mX, mY) for j in range(rect_width(E, s, mX, mY))]
+                pairs = [unequal_aligned_pos(E, s, j, mX, mY) for j in range(unequal_width(E, s, mX, mY))]
                 if all(comps[u] in P and comps[v] in P for u, v in pairs):
                     assert any(pcols[comps[u]] != pcols[comps[v]] for u, v in pairs)
         for cv in range(4):
@@ -759,25 +744,24 @@ def run_r4_uany(task):
             ok = True
             for E, s in shifts:
                 if not M_bits[(E, s)]:
-                    pairs = [rect_aligned_slots(E, s, j, mX, mY) for j in range(rect_width(E, s, mX, mY))]
+                    pairs = [unequal_aligned_pos(E, s, j, mX, mY) for j in range(unequal_width(E, s, mX, mY))]
                     if all(comps[u] in ext and comps[v] in ext for u, v in pairs):
                         if all(ext[comps[u]] == ext[comps[v]] for u, v in pairs):
                             ok = False
                             break
             assert not ok, "U_any SAT failed verifier: colour extends!"
         info = f"X={qx} Y={qy} v*={vstar}(d*={dv}) P={sorted(P)} pcols={pcols}"
-    slv.delete()
     return ("U_any", mX, mY, "SAT" if res is True else ("UNSAT" if res is False else "TIMEOUT"), dt, info)
 
 
 def run_r4_simplicial(task):
     mX, mY, timeout_s = task
     t0 = time.monotonic()
-    base = encode_rect_g2_base(mX, mY, min_size=4)
+    base = encode_unequal_g2_base(mX, mY, min_size=4)
     cnf, vp = base["cnf"], base["vpool"]
     b_var, rep, same, inS, edgeS = base["b_var"], base["rep"], base["same"], base["inS"], base["edgeS"]
     N = base["N"]
-    D_max, ge_dist = add_rect_comp_dist_vars(base)
+    D_max, ge_dist = add_unequal_comp_dist_vars(base)
     add_min_deg_guard(base, inS, k=3, tag="c3")
 
     pickV = [vp.id(("vstar", r)) for r in range(N)]
@@ -826,31 +810,34 @@ def run_r4_simplicial(task):
         return lambda p: cache[p]
 
     m_n1, m_n2 = make_match(n1, "mn1"), make_match(n2, "mn2")
-    for ti, (E, s) in enumerate(rect_all_shifts(mX, mY, include_yx0=False)):
-        seen_pairs = sorted({tuple(sorted(rect_aligned_slots(E, s, j, mX, mY))) for j in range(rect_width(E, s, mX, mY))})
+    for ti, (E, s) in enumerate(unequal_all_shifts(mX, mY, include_yx0=False)):
+        seen_pairs = sorted({tuple(sorted(unequal_aligned_pos(E, s, j, mX, mY))) for j in range(unequal_width(E, s, mX, mY))})
         other_lits = []
         for p_lo, p_hi in seen_pairs:
             d1, d2 = vp.id(("ns_d1", ti, p_lo, p_hi)), vp.id(("ns_d2", ti, p_lo, p_hi))
-            cnf.append([-d1, m_n1(p_lo)]); cnf.append([-d1, m_n2(p_hi)]); cnf.append([-m_n1(p_lo), -m_n2(p_hi), d1])
-            cnf.append([-d2, m_n2(p_lo)]); cnf.append([-d2, m_n1(p_hi)]); cnf.append([-m_n2(p_lo), -m_n1(p_hi), d2])
+            cnf.append([-d1, m_n1(p_lo)])
+            cnf.append([-d1, m_n2(p_hi)])
+            cnf.append([-m_n1(p_lo), -m_n2(p_hi), d1])
+            cnf.append([-d2, m_n2(p_lo)])
+            cnf.append([-d2, m_n1(p_hi)])
+            cnf.append([-m_n2(p_lo), -m_n1(p_hi), d2])
             pn = vp.id(("ns_pn", ti, p_lo, p_hi))
-            cnf.append([-d1, pn]); cnf.append([-d2, pn]); cnf.append([-pn, d1, d2])
+            cnf.append([-d1, pn])
+            cnf.append([-d2, pn])
+            cnf.append([-pn, d1, d2])
             oth = vp.id(("ns_oth", ti, p_lo, p_hi))
-            cnf.append([-oth, -same(p_lo, p_hi)]); cnf.append([-oth, -pn])
+            cnf.append([-oth, -same(p_lo, p_hi)])
+            cnf.append([-oth, -pn])
             other_lits.append(oth)
         cnf.append([b_var(E, s)] + other_lits)
 
-    slv = Cadical195(bootstrap_with=cnf.clauses)
-    timer = threading.Timer(timeout_s, slv.interrupt)
-    timer.start()
-    res = slv.solve_limited(expect_interrupt=True)
-    timer.cancel()
+    res, raw_mdl = solve_cadical_with_timeout(cnf.clauses, timeout_s=timeout_s)
     dt = time.monotonic() - t0
     info = ""
-    if res is True:
-        mdl = set(slv.get_model())
+    if res is True and raw_mdl is not None:
+        mdl = set(raw_mdl)
         M_bits = extract_mbits(base, mdl)
-        real, _, _, adj, mds, _, (qx, qy) = analyze_rect_matrix_pure_python(mX, mY, M_bits)
+        real, _, _, adj, mds, _, (qx, qy) = analyze_unequal_matrix_pure_python(mX, mY, M_bits)
         assert real
         S = set(adj.keys())
         ch = True
@@ -858,7 +845,8 @@ def run_r4_simplicial(task):
             ch = False
             for v in list(S):
                 if sum(1 for u in adj[v] if u in S) < 3:
-                    S.remove(v); ch = True
+                    S.remove(v)
+                    ch = True
         assert S
         best_d = max(mds[c] for c in S)
         found = None
@@ -872,7 +860,6 @@ def run_r4_simplicial(task):
                             break
         assert found, "Simplicial SAT failed verifier!"
         info = f"{found} | X={qx} Y={qy}"
-    slv.delete()
     return ("M2_simplicial", mX, mY, "SAT" if res is True else ("UNSAT" if res is False else "TIMEOUT"), dt, info)
 
 
@@ -881,13 +868,13 @@ def self_test() -> None:
     # 1. Square m=4 with b(1,0)=0: K4 is SAT (abcb/bcbd), 4-core and M2_strong are UNSAT
     _, mX, mY, st1, dt1, info1 = run_r1((4, 4, 15.0))
     assert st1 == "UNSAT", f"Expected UNSAT for 4x4 4-core, got {st1}"
-    base = encode_rect_g2_base(4, 4, min_size=4)
+    base = encode_unequal_g2_base(4, 4, min_size=4)
     add_min_deg_guard(base, base["inS"], k=3, tag="k3")
     base["cnf"].append([-base["b_var"](1, 0)])
     slv = Cadical195(bootstrap_with=base["cnf"].clauses)
     assert slv.solve() is True
     M_bits = extract_mbits(base, set(slv.get_model()))
-    real, _, _, adj, _, _, (qx, qy) = analyze_rect_matrix_pure_python(4, 4, M_bits)
+    real, _, _, adj, _, _, (qx, qy) = analyze_unequal_matrix_pure_python(4, 4, M_bits)
     assert real and len(adj) == 4
     slv.delete()
     print(f"  4x4 b(1,0)=0 3-core: SAT (X={qx}, Y={qy}); 4-core: UNSAT ({dt1:.2f}s)")
@@ -899,7 +886,7 @@ def self_test() -> None:
         for s in range(len(A)):
             w = min(len(A) - s, len(B))
             M_pref[(E, s)] = all(A[s + j] == B[j] for j in range(w))
-    real, comps, _, adj, _, _, (qx, qy) = analyze_rect_matrix_pure_python(4, 3, M_pref)
+    real, comps, _, adj, _, _, (qx, qy) = analyze_unequal_matrix_pure_python(4, 3, M_pref)
     assert real and M_pref[(1, 0)] and M_pref[(2, 0)]
     print(f"  4x3 prefix X=abca, Y=abc accepted: b(1,0)=1, classes={len(adj)}, quot=({qx},{qy})")
 
@@ -921,7 +908,7 @@ def main() -> None:
 
     print("\n=== Probes R1 (G2_4core) & R2 (M2_strong under own distance) ===", flush=True)
     r1_res, r2_res = {}, {}
-    with ProcessPoolExecutor(max_workers=6) as ex:
+    with ThreadPoolExecutor(max_workers=6) as ex:
         futs = [ex.submit(run_r1, (mX, mY, 30.0)) for mX, mY in r1_shapes] + [
             ex.submit(run_r2, (mX, mY, 30.0)) for mX, mY in r2_shapes
         ]
@@ -943,7 +930,7 @@ def main() -> None:
 
     print("\n=== Probe R3: Rectangular per-entry conservation laws (own distance) ===", flush=True)
     r3_res = {}
-    with ProcessPoolExecutor(max_workers=6) as ex:
+    with ThreadPoolExecutor(max_workers=6) as ex:
         futs = [ex.submit(run_r3, (mX, mY, q, 30.0)) for mX, mY in r3_shapes for q in r3_queries]
         for fut in as_completed(futs):
             q, mX, mY, st, dt, info = fut.result()
@@ -962,7 +949,7 @@ def main() -> None:
 
     print("\n=== Probe R4: Rectangular U_any (4-col extension) & M2_simplicial ===", flush=True)
     r4_u, r4_s = {}, {}
-    with ProcessPoolExecutor(max_workers=6) as ex:
+    with ThreadPoolExecutor(max_workers=6) as ex:
         futs = [ex.submit(run_r4_uany, (mX, mY, 30.0)) for mX, mY in r4_shapes] + [
             ex.submit(run_r4_simplicial, (mX, mY, 30.0)) for mX, mY in r4_shapes
         ]

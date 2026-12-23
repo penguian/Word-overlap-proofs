@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Step 1 of `docs/CLOSURE_PLAN.md`: Decisive SAT probes before formalizing `g2_three_degenerate`
+Stage 2 closure probes (see `docs/PROOF_DEVELOPMENT_HISTORY.md`, formerly `docs/CLOSURE_PLAN.md`): Decisive SAT probes before formalizing `g2_three_degenerate`
 and `pair_saturation_q4`.
 
 Runs three suites in parallel via PySAT/CaDiCaL:
@@ -15,14 +15,13 @@ Runs three suites in parallel via PySAT/CaDiCaL:
 from __future__ import annotations
 
 from collections import Counter
-from concurrent.futures import ProcessPoolExecutor, as_completed
-import threading
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import time
 from pysat.card import CardEnc, EncType
 from pysat.formula import CNF, IDPool
-from pysat.solvers import Cadical195
 
-from stage0a_g2_sat import aligned_slots, encode_g2_base
+from sat_timeout import solve_cadical_with_timeout
+from stage0a_g2_sat import aligned_pos, encode_g2_base
 from stage0_peeling_sat import add_comp_dist_vars
 from stage2_unsat_cores import add_per_entry_g2_to_vstar, verify_conservation_model
 
@@ -95,20 +94,15 @@ def run_probe_1a(m: int, timeout_s: float = 60.0):
         cnf.append([-nbr[r]] + sws)
 
     cnf.extend(CardEnc.atleast(nbr, bound=3, vpool=vp, encoding=EncType.seqcounter))
-    slv = Cadical195(bootstrap_with=cnf.clauses)
-    timer = threading.Timer(timeout_s, slv.interrupt)
-    timer.start()
-    res = slv.solve_limited(expect_interrupt=True)
-    timer.cancel()
+    res, model_list = solve_cadical_with_timeout(cnf.clauses, timeout_s=timeout_s)
     dt = time.monotonic() - t0
     info = ""
-    if res is True:
-        mdl = set(slv.get_model())
+    if res is True and model_list is not None:
+        mdl = set(model_list)
         w = [[r for r in range(i + 1) if rep(i, r) in mdl][0] for i in range(m)]
         rv = [r for r in range(m) if pickV[r] in mdl][0]
         nbs = [r for r in range(m) if nbr[r] in mdl]
         info = f"w={w} v*={rv} nbrs={nbs}"
-    slv.delete()
     st = "SAT" if res is True else ("UNSAT" if res is False else "TIMEOUT")
     return m, st, dt, info
 
@@ -207,33 +201,28 @@ def run_probe_1b(task):
     elif query == "XY+YX>=3":
         cnf.extend(CardEnc.atleast([union_var((1, 2), r) for r in range(N)], bound=3, vpool=vpool, encoding=EncType.seqcounter))
     elif query == "all4_distinct":
-        slots = [[vpool.id(("a4", E, r)) for r in range(N)] for E in range(4)]
+        picks = [[vpool.id(("a4", E, r)) for r in range(N)] for E in range(4)]
         for E in range(4):
-            cnf.append(slots[E])
+            cnf.append(picks[E])
             for r1 in range(N):
-                cnf.append([-slots[E][r1], nbrE[(E, r1)]])
+                cnf.append([-picks[E][r1], nbrE[(E, r1)]])
                 for r2 in range(r1 + 1, N):
-                    cnf.append([-slots[E][r1], -slots[E][r2]])
+                    cnf.append([-picks[E][r1], -picks[E][r2]])
         for r in range(N):
             for E1 in range(4):
                 for E2 in range(E1 + 1, 4):
-                    cnf.append([-slots[E1][r], -slots[E2][r]])
+                    cnf.append([-picks[E1][r], -picks[E2][r]])
     else:
         raise ValueError(query)
 
-    slv = Cadical195(bootstrap_with=cnf.clauses)
-    timer = threading.Timer(timeout_s, slv.interrupt)
-    timer.start()
-    res = slv.solve_limited(expect_interrupt=True)
-    timer.cancel()
+    res, model_list = solve_cadical_with_timeout(cnf.clauses, timeout_s=timeout_s)
     dt = time.monotonic() - t0
     info = ""
-    if res is True:
-        mdl = set(slv.get_model())
+    if res is True and model_list is not None:
+        mdl = set(model_list)
         M_bits = {(E, s): (base["b_var"](E, s) in mdl) for E in range(4) for s in range(m)}
         ok, info = verify_conservation_model(m, query, M_bits)
         assert ok, f"Verifier failed for ({query}, m={m}): {info}"
-    slv.delete()
     st = "SAT" if res is True else ("UNSAT" if res is False else "TIMEOUT")
     return m, query, st, dt, info
 
@@ -313,11 +302,11 @@ def run_probe_1c(task):
 
     shifts = [(1, 0)] + [(E, s) for E in range(4) for s in range(1, m)]
     for ti, (E, s) in enumerate(shifts):
-        pairs = [aligned_slots(E, s, j, m) for j in range(m - s)]
-        slots_t = sorted({x for p in pairs for x in p})
+        pairs = [aligned_pos(E, s, j, m) for j in range(m - s)]
+        pos_t = sorted({x for p in pairs for x in p})
         suppP = vp.id(("suppP", ti))
-        cnf.append([-sInP[u] for u in slots_t] + [suppP])
-        for u in slots_t:
+        cnf.append([-sInP[u] for u in pos_t] + [suppP])
+        for u in pos_t:
             cnf.append([-suppP, sInP[u]])
         diff_lits = []
         for j, (u, v) in enumerate(pairs):
@@ -337,13 +326,13 @@ def run_probe_1c(task):
     for cv in range(4):
         blk_shifts = []
         for ti, (E, s) in enumerate(shifts):
-            pairs = [aligned_slots(E, s, j, m) for j in range(m - s)]
-            slots_t = sorted({x for p in pairs for x in p})
+            pairs = [aligned_pos(E, s, j, m) for j in range(m - s)]
+            pos_t = sorted({x for p in pairs for x in p})
             bs = vp.id(("blk", cv, ti))
             blk_shifts.append(bs)
             if not (E == 1 and s == 0):
                 cnf.append([-bs, -b_var(E, s)])
-            for u in slots_t:
+            for u in pos_t:
                 cnf.append([-bs, sInPV[u]])
             for u, v in pairs:
                 cnf.append([-bs, -sIsV[u], -sInP[v], col(v, cv)])
@@ -352,29 +341,24 @@ def run_probe_1c(task):
                     cnf.append([-bs, -sInP[u], -sInP[v], -col(u, c), col(v, c)])
         cnf.append(blk_shifts)
 
-    slv = Cadical195(bootstrap_with=cnf.clauses)
-    timer = threading.Timer(timeout_s, slv.interrupt)
-    timer.start()
-    res = slv.solve_limited(expect_interrupt=True)
-    timer.cancel()
+    res, model_list = solve_cadical_with_timeout(cnf.clauses, timeout_s=timeout_s)
     dt = time.monotonic() - t0
     info = ""
-    if res is True:
-        mdl = set(slv.get_model())
+    if res is True and model_list is not None:
+        mdl = set(model_list)
         M_bits = {(E, s): (b_var(E, s) in mdl) for E in range(4) for s in range(m)}
         vstar = [r for r in range(N) if pickV[r] in mdl][0]
         P = [r for r in range(N) if inP[r] in mdl]
         pcols = {r: [c for c in range(4) if col(r, c) in mdl][0] for r in P}
         mat = ["".join("1" if M_bits[(E, s)] else "0" for s in range(m)) for E in range(4)]
         info = f"v*={vstar} P={P} pcols={pcols} M={mat}"
-    slv.delete()
     st = "SAT" if res is True else ("UNSAT" if res is False else "TIMEOUT")
     return m, mode, st, dt, info
 
 
 def main() -> None:
     print("=== Probe 1A: Semantic 1-word minDist_w >= 3 SAT (m = 3..15) ===", flush=True)
-    with ProcessPoolExecutor(max_workers=6) as ex:
+    with ThreadPoolExecutor(max_workers=6) as ex:
         res_1a = list(ex.map(run_probe_1a, range(3, 16)))
     for m, st, dt, info in res_1a:
         print(f"  m={m:2d}: {st:7s} ({dt:5.2f}s) {info}")
@@ -390,7 +374,7 @@ def main() -> None:
     queries_1b = ["XX>=3", "XY>=3", "XX+YY>=3", "XY+YX>=3", "all4_distinct"]
     tasks_1b = [(m, q, 90.0) for m in (10, 11) for q in queries_1b]
     res_1b = {}
-    with ProcessPoolExecutor(max_workers=6) as ex:
+    with ThreadPoolExecutor(max_workers=6) as ex:
         for fut in as_completed([ex.submit(run_probe_1b, t) for t in tasks_1b]):
             m, q, st, dt, info = fut.result()
             res_1b[(m, q)] = (st, dt, info)
@@ -407,7 +391,7 @@ def main() -> None:
     print("\n=== Probe 1C: Universal 1-step reverse-M2 4-colour extendability (m = 5..11) ===", flush=True)
     tasks_1c = [(m, mode, 90.0) for m in range(5, 12) for mode in ("U_any", "U_root")]
     res_1c = {}
-    with ProcessPoolExecutor(max_workers=6) as ex:
+    with ThreadPoolExecutor(max_workers=6) as ex:
         for fut in as_completed([ex.submit(run_probe_1c, t) for t in tasks_1c]):
             m, mode, st, dt, info = fut.result()
             res_1c[(m, mode)] = (st, dt, info)

@@ -6,16 +6,17 @@ parallelism across multiple CPU cores.
 """
 
 import argparse
-import multiprocessing as mp
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import threading
 import time
 from pysat.card import CardEnc, EncType
 from pysat.formula import CNF, IDPool
-from pysat.solvers import Cadical195
+
+from sat_timeout import solve_cadical_with_timeout
 
 
-def aligned_slots(E: int, s: int, j: int, m: int) -> tuple[int, int]:
-    """Return slot indices (0..2m-1) aligned by entry E (0=XX,1=XY,2=YX,3=YY), shift s, offset j."""
+def aligned_pos(E: int, s: int, j: int, m: int) -> tuple[int, int]:
+    """Return position indices (0..2m-1) aligned by entry E (0=XX,1=XY,2=YX,3=YY), shift s, offset j."""
     u_off = 0 if E in (0, 1) else m
     v_off = 0 if E in (0, 2) else m
     return u_off + s + j, v_off + j
@@ -44,7 +45,7 @@ def analyze_matrix_pure_python(m: int, M_bits: dict[tuple[int, int], bool]):
         for s in range(m):
             if M_bits[(E, s)]:
                 for j in range(m - s):
-                    u, v = aligned_slots(E, s, j, m)
+                    u, v = aligned_pos(E, s, j, m)
                     union(u, v)
 
     comps = [find(i) for i in range(N)]
@@ -64,7 +65,7 @@ def analyze_matrix_pure_python(m: int, M_bits: dict[tuple[int, int], bool]):
             if not M_bits[(E, s)]:
                 disagree = set()
                 for j in range(m - s):
-                    u, v = aligned_slots(E, s, j, m)
+                    u, v = aligned_pos(E, s, j, m)
                     cu, cv = comps[u], comps[v]
                     if cu != cv:
                         disagree.add((min(cu, cv), max(cu, cv)))
@@ -208,7 +209,7 @@ def encode_g2_base(m: int, min_size: int = 1, symbreak: bool = True) -> dict:
     cnf.append([-same(i, m + i) for i in range(m)])
     for E in range(4):
         for s in range(1, m):
-            dis = [-same(*sorted(aligned_slots(E, s, j, m))) for j in range(m - s)]
+            dis = [-same(*sorted(aligned_pos(E, s, j, m))) for j in range(m - s)]
             cnf.append([b_var(E, s)] + dis)
 
     # Subset S of canonical component representatives
@@ -253,19 +254,19 @@ def encode_g2_base(m: int, min_size: int = 1, symbreak: bool = True) -> dict:
             for r2 in range(r1 + 1):
                 cnf.append([-r_lo(ti, r1), -r_hi(ti, r2)])
 
-        seen_slots: set[int] = set()
+        seen_pos: set[int] = set()
         seen_pairs: set[tuple[int, int]] = set()
         for j in range(m - s):
-            u, v = aligned_slots(E, s, j, m)
+            u, v = aligned_pos(E, s, j, m)
             p_lo, p_hi = (u, v) if u < v else (v, u)
-            seen_slots.add(p_lo)
-            seen_slots.add(p_hi)
+            seen_pos.add(p_lo)
+            seen_pos.add(p_hi)
             seen_pairs.add((p_lo, p_hi))
 
         def inEnd(p: int, _ti=ti) -> int:
             return vpool.id(("inEnd", _ti, p))
 
-        for p in sorted(seen_slots):
+        for p in sorted(seen_pos):
             ep = inEnd(p)
             for r in range(p + 1):
                 cnf.append([-ep, -rep(p, r), r_lo(ti, r), r_hi(ti, r)])
@@ -326,60 +327,24 @@ def encode_g2_kcore(m: int, k: int = 4, symbreak: bool = True):
     return base["cnf"], base["vpool"], base["b_var"]
 
 
-_WORKER_CLAUSES = None
-_WORKER_DEADLINE = None
-
-
-def _init_cube_worker(clauses, deadline):
-    global _WORKER_CLAUSES, _WORKER_DEADLINE
-    _WORKER_CLAUSES = clauses
-    _WORKER_DEADLINE = deadline
-
-
-def _solve_cube(assumps: list[int]):
-    rem = _WORKER_DEADLINE - time.monotonic()
-    if rem <= 0.05:
-        return "TIMEOUT", None
-    solver = Cadical195(bootstrap_with=_WORKER_CLAUSES)
-    timer = threading.Timer(rem, solver.interrupt)
-    timer.start()
-    res = solver.solve_limited(assumptions=assumps, expect_interrupt=True)
-    timer.cancel()
-    if res is True:
-        model = set(solver.get_model())
-        solver.delete()
-        return "SAT", model
-    solver.delete()
-    if res is False:
-        return "UNSAT", None
-    return "TIMEOUT", None
-
-
 def solve_instance(m: int, k: int = 4, timeout_s: float = 45.0, symbreak: bool = True, jobs: int = 1, cube_bits: int = 5):
     t0 = time.monotonic()
     cnf, vpool, b_var = encode_g2_kcore(m, k=k, symbreak=symbreak)
     t_enc = time.monotonic() - t0
 
     if jobs <= 1 or m < 3:
-        solver = Cadical195(bootstrap_with=cnf.clauses)
-        timer = threading.Timer(timeout_s, solver.interrupt) if timeout_s > 0 else None
+        effective_timeout = timeout_s if timeout_s > 0 else None
         t1 = time.monotonic()
-        if timer:
-            timer.start()
-        res = solver.solve_limited(expect_interrupt=True)
-        if timer:
-            timer.cancel()
+        res, model_list = solve_cadical_with_timeout(cnf.clauses, timeout_s=effective_timeout)
         t_solve = time.monotonic() - t1
 
-        if res is True:
-            model = set(solver.get_model())
+        if res is True and model_list is not None:
+            model = set(model_list)
             M_bits = {(E, s): (b_var(E, s) in model) for E in range(4) for s in range(m)}
             ok, edges, active = verify_model_pure_python(m, k, M_bits)
             if not ok:
                 raise AssertionError(f"SAT model at m={m}, k={k} FAILED independent verifier!")
-            solver.delete()
             return "SAT", t_enc, t_solve, len(cnf.clauses), vpool.top, (M_bits, edges, active)
-        solver.delete()
         if res is False:
             return "UNSAT", t_enc, t_solve, len(cnf.clauses), vpool.top, None
         return "TIMEOUT", t_enc, t_solve, len(cnf.clauses), vpool.top, None
@@ -395,12 +360,37 @@ def solve_instance(m: int, k: int = 4, timeout_s: float = 45.0, symbreak: bool =
     deadline = t1 + timeout_s if timeout_s > 0 else (t1 + 3600.0)
     sat_model = None
     any_timeout = False
-    ctx = mp.get_context("fork")
-    with ctx.Pool(processes=jobs, initializer=_init_cube_worker, initargs=(cnf.clauses, deadline)) as pool:
-        for status, model in pool.imap_unordered(_solve_cube, cubes):
-            if status == "SAT":
+    sat_event = threading.Event()
+
+    def _solve_cube(assumps: list[int]):
+        if sat_event.is_set():
+            return "CANCELLED", None
+        rem = deadline - time.monotonic()
+        if rem <= 0.05:
+            return "TIMEOUT", None
+        res, model_list = solve_cadical_with_timeout(
+            cnf.clauses,
+            assumptions=assumps,
+            timeout_s=rem,
+            cancel_event=sat_event,
+        )
+        if res is True and model_list is not None:
+            return "SAT", set(model_list)
+        if res is False:
+            return "UNSAT", None
+        if sat_event.is_set():
+            return "CANCELLED", None
+        return "TIMEOUT", None
+
+    with ThreadPoolExecutor(max_workers=jobs) as ex:
+        futs = [ex.submit(_solve_cube, cube) for cube in cubes]
+        for fut in as_completed(futs):
+            status, model = fut.result()
+            if status == "SAT" and sat_model is None:
                 sat_model = model
-                pool.terminate()
+                sat_event.set()
+                for pending in futs:
+                    pending.cancel()
                 break
             elif status == "TIMEOUT":
                 any_timeout = True

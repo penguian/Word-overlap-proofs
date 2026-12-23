@@ -3,7 +3,7 @@ title: "Word-overlap-proofs: Lean 4 Core Proof of Pair-Correlation Alphabet Satu
 message: "If you use this Lean 4 formalization or accompanying scripts, please cite it using the metadata from this file."
 type: software
 version: "0.1.0"
-date-released: "2026-12-08"
+date-released: "2026-12-23"
 license: MIT
 repository-code: "https://github.com/penguian/Word-overlap-proofs"
 authors:
@@ -20,4 +20,4 @@ keywords:
   - OEIS A152139
   - OEIS A152959
 abstract: >-
-  Machine-checked, zero-dependency Lean 4.36.0 core proof that the 2-edge subgraph G_2(M) of any realizable 2x2 pair correlation matrix is 3-degenerate (g2_three_degenerate) and that pair-correlation classes saturate at alphabet size q = 4 for every word length (pair_saturation_q4).
+  Machine-checked, zero-dependency Lean 4.36.0 core proof that the forced conflict graph G_2(M) of any realizable 2x2 pair correlation matrix is 3-degenerate (g2_three_degenerate) and that pair-correlation classes saturate at alphabet size q = 4 for every word length (pair_saturation_q4).

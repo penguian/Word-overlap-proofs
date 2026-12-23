@@ -2,40 +2,39 @@
 """
 Stage 7 SAT exploration for Square Regime 2 (`m >= 2*d* + 3`, `d* >= 1`) and `2H_single`:
 
-  - Suite 1: Direct validation of Lean's `SquareRegime2BoundAt m dstar` (`q = 4, 5, 6`,
-             `m = 5..10`, `block_k = 4`, `HasMinStarDist2 + StarConn + Reach2(c0..c3) +
+  - Suite 1: Direct validation of Lean's `EqLenBlockedBoundAt m dstar` (`q = 4, 5, 6`,
+             `m = 5..10`, `block_k = 4`, `HasMinTargetDist + TargetConn + ShellReach2(c0..c3) +
              ColorConn(c >= 4)`).
   - Suite 2: `2H_single` (`|S| = 1`, unique `*` at `X[d*]`):
-      * 2a: Pure `UVZ` test (`X = U * V`, `Y = V Z`, NO `Reach2` at all, `block_k = 4`
+      * 2a: Pure `UVZ` test (`X = U * V`, `Y = V Z`, NO `ShellReach2` at all, `block_k = 4`
             for `m = 5..14` at `q = 4`, `q = 5` with `ColorConn(4)`, and raw `q = 5`).
       * 2b: Representative `block_k = 3` witnesses for `m = 5..9`.
-  - Suite 3: Square Regime 2 quadrant ceilings under `SquareRegime2BoundAt` (`q = 4`,
+  - Suite 3: Equal-length Regime 2 quadrant ceilings under `EqLenBlockedBoundAt` (`q = 4`,
              `m = 5..11`): `XX >= 3`, `XX + YY >= 3`, `XY + YX >= 3`, `2H_single + XX >= 2`,
              and `F_cross_only` (`F cap {XX, YY} = empty`, `block_k = 3`).
   - Suite 4: `F`-structure & `ColorConn` necessity diagnostics (`m = 5..10`):
-      * Can `F = empty` with `block_k = 3` in `SquareRegime2BoundAt` (`q = 4, 5`)?
+      * Can `F = empty` with `block_k = 3` in `EqLenBlockedBoundAt` (`q = 4, 5`)?
       * Witnesses for `|S| >= 2` with `F cap {XX, YY} = empty` and `block_k = 3`.
-      * Relaxing `ColorConn(4)` (`q = 5`, `block_k = 4`, `Reach2` only on `{0..3}`) on `m = 5..8`.
+      * Relaxing `ColorConn(4)` (`q = 5`, `block_k = 4`, `ShellReach2` only on `{0..3}`) on `m = 5..8`.
 """
 
 from __future__ import annotations
 
-from concurrent.futures import ProcessPoolExecutor, as_completed
-import threading
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import time
 from pysat.card import CardEnc, EncType
 from pysat.formula import CNF, IDPool
-from pysat.solvers import Cadical195
 
-from stage4_rect_sat_probes import rect_aligned_slots, rect_slot_dist_own, rect_width
+from sat_timeout import solve_cadical_with_timeout
+from stage4_unequal_len_sat_probes import unequal_aligned_pos, unequal_pos_dist_own, unequal_width
 
 
-def square_shifts(include_xy0_for_fm: bool = True) -> None:
+def eq_len_shifts(include_xy0_for_fm: bool = True) -> None:
     raise NotImplementedError
 
 
-def get_square_shifts(m: int, for_fm: bool) -> list[tuple[int, int]]:
-    """Shifts `(E, s)` for square `m x m` (`0=XX, 1=XY, 2=YX, 3=YY`).
+def get_eq_len_shifts(m: int, for_fm: bool) -> list[tuple[int, int]]:
+    """Shifts `(E, s)` for equal-length `m x m` (`0=XX, 1=XY, 2=YX, 3=YY`).
     Excludes `XX(0), YY(0), YX(0)`. Excludes `XY(0)` when `for_fm=True`."""
     shifts: list[tuple[int, int]] = []
     if not for_fm:
@@ -49,11 +48,11 @@ def get_square_shifts(m: int, for_fm: bool) -> list[tuple[int, int]]:
 
 
 def get_shift_pairs(m: int, E: int, s: int) -> list[tuple[int, int]]:
-    w = rect_width(E, s, m, m)
-    return [rect_aligned_slots(E, s, j, m, m) for j in range(w)]
+    w = unequal_width(E, s, m, m)
+    return [unequal_aligned_pos(E, s, j, m, m) for j in range(w)]
 
 
-def verify_square_model(
+def verify_eq_len_model(
     m: int,
     dstar: int,
     q: int,
@@ -67,20 +66,20 @@ def verify_square_model(
     require_uvz: bool = False,
 ) -> tuple[str, dict]:
     N = 2 * m
-    STAR = q
+    TARGET = q
     SYMS = "0123456789"[:q] + "*"
     ename = ("XX", "XY", "YX", "YY")
 
-    stars = [u for u in range(N) if vals[u] == STAR]
-    assert stars, "No STAR slot!"
-    actual_dstar = min(rect_slot_dist_own(u, m, m) for u in stars)
+    stars = [u for u in range(N) if vals[u] == TARGET]
+    assert stars, "No TARGET position!"
+    actual_dstar = min(unequal_pos_dist_own(u, m, m) for u in stars)
     assert actual_dstar == dstar, f"d* mismatch: got {actual_dstar}, expected {dstar}"
     if single_star:
         assert len(stars) == 1 and stars[0] == dstar, f"Expected single star at {dstar}, got {stars}"
 
     fm_shifts: list[str] = []
     adj: dict[int, set[int]] = {u: set() for u in range(N)}
-    for E, s in get_square_shifts(m, for_fm=True):
+    for E, s in get_eq_len_shifts(m, for_fm=True):
         pairs = get_shift_pairs(m, E, s)
         if all(vals[u] == vals[v] for u, v in pairs):
             fm_shifts.append(f"{ename[E]}({s})")
@@ -98,7 +97,7 @@ def verify_square_model(
         while st:
             cur = st.pop()
             for nb in adj[cur]:
-                if vals[nb] == STAR and nb not in seen_s:
+                if vals[nb] == TARGET and nb not in seen_s:
                     seen_s.add(nb)
                     st.append(nb)
         assert len(seen_s) == len(stars), f"Stars disconnected in G_F: {seen_s} vs {stars}"
@@ -117,7 +116,7 @@ def verify_square_model(
             assert len(seen_c) == len(cs), f"Color {c} disconnected in G_F: {seen_c} vs {cs}"
 
     if require_reach2_cols:
-        shell = {u for u in range(N) if rect_slot_dist_own(u, m, m) <= dstar}
+        shell = {u for u in range(N) if unequal_pos_dist_own(u, m, m) <= dstar}
         vis = set(shell)
         st = list(shell)
         while st:
@@ -128,19 +127,19 @@ def verify_square_model(
                     st.append(nb)
         for u in range(N):
             if vals[u] in require_reach2_cols:
-                assert u in vis, f"Slot u={u} (col={vals[u]}) cannot reach shell d*={dstar}!"
+                assert u in vis, f"Position u={u} (col={vals[u]}) cannot reach shell d*={dstar}!"
 
     blk_by_E: dict[int, set[int]] = {E: set() for E in range(4)}
     blk_hits: dict[int, list[str]] = {}
     for c in range(q):
         hits = []
-        for E, s in get_square_shifts(m, for_fm=False):
+        for E, s in get_eq_len_shifts(m, for_fm=False):
             pairs = get_shift_pairs(m, E, s)
             ok = True
             has_sc = False
             for u, v in pairs:
                 au, av = vals[u], vals[v]
-                if (au == STAR and av == c) or (av == STAR and au == c):
+                if (au == TARGET and av == c) or (av == TARGET and au == c):
                     has_sc = True
                 elif au != av:
                     ok = False
@@ -166,7 +165,7 @@ def verify_square_model(
     return desc, info
 
 
-def encode_square_base(
+def encode_eq_len_base(
     m: int,
     dstar: int,
     q: int,
@@ -178,7 +177,7 @@ def encode_square_base(
     color_conn_cols: set[int] = frozenset(),
 ) -> dict:
     N = 2 * m
-    STAR = q
+    TARGET = q
     vp = IDPool()
     cnf = CNF()
 
@@ -189,25 +188,25 @@ def encode_square_base(
             for b in range(a + 1, q + 1):
                 cnf.append([-x[u][a], -x[u][b]])
 
-    # Exact HasMinStarDist2
+    # Exact HasMinTargetDist
     if single_star:
-        cnf.append([x[dstar][STAR]])
+        cnf.append([x[dstar][TARGET]])
         for u in range(N):
             if u != dstar:
-                cnf.append([-x[u][STAR]])
+                cnf.append([-x[u][TARGET]])
     else:
-        dstar_slots = []
+        dstar_pos = []
         for u in range(N):
-            sd = rect_slot_dist_own(u, m, m)
+            sd = unequal_pos_dist_own(u, m, m)
             if sd < dstar:
-                cnf.append([-x[u][STAR]])
+                cnf.append([-x[u][TARGET]])
             elif sd == dstar:
-                dstar_slots.append(x[u][STAR])
-        assert dstar_slots
-        cnf.append(dstar_slots)
+                dstar_pos.append(x[u][TARGET])
+        assert dstar_pos
+        cnf.append(dstar_pos)
 
     # Pair equality variables eq[u][v] (only needed for pairs aligned by some fm-shift)
-    fm_shifts = get_square_shifts(m, for_fm=True)
+    fm_shifts = get_eq_len_shifts(m, for_fm=True)
     pair_to_shifts: dict[tuple[int, int], list[tuple[int, int]]] = {}
     for E, s in fm_shifts:
         for u, v in get_shift_pairs(m, E, s):
@@ -285,14 +284,14 @@ def encode_square_base(
             cnf.append([-pred_vars[u], reach[T][u]])
 
     if require_star_conn and not single_star:
-        add_component_conn("star", [x[u][STAR] for u in range(N)])
+        add_component_conn("star", [x[u][TARGET] for u in range(N)])
 
     for c in sorted(color_conn_cols):
         add_component_conn(f"col{c}", [x[u][c] for u in range(N)])
 
     if reach2_cols:
         T = N - 1
-        shell = [rect_slot_dist_own(u, m, m) <= dstar for u in range(N)]
+        shell = [unequal_pos_dist_own(u, m, m) <= dstar for u in range(N)]
         vis = [[vp.id(("vis", t, u)) for u in range(N)] for t in range(T + 1)]
         for u in range(N):
             if shell[u]:
@@ -321,7 +320,7 @@ def encode_square_base(
 
     # Blocking shift variables blk[(E, s, c)] for E in 0..3, c in 0..q-1
     blk: dict[tuple[int, int, int], int] = {}
-    all_shifts = get_square_shifts(m, for_fm=False)
+    all_shifts = get_eq_len_shifts(m, for_fm=False)
     for c in range(q):
         for E, s in all_shifts:
             bv = vp.id(("blk", E, s, c))
@@ -337,20 +336,20 @@ def encode_square_base(
                     vp.id(("bokcase", E, s, c, idx, tag)) for tag in range(q + 3)
                 ])
                 # Cleaner direct encoding via x[u], x[v]:
-                # Exact disallowed pairs when bv is true: (u != v) unless {u, v} == {STAR, c}
+                # Exact disallowed pairs when bv is true: (u != v) unless {u, v} == {TARGET, c}
                 for a in range(q + 1):
                     for b in range(q + 1):
-                        if a != b and not ((a == STAR and b == c) or (a == c and b == STAR)):
+                        if a != b and not ((a == TARGET and b == c) or (a == c and b == TARGET)):
                             cnf.append([-bv, -x[u][a], -x[v][b]])
                 sc = vp.id(("bsc", E, s, c, idx))
                 sc1 = vp.id(("bsc1", E, s, c, idx))
                 sc2 = vp.id(("bsc2", E, s, c, idx))
-                cnf.append([-sc1, x[u][STAR]])
+                cnf.append([-sc1, x[u][TARGET]])
                 cnf.append([-sc1, x[v][c]])
-                cnf.append([-x[u][STAR], -x[v][c], sc1])
+                cnf.append([-x[u][TARGET], -x[v][c], sc1])
                 cnf.append([-sc2, x[u][c]])
-                cnf.append([-sc2, x[v][STAR]])
-                cnf.append([-x[u][c], -x[v][STAR], sc2])
+                cnf.append([-sc2, x[v][TARGET]])
+                cnf.append([-x[u][c], -x[v][TARGET], sc2])
                 cnf.append([-sc, sc1, sc2])
                 cnf.append([-sc1, sc])
                 cnf.append([-sc2, sc])
@@ -365,7 +364,7 @@ def encode_square_base(
     return {}
 
 
-def build_square_cnf(
+def build_eq_len_cnf(
     m: int,
     dstar: int,
     q: int,
@@ -377,7 +376,7 @@ def build_square_cnf(
     color_conn_cols: set[int] = frozenset(),
 ) -> dict:
     N = 2 * m
-    STAR = q
+    TARGET = q
     vp = IDPool()
     cnf = CNF()
 
@@ -389,22 +388,22 @@ def build_square_cnf(
                 cnf.append([-x[u][a], -x[u][b]])
 
     if single_star:
-        cnf.append([x[dstar][STAR]])
+        cnf.append([x[dstar][TARGET]])
         for u in range(N):
             if u != dstar:
-                cnf.append([-x[u][STAR]])
+                cnf.append([-x[u][TARGET]])
     else:
-        dstar_slots = []
+        dstar_pos = []
         for u in range(N):
-            sd = rect_slot_dist_own(u, m, m)
+            sd = unequal_pos_dist_own(u, m, m)
             if sd < dstar:
-                cnf.append([-x[u][STAR]])
+                cnf.append([-x[u][TARGET]])
             elif sd == dstar:
-                dstar_slots.append(x[u][STAR])
-        assert dstar_slots
-        cnf.append(dstar_slots)
+                dstar_pos.append(x[u][TARGET])
+        assert dstar_pos
+        cnf.append(dstar_pos)
 
-    fm_shifts = get_square_shifts(m, for_fm=True)
+    fm_shifts = get_eq_len_shifts(m, for_fm=True)
     pair_to_shifts: dict[tuple[int, int], list[tuple[int, int]]] = {}
     for E, s in fm_shifts:
         for u, v in get_shift_pairs(m, E, s):
@@ -482,14 +481,14 @@ def build_square_cnf(
             cnf.append([-pred_vars[u], reach[T][u]])
 
     if require_star_conn and not single_star:
-        add_component_conn("star", [x[u][STAR] for u in range(N)])
+        add_component_conn("star", [x[u][TARGET] for u in range(N)])
 
     for c in sorted(color_conn_cols):
         add_component_conn(f"col{c}", [x[u][c] for u in range(N)])
 
     if reach2_cols:
         T = N - 1
-        shell = [rect_slot_dist_own(u, m, m) <= dstar for u in range(N)]
+        shell = [unequal_pos_dist_own(u, m, m) <= dstar for u in range(N)]
         vis = [[vp.id(("vis", t, u)) for u in range(N)] for t in range(T + 1)]
         for u in range(N):
             if shell[u]:
@@ -517,7 +516,7 @@ def build_square_cnf(
                     cnf.append([-x[u][c], vis[T][u]])
 
     blk: dict[tuple[int, int, int], int] = {}
-    all_shifts = get_square_shifts(m, for_fm=False)
+    all_shifts = get_eq_len_shifts(m, for_fm=False)
     for c in range(q):
         for E, s in all_shifts:
             bv = vp.id(("blk", E, s, c))
@@ -527,17 +526,17 @@ def build_square_cnf(
             for idx, (u, v) in enumerate(pairs):
                 for a in range(q + 1):
                     for b in range(q + 1):
-                        if a != b and not ((a == STAR and b == c) or (a == c and b == STAR)):
+                        if a != b and not ((a == TARGET and b == c) or (a == c and b == TARGET)):
                             cnf.append([-bv, -x[u][a], -x[v][b]])
                 sc = vp.id(("bsc", E, s, c, idx))
                 sc1 = vp.id(("bsc1", E, s, c, idx))
                 sc2 = vp.id(("bsc2", E, s, c, idx))
-                cnf.append([-sc1, x[u][STAR]])
+                cnf.append([-sc1, x[u][TARGET]])
                 cnf.append([-sc1, x[v][c]])
-                cnf.append([-x[u][STAR], -x[v][c], sc1])
+                cnf.append([-x[u][TARGET], -x[v][c], sc1])
                 cnf.append([-sc2, x[u][c]])
-                cnf.append([-sc2, x[v][STAR]])
-                cnf.append([-x[u][c], -x[v][STAR], sc2])
+                cnf.append([-sc2, x[v][TARGET]])
+                cnf.append([-x[u][c], -x[v][TARGET], sc2])
                 cnf.append([-sc, sc1, sc2])
                 cnf.append([-sc1, sc])
                 cnf.append([-sc2, sc])
@@ -576,19 +575,13 @@ def build_square_cnf(
 
 def solve_cnf_timed(cnf: CNF, timeout_s: float) -> tuple[str, list[int] | None, float]:
     t0 = time.monotonic()
-    with Cadical195(bootstrap_with=cnf.clauses) as solver:
-        timer = threading.Timer(timeout_s, solver.interrupt)
-        timer.start()
-        try:
-            res = solver.solve_limited(expect_interrupt=True)
-        finally:
-            timer.cancel()
-        dt = time.monotonic() - t0
-        if res is True:
-            return "SAT", solver.get_model(), dt
-        if res is False:
-            return "UNSAT", None, dt
-        return "TIMEOUT", None, dt
+    res, model = solve_cadical_with_timeout(cnf.clauses, timeout_s=timeout_s)
+    dt = time.monotonic() - t0
+    if res is True:
+        return "SAT", model, dt
+    if res is False:
+        return "UNSAT", None, dt
+    return "TIMEOUT", None, dt
 
 
 def extract_vals(model: list[int], x: list[list[int]], q: int) -> list[int]:
@@ -616,7 +609,7 @@ def run_task(task: tuple) -> dict:
         query_kind,
         timeout_s,
     ) = task
-    base = build_square_cnf(
+    base = build_eq_len_cnf(
         m,
         dstar,
         q,
@@ -680,8 +673,8 @@ def run_task(task: tuple) -> dict:
         for (E, s), fv in fm.items():
             if E in (0, 3):
                 cnf.append([-fv])
-        STAR = q
-        cnf.extend(CardEnc.atleast([base["x"][u][STAR] for u in range(2 * m)], 2, vpool=vp, encoding=EncType.seqcounter).clauses)
+        TARGET = q
+        cnf.extend(CardEnc.atleast([base["x"][u][TARGET] for u in range(2 * m)], 2, vpool=vp, encoding=EncType.seqcounter).clauses)
     else:
         raise ValueError(query_kind)
 
@@ -689,7 +682,7 @@ def run_task(task: tuple) -> dict:
     desc = ""
     if status == "SAT":
         vals = extract_vals(model, base["x"], q)
-        desc, _ = verify_square_model(
+        desc, _ = verify_eq_len_model(
             m,
             dstar,
             q,
@@ -717,7 +710,7 @@ def main() -> None:
     t_all = time.monotonic()
     tasks = []
 
-    # Suite 1: Direct validation of SquareRegime2BoundAt m dstar
+    # Suite 1: Direct validation of EqLenBlockedBoundAt m dstar
     for m in range(5, 11):
         for dstar in range(1, m):
             if 2 * dstar + 3 > m:
@@ -726,7 +719,7 @@ def main() -> None:
             for q in qs:
                 cc = frozenset(range(4, q))
                 tasks.append((
-                    "Suite1_SquareRegime2BoundAt",
+                    "Suite1_EqLenBlockedBoundAt",
                     f"q={q}",
                     m,
                     dstar,
@@ -740,7 +733,7 @@ def main() -> None:
                     45.0,
                 ))
 
-    # Suite 2a: 2H_single UVZ (X = U*V, Y = VZ, no Reach2)
+    # Suite 2a: 2H_single UVZ (X = U*V, Y = VZ, no ShellReach2)
     for m in range(5, 15):
         for dstar in range(1, m):
             if 2 * dstar + 3 > m:
@@ -781,7 +774,7 @@ def main() -> None:
 
     print(f"Dispatching {len(tasks)} Stage 7 SAT tasks...", flush=True)
     results = []
-    with ProcessPoolExecutor(max_workers=8) as ex:
+    with ThreadPoolExecutor(max_workers=8) as ex:
         futs = [ex.submit(run_task, t) for t in tasks]
         for fut in as_completed(futs):
             results.append(fut.result())

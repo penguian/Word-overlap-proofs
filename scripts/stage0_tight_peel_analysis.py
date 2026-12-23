@@ -16,7 +16,7 @@ from pysat.solvers import Cadical195
 
 from stage0a_g2_sat import (
     add_min_deg_guard,
-    aligned_slots,
+    aligned_pos,
     analyze_matrix_pure_python,
     encode_g2_base,
 )
@@ -55,14 +55,14 @@ def encode_tight_peel(m: int, mode: str):
     elif mode == "M3_tight":
         ge_size = add_comp_size_vars(base)
         rep = base["rep"]
-        bdry_slots = sorted({0, m - 1, m, 2 * m - 1})
+        bdry_pos = sorted({0, m - 1, m, 2 * m - 1})
 
         def is_bdry(r: int) -> int:
             return vpool.id(("bdry", r))
 
         for r in range(N):
             br = is_bdry(r)
-            bs = [rep(u, r) for u in bdry_slots if u >= r]
+            bs = [rep(u, r) for u in bdry_pos if u >= r]
             for bu in bs:
                 cnf.append([-bu, br])
             cnf.append([-br] + bs)
@@ -138,7 +138,7 @@ def inspect_witness(m: int, mode: str, M_bits: dict[tuple[int, int], bool]):
             if not M_bits[(E, s)]:
                 dis = set()
                 for j in range(m - s):
-                    u, v = aligned_slots(E, s, j, m)
+                    u, v = aligned_pos(E, s, j, m)
                     cu, cv = comps[u], comps[v]
                     if cu != cv:
                         dis.add((min(cu, cv), max(cu, cv)))
