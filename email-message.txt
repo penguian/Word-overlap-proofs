@@ -1,0 +1,27 @@
+To: rivals@lirmm.fr, pengfei.wang@lirmm.fr, dgabric@uoguelph.ca
+Subject: Machine-checked proof of q = 4 alphabet saturation for 2x2 word pair-correlation matrices (OEIS A152139)
+
+Dear Eric, Pengfei, and Daniel,
+
+I recently read Eric and Pengfei's paper "Counting overlapping pairs of words" (arXiv:2405.09393 / LNCS 2026) addressing the open questions from Daniel's 2022 IEEE TIT paper "Mutual borders and overlaps", and I thought a related result I have just completed might be of interest to all three of you.
+
+While the sets of realizable single-word autocorrelations (Guibas and Odlyzko, 1981) and one-way pair correlations c(u, v) (as studied in arXiv:2405.09393) are already alphabet-independent for all alphabet sizes q >= 2, the picture changes when one considers the full 2x2 correlation matrix (c(u, u), c(u, v), c(v, u), c(v, v)) of a pair of distinct words of length m. That joint matrix arises in variance calculations for missing-word and overlapping-word counts (building on Rahmann and Rivals, 2003, and my own 2008/2009 work on empirical RNG tests and OEIS sequences A152139 and A152959). Unlike the one-way case, q = 2 and q = 3 do not suffice; in 2008 I conjectured that the number of realizable pair-correlation classes saturates at q = 4, i.e. b(m, q) = b(m, 4) for all q > 4 and m >= 1.
+
+I have now proved this conjecture and verified it end to end in Lean 4:
+
+  https://github.com/penguian/Word-overlap-proofs
+
+Specifically, the repository proves two main theorems:
+1. g2_three_degenerate: for every finite alphabet size q, every length m >= 1, and every q-realizable 2x2 pair-correlation matrix M, the forced conflict graph G_2(M) on equality components is 3-degenerate.
+2. pair_saturation_q4: every realizable 2x2 pair-correlation matrix over any finite alphabet [q] is already realizable over [4], giving b(m, q) = b(m, 4) for all q > 4 and m >= 1.
+
+The formalization spans 31 files (21,452 lines) and compiles in Lean v4.36.0 core with zero Mathlib or external dependencies, zero sorry placeholders, zero custom axioms, zero compiler warnings, and a 541-line specification base. The repository also includes a 15-page working draft (paper/word_overlap_pair_saturation.tex), an architectural walkthrough (docs/CODEBASE_WALKTHROUGH.md), a unified terminology guide (docs/TERMINOLOGY.md), and the exploratory Python/SAT/C scripts used during discovery (unused by the Lean kernel).
+
+I would very much welcome any comments, pointers to related work I may have missed, or suggestions on the working draft before I prepare it for arXiv and journal submission.
+
+Best regards,
+Paul Leopardi
+
+Adjunct Lecturer, School of Mathematics and Statistics, UNSW Sydney
+Senior Research Software Engineer, ACCESS-NRI, The Australian National University
+https://sites.google.com/site/paulleopardi/
