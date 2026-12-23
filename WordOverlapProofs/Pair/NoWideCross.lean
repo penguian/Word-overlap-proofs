@@ -26,7 +26,7 @@ section SplitShell
 variable {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
 
 /-- Split-word shell invariant (when `*` lies purely inside `X`, with both `X` and `Y`
-    `?`-free and internally visible). -/
+    `?`-free and shell-reachable). -/
 private structure SplitShellInv (X : MaskedWord mX q) (Y : MaskedWord mY q)
     (dstar : Nat) (D : Distinct4 q) : Prop where
   minX : HasMinTargetDist1 X dstar
@@ -103,7 +103,7 @@ private theorem isolated_pos_unique_Y {D : Distinct4 q} (hinv : SplitShellInv X 
 
 /-! ### Part 2: Contraction of `SplitShellInv` and `Blocks` Under `X → B_X` and `Y → B_Y` -/
 
-private theorem contractX_splitVisInv {p₀ : Nat} {D : Distinct4 q}
+private theorem contractX_splitShellInv {p₀ : Nat} {D : Distinct4 q}
     (hinv : SplitShellInv X Y dstar D)
     (hp₀_pos : 0 < p₀) (hp₀_lt : p₀ < mX) (hp₀ : SelfOverlap X p₀)
     (hmin_p : ∀ p, 0 < p → p < mX → SelfOverlap X p → p₀ ≤ p)
@@ -186,7 +186,7 @@ private theorem contractX_blocks {p₀ : Nat} {D : Distinct4 q} {c : Fin q}
     · exact huniq.1 hst
     · exact absurd hst (hinv.noStarY y₀)
 
-private theorem contractY_splitVisInv {pY : Nat} {D : Distinct4 q}
+private theorem contractY_splitShellInv {pY : Nat} {D : Distinct4 q}
     (hinv : SplitShellInv X Y dstar D)
     (hpY_pos : 0 < pY) (hpY_lt : pY < mY) (hpY : SelfOverlap Y pY)
     (hmin_p : ∀ p, 0 < p → p < mY → SelfOverlap Y p → pY ≤ p)
@@ -230,7 +230,7 @@ private theorem contractY_blocks {pY : Nat} {D : Distinct4 q} {c : Fin q}
 
 /-! ### Part 4: Isolated Interior Base Cases and Strong-Induction `split_shell_at_most_three` -/
 
-private theorem split_vis_isolated_X_fwd {D : Distinct4 q}
+private theorem split_shell_isolated_X_fwd {D : Distinct4 q}
     (hd1 : 1 ≤ dstar) (hmX : 2 * dstar + 3 ≤ mX)
     (hminX : HasMinTargetDist1 X dstar)
     (hnoStarY : ∀ j : Fin mY, Y j ≠ .target)
@@ -297,7 +297,7 @@ private theorem split_vis_isolated_X_fwd {D : Distinct4 q}
   · exact D.h01 (crossBlocks_same_eq_col h0C h1C)
   · exact D.h01 (crossBlocks_same_eq_col h0C h1C)
 
-private theorem split_vis_isolated_X {D : Distinct4 q}
+private theorem split_shell_isolated_X {D : Distinct4 q}
     (hinv : SplitShellInv X Y dstar D)
     (hd1 : 1 ≤ dstar) (hmX : 2 * dstar + 3 ≤ mX)
     (hnoF : ¬ ∃ p, 0 < p ∧ p < mX - dstar - 1 ∧ SelfOverlap X p)
@@ -323,11 +323,11 @@ private theorem split_vis_isolated_X {D : Distinct4 q}
   rcases hcases with hiL | hiR
   · have huniq := isolated_pos_unique_X hinv (i := ⟨dstar + 1, by omega⟩)
       (by dsimp [posDist]; omega) (fun p hp0 hfm => by have := hdeg_all p hp0 hfm; dsimp; omega)
-    exact split_vis_isolated_X_fwd hd1 hmX hinv.minX hinv.noStarY
+    exact split_shell_isolated_X_fwd hd1 hmX hinv.minX hinv.noStarY
       (fun i hi => (hstar_uniq i hi).trans (Fin.ext hiL)) huniq hb
   · have huniq_raw := isolated_pos_unique_X hinv (i := ⟨mX - 1 - (dstar + 1), by omega⟩)
       (by dsimp [posDist]; omega) (fun p hp0 hfm => by have := hdeg_all p hp0 hfm; dsimp; omega)
-    exact split_vis_isolated_X_fwd hd1 hmX hinv.minX.rev (fun j hj => hinv.noStarY _ hj)
+    exact split_shell_isolated_X_fwd hd1 hmX hinv.minX.rev (fun j hj => hinv.noStarY _ hj)
       (fun i hi => by
         have hv := congrArg Fin.val (hstar_uniq ⟨mX - 1 - i.val, by omega⟩ hi)
         exact Fin.ext (by dsimp at hv ⊢; omega))
@@ -364,7 +364,7 @@ private theorem shortShell_X_single_star
       have hd3 := hmin.2 ⟨i₁.val + 1, by omega⟩ hfmR.symm; dsimp [posDist] at hd3; omega
   exact (sameSymPath_ne_of_deg0 hdeg (hconn i₁ i₂ hi₁ hi₂)).symm
 
-private theorem split_vis_isolated_Y {D : Distinct4 q}
+private theorem split_shell_isolated_Y {D : Distinct4 q}
     (hinv : SplitShellInv X Y dstar D)
     (hd1 : 1 ≤ dstar) (hmX : mX ≤ 2 * dstar + 2) (hmY : 2 * dstar + 3 ≤ mY)
     (hnoF : ¬ ∃ p, 0 < p ∧ p < mY - dstar - 1 ∧ SelfOverlap Y p)
@@ -420,7 +420,7 @@ private theorem split_vis_isolated_Y {D : Distinct4 q}
     ⟨hblk_to_Yq (Or.inl rfl) hb.hb0, hblk_to_Yq (Or.inr (Or.inl rfl)) hb.hb1,
      hblk_to_Yq (Or.inr (Or.inr (Or.inl rfl))) hb.hb2, hblk_to_Yq (Or.inr (Or.inr (Or.inr rfl))) hb.hb3⟩
 
-private theorem split_vis_at_most_three_aux :
+private theorem split_shell_at_most_three_aux :
     ∀ (n mX mY q dstar : Nat) (X : MaskedWord mX q) (Y : MaskedWord mY q) {D : Distinct4 q},
       mX + mY ≤ n → 1 ≤ dstar → SplitShellInv X Y dstar D →
       Blocked4 X Y D → False := by
@@ -435,7 +435,7 @@ private theorem split_vis_at_most_three_aux :
            fun u hu => match u with
              | .inl i => hinv.minX.2 i hu
              | .inr j => absurd hu (hinv.noStarY j)⟩
-        have hvis : ∀ u : PairPos mX mY, pairAt X Y u ≠ .hole → ShellReach2 X Y dstar u :=
+        have hreach2 : ∀ u : PairPos mX mY, pairAt X Y u ≠ .hole → ShellReach2 X Y dstar u :=
           fun u hnq => ShellReach2.shell u hnq (by cases u <;> (dsimp [pairPosDist, posDist]; omega))
         have hsconn : ∀ u v : PairPos mX mY, pairAt X Y u = .target → pairAt X Y v = .target →
             TargetConn X Y u v := fun u v hu hv =>
@@ -443,7 +443,7 @@ private theorem split_vis_at_most_three_aux :
           | .inl i₁, .inl i₂ => targetConn1_to_targetConn Y (hinv.starConnX i₁ i₂ hu hv)
           | .inl _, .inr j => absurd hv (hinv.noStarY j)
           | .inr j, _ => absurd hu (hinv.noStarY j)
-        exact two_word_shortShell_at_most_three hmin2 hmX_le hmY_le hvis hsconn hb
+        exact two_word_shortShell_at_most_three hmin2 hmX_le hmY_le hreach2 hsconn hb
       · by_cases hexY : ∃ p, 0 < p ∧ p < mY - dstar - 1 ∧ SelfOverlap Y p
         · rcases selfOverlap_min_exists (let ⟨p, h1, h2, h3⟩ := hexY; ⟨p, h1, by omega, h3⟩) with
             ⟨pY, hpY_pos, hpY_lt, hpY, hmin_p⟩
@@ -452,12 +452,12 @@ private theorem split_vis_at_most_three_aux :
           have hmdY : dstar + 2 ≤ mY - pY := by omega
           have hpdY : pY ≤ mY - dstar - 2 := by omega
           exact ih (mX + (mY - pY)) (by omega) mX (mY - pY) q dstar X _ (by omega) hd1
-            (contractY_splitVisInv hinv hpY_pos hpY_lt hpY hmin_p hmdY)
+            (contractY_splitShellInv hinv hpY_pos hpY_lt hpY hmin_p hmdY)
             ⟨contractY_blocks hinv (Or.inl rfl) hpY_pos hpY_lt hpY hmin_p hmdY hpdY hb.hb0,
              contractY_blocks hinv (Or.inr (Or.inl rfl)) hpY_pos hpY_lt hpY hmin_p hmdY hpdY hb.hb1,
              contractY_blocks hinv (Or.inr (Or.inr (Or.inl rfl))) hpY_pos hpY_lt hpY hmin_p hmdY hpdY hb.hb2,
              contractY_blocks hinv (Or.inr (Or.inr (Or.inr rfl))) hpY_pos hpY_lt hpY hmin_p hmdY hpdY hb.hb3⟩
-        · exact split_vis_isolated_Y hinv hd1 hmX_le (by omega) hexY hb
+        · exact split_shell_isolated_Y hinv hd1 hmX_le (by omega) hexY hb
     · by_cases hexX : ∃ p, 0 < p ∧ p < mX - dstar - 1 ∧ SelfOverlap X p
       · rcases selfOverlap_min_exists (let ⟨p, h1, h2, h3⟩ := hexX; ⟨p, h1, by omega, h3⟩) with
           ⟨p₀, hp₀_pos, hp₀_lt, hp₀, hmin_p⟩
@@ -467,19 +467,19 @@ private theorem split_vis_at_most_three_aux :
         have hmdX' : dstar + 2 ≤ mX - p₀ := by omega
         have hpdX : p₀ ≤ mX - dstar - 2 := by omega
         exact ih ((mX - p₀) + mY) (by omega) (mX - p₀) mY q dstar _ Y (by omega) hd1
-          (contractX_splitVisInv hinv hp₀_pos hp₀_lt hp₀ hmin_p hmdX hpdX)
+          (contractX_splitShellInv hinv hp₀_pos hp₀_lt hp₀ hmin_p hmdX hpdX)
           ⟨contractX_blocks hinv (Or.inl rfl) hp₀_pos hp₀_lt hp₀ hmin_p hmdX' hpdX hb.hb0,
            contractX_blocks hinv (Or.inr (Or.inl rfl)) hp₀_pos hp₀_lt hp₀ hmin_p hmdX' hpdX hb.hb1,
            contractX_blocks hinv (Or.inr (Or.inr (Or.inl rfl))) hp₀_pos hp₀_lt hp₀ hmin_p hmdX' hpdX hb.hb2,
            contractX_blocks hinv (Or.inr (Or.inr (Or.inr rfl))) hp₀_pos hp₀_lt hp₀ hmin_p hmdX' hpdX hb.hb3⟩
-      · exact split_vis_isolated_X hinv hd1 (by omega) hexX hb
+      · exact split_shell_isolated_X hinv hd1 (by omega) hexX hb
 
 /-- General split-word shell ceiling for arbitrary `(mX, mY)` and `1 ≤ dstar`. -/
 private theorem split_shell_at_most_three {D : Distinct4 q}
     (hd1 : 1 ≤ dstar)
     (hinv : SplitShellInv X Y dstar D)
     (hb : Blocked4 X Y D) : False :=
-  split_vis_at_most_three_aux (mX + mY) mX mY q dstar X Y (Nat.le_refl _) hd1 hinv hb
+  split_shell_at_most_three_aux (mX + mY) mX mY q dstar X Y (Nat.le_refl _) hd1 hinv hb
 
 end SplitShell
 
@@ -603,7 +603,7 @@ private theorem no_wide_cross_swap {m q dstar : Nat} {X Y : MaskedWord m q}
     ∀ delta : Int, CrossOverlap Y X delta → overlapWidth m m delta ≤ dstar + 1 :=
   fun delta hfc => by rw [← overlapWidth_swap m m delta]; exact hnowide (-delta) hfc.swap
 
-private theorem build_splitVisInv_of_S_in_X {m q dstar : Nat} {X Y : MaskedWord m q}
+private theorem build_splitShellInv_of_S_in_X {m q dstar : Nat} {X Y : MaskedWord m q}
     (hd1 : 1 ≤ dstar) (hmin : HasMinTargetDist X Y dstar)
     (hnoY : ∀ j : Fin m, Y j ≠ .target)
     (hnq : ∀ u : PairPos m m, pairAt X Y u ≠ .hole)
@@ -667,7 +667,7 @@ private theorem no_wide_cross_at_most_three {m q dstar : Nat} {X Y : MaskedWord 
     (hb : Blocked4 X Y D) : False := by
   by_cases hnoY : ∀ j : Fin m, Y j ≠ .target
   · exact split_shell_at_most_three hd1
-      (build_splitVisInv_of_S_in_X hd1 hmin hnoY hnq hsconn hreach hcolconn hnowide) hb
+      (build_splitShellInv_of_S_in_X hd1 hmin hnoY hnq hsconn hreach hcolconn hnowide) hb
   · have hexY : ∃ j₀ : Fin m, Y j₀ = .target := Classical.byContradiction fun hno => hnoY fun j hj => hno ⟨j, hj⟩
     rcases hexY with ⟨j₀, hj₀⟩
     have hnoX : ∀ i : Fin m, X i ≠ .target := fun i hi => by
@@ -675,7 +675,7 @@ private theorem no_wide_cross_at_most_three {m q dstar : Nat} {X Y : MaskedWord 
         ⟨_, heq, _⟩
       cases heq
     exact split_shell_at_most_three hd1
-      (build_splitVisInv_of_S_in_X hd1 hmin.swap hnoX
+      (build_splitShellInv_of_S_in_X hd1 hmin.swap hnoX
         (fun u => by rw [← u.swap_invol, pairAt_swap X Y u.swap]; exact hnq u.swap)
         (fun u v hu hv => by
           have hc := (hsconn u.swap v.swap (by rw [pairAt_swap Y X]; exact hu)

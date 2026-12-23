@@ -59,7 +59,7 @@ private theorem deleteFactor_ne_hole_X (hnq : ∀ u : PairPos mX mY, pairAt X Y 
   | inr j => exact hnq (.inr j)
 
 /-- Left agreement past `cut = d1N` across a matching cross-shift pair `(d1N, d1N + q0)`.
-Only requires `d1N + q0 ≤ mX` so it applies to both embedded (`R2`) and straddling (`R5`) splices. -/
+Only requires `d1N + q0 ≤ mX` so it applies to both embedded and straddling cross-shift excisions. -/
 private theorem deleteFactor_eq_left_of_cross {d1N q0 : Nat} (h : d1N + q0 ≤ mX)
     (hfc1 : CrossOverlap X Y (d1N : Int))
     (hfc2 : CrossOverlap X Y ((d1N + q0 : Nat) : Int))
@@ -167,7 +167,7 @@ private theorem gap_nostar_X {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : Ma
   · exact absurd hcon (by simp)
   · exact hno_fmc_bet d hd1 hd2 hfc
 
-/-! ### General `X`-Splice Transfer Suite (`deleteFactor d1N q0 _ X`, `d1N + q0 ≤ mX`) -/
+/-! ### General `X`-Excision Transfer Suite (`deleteFactor d1N q0 _ X`, `d1N + q0 ≤ mX`) -/
 
 private theorem deleteFactorX_min_new {mX mY q dstar : Nat} {X : MaskedWord mX q} {Y : MaskedWord mY q}
     (hmin : HasMinTargetDist X Y dstar) (hmY : 2 * dstar + 1 ≤ mY)
