@@ -33,7 +33,7 @@ For two words $u$ and $v$, Guibas and Odlyzko [Guibas & Odlyzko 1981b] call the 
 
 Quotienting realizable correlation matrices by word swap $V$ and simultaneous reversal $T$ yields *correlation classes* $[M] = \{M, M^T, M^V, M^{TV}\}$ under the Klein four-group [Leopardi 2008; Leopardi 2009; OEIS A152139; OEIS A152959]. The count $b(m, q)$ reaches *alphabet saturation* at threshold $q^*$ if $b(m, q) = b(m, q^*)$ for all $q \ge q^*$.
 
-When $X$ and $Y$ have possibly unequal lengths $(m_X, m_Y)$, a signed integer shift $\delta \in \mathbb{Z}$ aligns position $i$ of $X$ with position $j$ of $Y$ whenever $i = j + \delta$. Agreement on all overlapping positions defines a *cross-overlap* at shift $\delta$, with *overlap width* $w(\delta) = |\{i \in [m_X]_0 : 0 \le i - \delta < m_Y\}|$. Agreement at a positive shift $p \ge 1$ within a single word defines a *self-overlap*.
+When $X$ and $Y$ have possibly unequal lengths $(m_X, m_Y)$, a signed integer shift $\delta \in \mathbb{Z}$ aligns position $i$ of $X$ with position $j$ of $Y$ whenever $i = j + \delta$. Agreement on all overlapping positions defines a *cross-overlap* at shift $\delta$ (excluding $\delta = 0$ when $m_X = m_Y$), with *overlap width* $w(\delta) = |\{i \in [m_X]_0 : 0 \le i - \delta < m_Y\}|$. Agreement at a positive shift $p \ge 1$ within a single word defines a *self-overlap*.
 
 ### 2.3 Partial Words versus Masked Words
 
@@ -42,7 +42,7 @@ In combinatorics on words, Berstel and Boasson [Berstel & Boasson 1999] introduc
 The Lean 4 type `MaskedWord` (`Fin m → MaskedSym q`, formerly `PWord`) is *not* a Berstel–Boasson partial word. Its symbol alphabet $\mathcal{A}_q = \{*, ?, c_0, \dots, c_{q-1}\}$ contains two distinct special symbols with different matching rules:
 
 1. A *hole* `?` (`MaskedSym.hole`, formerly `Sym.qmark`) marks an uncoloured non-target position that can be filled arbitrarily when projecting a partial colouring.
-2. A *target symbol* `*` (`MaskedSym.target`, formerly `Sym.star`) marks a position belonging to the uncoloured component currently being extended. Under exact self-overlaps and cross-overlaps, `*` matches only `*`. Under a *blocking shift* for colour $c$, `*` also pairs with $c$ and at least one aligned pair must equal $\{*, c\}$.
+2. A *target symbol* `*` (`MaskedSym.target`, formerly `Sym.star`) marks a position belonging to the uncoloured component currently being extended. Under exact self-overlaps and cross-overlaps, `*` matches only `*`. Under a *blocking shift* for colour $c$, every aligned position in the overlap window is hole-free, `*` also pairs with $c$, and at least one aligned pair equals $\{*, c\}$.
 
 Calling `MaskedWord` a partial word would mislead readers familiar with [Berstel & Boasson 1999] and [Blanchet-Sadri 2007]. This standard reserves *partial word* exclusively for the classical hole-compatibility sense. It uses *masked word* for `MaskedWord`, *hole* for `.hole` (`?`), and *target symbol* for `.target` (`*`) across both prose and the Lean 4 library.
 

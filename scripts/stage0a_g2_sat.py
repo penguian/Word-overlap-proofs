@@ -368,11 +368,18 @@ def solve_instance(m: int, k: int = 4, timeout_s: float = 45.0, symbreak: bool =
         rem = deadline - time.monotonic()
         if rem <= 0.05:
             return "TIMEOUT", None
-        res, model_list = solve_cadical_with_timeout(cnf.clauses, assumptions=assumps, timeout_s=rem)
+        res, model_list = solve_cadical_with_timeout(
+            cnf.clauses,
+            assumptions=assumps,
+            timeout_s=rem,
+            cancel_event=sat_event,
+        )
         if res is True and model_list is not None:
             return "SAT", set(model_list)
         if res is False:
             return "UNSAT", None
+        if sat_event.is_set():
+            return "CANCELLED", None
         return "TIMEOUT", None
 
     with ThreadPoolExecutor(max_workers=jobs) as ex:
@@ -382,6 +389,9 @@ def solve_instance(m: int, k: int = 4, timeout_s: float = 45.0, symbreak: bool =
             if status == "SAT" and sat_model is None:
                 sat_model = model
                 sat_event.set()
+                for pending in futs:
+                    pending.cancel()
+                break
             elif status == "TIMEOUT":
                 any_timeout = True
     t_solve = time.monotonic() - t1

@@ -300,9 +300,9 @@ where $*$ is the \emph{target symbol}, $?$ is a \emph{hole}, and $c_0, \dots, c_
     d^* &= \min_{p \in S} \posDist(p), &
     B(d^*) &= \{p : \posDist(p) \le d^*\}.
   \end{align*}
-  \item A \emph{self-overlap} is a period $p \ge 1$ of $X$ or $Y$. A \emph{cross-overlap} is a shift alignment where $X$ and $Y$ agree on all overlapping positions. It is \emph{wide} if its overlap width satisfies $w \ge d^* + 2$. All aligned pairs of these overlaps form undirected \emph{overlap-equivalence edges}.
+  \item A \emph{self-overlap} is a period $p \ge 1$ of $X$ or $Y$. A \emph{cross-overlap} is a shift alignment (excluding shift $0$ when $m_X = m_Y$) where $X$ and $Y$ agree on all overlapping positions. It is \emph{wide} if its overlap width satisfies $w \ge d^* + 2$. All aligned pairs of these overlaps form undirected \emph{overlap-equivalence edges}.
   \item The pair satisfies \emph{target connectivity} if $S$ lies in one connected component of overlap-equivalence edges. A colour $c$ is \emph{colour-connected} if all its positions lie in one connected component using only colour-$c$ vertices. A colour $c$ satisfies \emph{shell reachability} if every position carrying $c$ reaches a non-hole position in $B(d^*)$ along overlap-equivalence edges.
-  \item A self- or cross-shift is a \emph{blocking shift} for colour $c$ if every aligned pair either agrees or equals $\{*, c\}$, and at least one pair equals $\{*, c\}$.
+  \item A self- or cross-shift is a \emph{blocking shift} for colour $c$ if every aligned position in its overlap window is hole-free, every aligned pair either agrees or equals $\{*, c\}$, and at least one pair equals $\{*, c\}$.
   \item A pair is \emph{one-sided} if $S_X = \emptyset$ or $S_Y = \emptyset$, and \emph{two-sided} otherwise. Two-sided pairs split into \emph{multi-target} ($|S| \ge 3$) and \emph{single-target-per-word} ($1{+}1$, where $|S_X| = |S_Y| = 1$).
 \end{enumerate}
 \end{definition}
@@ -648,7 +648,7 @@ Term & Meaning \\
 \endfoot
 Arbitrary-length word pair & Pair $(X, Y)$ of masked words with lengths $m_X, m_Y \ge 2d^* + 1$ and $m_X = m_Y \implies X \neq Y$ (\id{TwoSidedInv}). \\
 Autocorrelation vector & Binary vector $\ac(w)$ marking self-overlap shifts of $w$ (\id{autocorrOf}). \\
-Blocking shift & Self- or cross-shift agreeing except on pairs $\{*, c\}$, with at least one $\{*, c\}$ (\id{Blocks}). \\
+Blocking shift & Hole-free self- or cross-shift agreeing except on pairs $\{*, c\}$, with at least one $\{*, c\}$ (\id{Blocks}). \\
 Boundary distance & Position distance $\posDist(m, i) = \min(i, m - 1 - i)$; component distance $\minDist(C)$ is its minimum over $C$. \\
 Canonical quotient word pair & Pair $(\bar{X}, \bar{Y})$ assigning one distinct symbol to each equality component. \\
 Chordal graph & Graph where every cycle of length $\ge 4$ has a chord \cite{Dirac1961,Rose1970}. \\

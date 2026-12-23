@@ -9,6 +9,7 @@ wall-clock deadlines terminate stalled ``solve()`` calls cleanly.
 from __future__ import annotations
 
 import multiprocessing
+import threading
 import time
 from multiprocessing.connection import Connection
 from typing import Any, Callable
@@ -54,15 +55,18 @@ def solve_cadical_with_timeout(
     clauses: list[list[int]],
     assumptions: list[int] | None = None,
     timeout_s: float | None = None,
+    cancel_event: threading.Event | None = None,
 ) -> tuple[bool | None, list[int] | None]:
-    """Solve ``clauses`` with ``Cadical195`` under a hard wall-clock timeout.
+    """Solve ``clauses`` with ``Cadical195`` under a hard timeout or cancel event.
 
     Returns ``(True, model)`` for SAT, ``(False, None)`` for UNSAT, and
-    ``(None, None)`` on timeout.
+    ``(None, None)`` on timeout or cancellation.
     """
+    if cancel_event is not None and cancel_event.is_set():
+        return None, None
     if timeout_s is not None and timeout_s <= 0:
         return None, None
-    if timeout_s is None:
+    if timeout_s is None and cancel_event is None:
         with Cadical195(bootstrap_with=clauses) as solver:
             if assumptions:
                 sat = bool(solver.solve(assumptions=assumptions))
@@ -80,10 +84,22 @@ def solve_cadical_with_timeout(
     )
     proc.start()
     child_conn.close()
+    deadline = None if timeout_s is None else (time.monotonic() + timeout_s)
     try:
-        if not parent_conn.poll(timeout_s):
-            _terminate_process(proc)
-            return None, None
+        while True:
+            if cancel_event is not None and cancel_event.is_set():
+                _terminate_process(proc)
+                return None, None
+            if deadline is not None:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    _terminate_process(proc)
+                    return None, None
+                wait_slice = min(0.05, remaining)
+            else:
+                wait_slice = 0.05
+            if parent_conn.poll(wait_slice):
+                break
         status, sat, model = parent_conn.recv()
         proc.join(timeout=1.0)
         if status == "err":
