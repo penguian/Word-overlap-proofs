@@ -1,5 +1,7 @@
 # Closure Plan for `g2_three_degenerate` and `pair_saturation_q4`
 
+> Historical pre-completion research note (Phase 1–3). For the current unified terminology and simplified Lean 4 architecture (`31` files, `21,452` lines), see [TERMINOLOGY.md](./TERMINOLOGY.md) and [CODEBASE_WALKTHROUGH.md](./CODEBASE_WALKTHROUGH.md).
+
 This plan sets out the three concrete steps from the Phase 2 synthesis in [PAIR_SATURATION_STRATEGY.md](./PAIR_SATURATION_STRATEGY.md) and [word_overlap_pair_saturation.tex](../paper/word_overlap_pair_saturation.tex) to discharge both open `sorry` targets in `WordOverlapProofs/Pair/Hypergraph.lean`.
 
 ## Preliminary Structural Findings
