@@ -5,7 +5,6 @@
 \usepackage[utf8]{inputenc}
 \usepackage{amsmath,amssymb,amsthm,mathtools}
 \usepackage{booktabs,longtable,array}
-\usepackage[htt]{hyphenat}
 \usepackage{enumitem}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning,fit,backgrounds}
@@ -18,17 +17,17 @@
   urlcolor=blue!55!black
 }
 
+\newtheorem{conjecture}{Conjecture}
 \newtheorem{theorem}{Theorem}[section]
 \newtheorem{lemma}[theorem]{Lemma}
 \newtheorem{proposition}[theorem]{Proposition}
 \newtheorem{corollary}[theorem]{Corollary}
-\newtheorem{conjecture}[theorem]{Conjecture}
 \theoremstyle{definition}
 \newtheorem{definition}[theorem]{Definition}
 \newtheorem{example}[theorem]{Example}
 \newtheorem{remark}[theorem]{Remark}
 
-\DeclareRobustCommand{\id}[1]{\texttt{#1}}
+\DeclareRobustCommand{\id}[1]{\begingroup\renewcommand{\_}{\textunderscore\allowbreak}\texttt{#1}\endgroup}
 \emergencystretch=3em
 \newcommand{\Word}{\operatorname{Word}}
 \newcommand{\Bool}{\mathbb{B}}
@@ -51,88 +50,91 @@
 \keywords{Combinatorics on words, correlation matrix, alphabet saturation, $k$-degenerate graphs, chordal $3$-trees, Zimin words, Lean~4, SAT solving}
 
 \begin{abstract}
-Let $b(m, q)$ count the equivalence classes of $2 \times 2$ correlation matrices realized by pairs of distinct length-$m$ words over an alphabet of size $q$ modulo word swapping and simultaneous reversal. While single-word autocorrelation saturates at binary alphabet size $q = 2$, Paul Leopardi conjectured in 2008 (OEIS A152139 and A152959) that pair-correlation classes saturate at $q = 4$, that is, $b(m, q) = b(m, 4)$ for all $q > 4$ and all $m \ge 1$. This working draft presents an unconditional, zero-dependency Lean~4 core formalization settling both $3$-degeneracy of the forced conflict graph $G_2(M)$ (\id{g2\_three\_degenerate}) and $q = 4$ pair-correlation saturation (\id{pair\_saturation\_q4}) for every length $m \ge 1$ and every finite alphabet size $q$. The repository spans 31 Lean files and 21,452 lines compiling cleanly in Lean~4.36.0 core (64 jobs) with zero \id{sorry} placeholders, zero custom axioms, zero compiler warnings, a 541-line specification base, 100\% public docstring coverage, and zero theorems of 120 or more lines. The same boundary-distance argument yields the bridges \id{pair\_g2\_three\_degenerate\_of\_bound} and \id{pair\_saturation\_q4\_of\_bound}, proves an arbitrary-length masked-word blocked-colour impossibility (\id{two\_sided\_false}), and gives a deterministic, backtrack-free $O(m^3)$ greedy $4$-colouring algorithm. We describe the structural correspondence from word pairs to equality components, mismatch constraint systems, and masked-word boundary shells, sketch the simplified five-step proof via universal blocking transfer and factor excision, summarize the verification audit, SAT-guided development history, and open problems, and provide a glossary and table of symbols.
+Let $b(m, q)$ count the equivalence classes of $2 \times 2$ correlation matrices of distinct length-$m$ words over an alphabet of size $q$, modulo word swap and reversal. In 2008, Paul Leopardi conjectured that $b(m, q) = b(m, 4)$ for all $q > 4$ and all $m \ge 1$ (OEIS A152139 and A152959). We prove this conjecture unconditionally. We also show that the forced conflict graph $G_2(M)$ on equality components is always $3$-degenerate. The proof orders components by boundary distance, projects each blocked step onto masked words, and closes arbitrary-length pairs via five contractions and universal $1$-colour blocking transfer. A zero-dependency Lean~4.36.0 core library of 31 files and 21,452 lines verifies every step with no \id{sorry} or custom axioms. The same ordering yields a deterministic $O(m^3)$ greedy $4$-colouring algorithm.
 \end{abstract}
 
 \maketitle
 
 \section{Introduction}\label{sec:intro}
 
-Self-overlaps and cross-overlaps between finite words govern pattern matching, random-text motif statistics, and empirical tests of random number generators \cite{GuibasOdlyzko1981Periods,GuibasOdlyzko1981Overlaps,RahmannRivals2003,Leopardi2009}. For a single word $w$ of length $m$ over a finite alphabet $[q] = \{0, 1, \dots, q - 1\}$, its \emph{autocorrelation vector} $\ac(w) \in \{0, 1\}^m$ records at index $s \in \{0, \dots, m - 1\}$ whether shifting $w$ against itself by $s$ places produces exact agreement on the $m - s$ overlapping positions. Guibas and Odlyzko \cite{GuibasOdlyzko1981Periods} proved that the set of realizable length-$m$ autocorrelation vectors is already exhausted over a binary alphabet ($q = 2$). The resulting counts form OEIS sequence \id{A005434} \cite{OEIS_A005434}. Rivals and Rahmann \cite{RivalsRahmann2003} and Rivals, Sweering, and Wang \cite{RivalsSweeringWang2025} analysed their combinatorial and asymptotic structure.
+Self-overlaps and cross-overlaps between finite words govern pattern matching, motif statistics, and random number tests \cite{GuibasOdlyzko1981Periods,GuibasOdlyzko1981Overlaps,RahmannRivals2003,Leopardi2009}. Take a word $w$ of length $m$ over the alphabet $[q] = \{0, 1, \dots, q - 1\}$. Its \emph{autocorrelation vector} $\ac(w) \in \{0, 1\}^m$ marks each shift $s \in [m]_0$ where $w$ matches itself on the $m - s$ overlapping positions. Guibas and Odlyzko \cite{GuibasOdlyzko1981Periods} proved that binary words ($q = 2$) already realize every length-$m$ autocorrelation vector. These counts form OEIS \id{A005434} \cite{OEIS_A005434}. Later work analysed their structure and asymptotics \cite{RivalsRahmann2003,RivalsSweeringWang2025}.
 
-Passing from one word to an ordered pair of distinct words $(X, Y) \in [q]^m \times [q]^m$ produces a $2 \times 2$ \emph{correlation matrix}
-\[
-  M(X, Y) = \begin{bmatrix} XX & XY \\ YX & YY \end{bmatrix} \in \bigl(\{0, 1\}^m\bigr)^{2 \times 2},
-\]
-encoding both self-overlaps ($XX$, $YY$) and directed cross-overlaps ($XY$, $YX$), studied recently in the context of overlap-pair counting by Rivals and Wang \cite{RivalsWang2026}. Quotienting realizable matrices over $[q]^m$ by the four-element symmetry group $\{I, T, V, TV\}$ generated by swapping $X$ with $Y$ ($M^V$) and reversing both words ($M^T$) yields $b(m, q)$ \emph{correlation classes} \cite{OEIS_A152139}.
+Passing to an ordered pair of distinct words $(X, Y) \in [q]^m \times [q]^m$ gives a $2 \times 2$ \emph{correlation matrix}:
+\begin{align}
+  M(X, Y) &= \begin{bmatrix} XX & XY \\ YX & YY \end{bmatrix} \in \bigl(\{0, 1\}^m\bigr)^{2 \times 2}. \label{eq:corr-matrix}
+\end{align}
+The entries record self-overlaps ($XX$, $YY$) and directed cross-overlaps ($XY$, $YX$). Recent work counts overlapping word pairs using these vectors \cite{RivalsWang2026}. Quotienting realizable matrices by word swap $V$ and simultaneous reversal $T$ yields $b(m, q)$ \emph{correlation classes} \cite{OEIS_A152139}.
 
-The conjecture originated in 2008 while fixing the mean and exact variance of missing words in Marsaglia-style overlapping serial tests inside \id{TestU01} \cite{Leopardi2008MCQMC,Leopardi2009}. Those tests use 6 generating functions for \id{OPSO} ($\alpha = 1024, T = 2$), 55 for \id{OQSO} ($\alpha = 32, T = 4$), and 4,592 for \id{DNA} ($\alpha = 4, T = 10$). Restricted Growth String enumeration modulo $\{I, T, V, TV\}$ followed, leading to the first explicit question ``Does $b(T, 4) = b(T, 2T)$ for all $T$?'' at 4ICC 2008 \cite{Leopardi2008ICC}. It was posed as a dedicated conjecture at 34ACCMCC 2010 alongside the disjoint four-letter construction and a call to pursue an automated proof \cite{Leopardi2010ACCMCC}, motivating a February 2014 MathOverflow discussion on automated proving of string-period theorems \cite{Leopardi2014MO}. For small $q$, $b(m, q)$ grows strictly with $q$ up to $q = 4$: minimal classes requiring $q = 4$ symbols appear at $m = 4$ (one class), $m = 6$ (two classes), and $m = 7$ (two classes, one with both $XY \neq 0^m$ and $YX \neq 0^m$) \cite{OEIS_A152959}. Exhaustive checks reported in OEIS \id{A152139} and \id{A152959} verified $b(m, q) = b(m, 4)$ for all $q \le 2m$ at $m \le 10$ and for $q \le 5$ at $m = 11$.
+The question arose in 2008 while fixing the variance of missing words in Marsaglia-style tests in \id{TestU01} \cite{Leopardi2008MCQMC,Leopardi2009}. Those tests use 6 generating functions for \id{OPSO} ($T = 2$), 55 for \id{OQSO} ($T = 4$), and 4,592 for \id{DNA} ($T = 10$). Enumeration modulo $\{I, T, V, TV\}$ led Leopardi to ask at 4ICC 2008 whether $b(T, 4) = b(T, 2T)$ for all $T$ \cite{Leopardi2008ICC}. He posed the dedicated conjecture at 34ACCMCC 2010 and called for an automated proof \cite{Leopardi2010ACCMCC}. That goal later sparked a 2014 MathOverflow discussion on automating string-period proofs \cite{Leopardi2014MO}.
 
-\begin{conjecture}[Leopardi's pair-correlation alphabet saturation conjecture \cite{OEIS_A152139,OEIS_A152959}]\label{conj:saturation}
-For every word length $m \ge 1$ and every alphabet size $q > 4$, $b(m, q) = b(m, 4)$. Equivalently, if a $2 \times 2$ correlation matrix $M$ of length $m$ is realizable by two distinct words over some finite alphabet $[q]$, then $M$ is realizable by two distinct words over $[4]$.
+For small alphabets, $b(m, q)$ grows strictly until $q = 4$. Classes that need all four letters first appear at $m = 4$ (one class), $m = 6$ (two classes), and $m = 7$ (two classes) \cite{OEIS_A152959}. Exhaustive checks on OEIS \id{A152139} and \id{A152959} verified $b(m, q) = b(m, 4)$ for all $q \le 2m$ when $m \le 10$, and for $q \le 5$ when $m = 11$.
+
+\begin{conjecture}[Leopardi's $q = 4$ saturation conjecture \cite{OEIS_A152139,OEIS_A152959}]\label{conj:saturation}
+For every length $m \ge 1$ and every alphabet size $q > 4$, we have $b(m, q) = b(m, 4)$. Equivalently, any $2 \times 2$ correlation matrix realized by two distinct length-$m$ words over $[q]$ is also realized over $[4]$.
 \end{conjecture}
 
-Here \emph{alphabet saturation} at threshold $q^*$ means alphabet-size independence $b(m, q) = b(m, q^*)$ for all $q \ge q^*$, corresponding to finite-alphabet realizability in the sense of Guibas and Odlyzko \cite{GuibasOdlyzko1981Periods}.
+Here \emph{alphabet saturation} at $q^*$ means $b(m, q) = b(m, q^*)$ for all $q \ge q^*$. This matches finite-alphabet realizability in the sense of Guibas and Odlyzko \cite{GuibasOdlyzko1981Periods}.
 
-In the \id{Word-overlap-proofs} Lean~4 repository, we prove Conjecture~\ref{conj:saturation} unconditionally alongside the structural $3$-degeneracy theorem for the forced conflict graph $G_2(M)$:
+The \id{Word-overlap-proofs} Lean~4 library settles Conjecture~\ref{conj:saturation} unconditionally. It also proves $3$-degeneracy of the forced conflict graph $G_2(M)$.
 
 \begin{theorem}[Unconditional $3$-degeneracy and $q = 4$ saturation]\label{thm:main}
-For every length $m \ge 1$, every finite alphabet size $q \ge 1$, and every $q$-realizable $2 \times 2$ correlation matrix $M$ of length $m$:
+Let $m \ge 1$ and $q \ge 1$, and let $M$ be any $q$-realizable $2 \times 2$ correlation matrix of length $m$.
 \begin{enumerate}[label=(\alph*)]
-  \item The forced conflict graph $G_2(M)$ on equality components is $3$-degenerate (\id{g2\_three\_degenerate}); in particular, $\chi(G_2(M)) \le 4$.
-  \item $M$ is realizable over a four-letter alphabet $[4]$ (\id{pair\_saturation\_q4}); consequently, $b(m, q) = b(m, 4)$ for all $q > 4$.
+  \item The forced conflict graph $G_2(M)$ on equality components is $3$-degenerate (\id{g2\_three\_degenerate}). In particular, $\chi(G_2(M)) \le 4$.
+  \item The matrix $M$ is realizable over $[4]$ (\id{pair\_saturation\_q4}). Thus $b(m, q) = b(m, 4)$ for all $q > 4$.
 \end{enumerate}
 \end{theorem}
 
 \begin{corollary}[Constructive greedy $4$-colouring and $4$-choosability]\label{cor:greedy}
-Let $M$ be any $q$-realizable $2 \times 2$ correlation matrix of length $m \ge 1$ (for instance, $M = M(X, Y)$ for any pair of distinct words $(X, Y) \in \Word(m, q)^2$).
+Let $M$ be any $q$-realizable $2 \times 2$ correlation matrix of length $m \ge 1$.
 \begin{enumerate}[label=(\alph*)]
-  \item Forming the equality components $\Sigma_m / {\sim_M}$, sorting them in non-decreasing order of boundary distance $\minDist(C)$, and greedily assigning each component the least colour in $[4]$ that avoids collapsing any $0$-shift on already-coloured components succeeds without backtracking in $O(m^3)$ time (\id{pair\_saturation\_q4\_of\_bound}, \id{eq\_len\_blocked\_bound}, via the internal \id{ShellBridge.lean} helper \id{extend\_validPartialColoring\_of\_bound}). By contrast, global symbol merging via a palette map $\pi : [q] \to [4]$ already fails at $m = 9$ for $q = 5$ (\id{check\_m9\_k5\_blocks\_all\_merges}).
-  \item Because at most three colours can be blocked at any step of this fixed boundary-distance ordering (\id{pair\_g2\_three\_degenerate\_of\_bound}, \id{eq\_len\_blocked\_bound}, via the internal helper \id{pair\_m2\_strong\_of\_bound}), the single $\minDist$ ordering witnesses $3$-degeneracy uniformly across every induced subgraph of $G_2(M)$. It implies \emph{$4$-choosability} (list $4$-colourability, as surveyed in \cite{Alon1993}) of $G_2(M)$ and supports backtrack-free greedy $4$-list extension on the full mismatch constraint system $\mathcal{H}(M)$.
+  \item Sort the equality components $\Sigma_m / {\sim_M}$ by non-decreasing boundary distance $\minDist(C)$. Greedily give each component the least colour in $[4]$ that avoids collapsing any $0$-shift on coloured components. This finishes with no backtracking in $O(m^3)$ time. By contrast, global symbol merging $\pi : [q] \to [4]$ already fails at $m = 9$ for $q = 5$.
+  \item At most three colours are blocked at every step of this fixed ordering. Thus the ordering witnesses $3$-degeneracy on every induced subgraph of $G_2(M)$ and proves \emph{$4$-choosability} \cite{Alon1993} of $G_2(M)$. It also supports greedy $4$-list extension on the full mismatch constraint system $\mathcal{H}(M)$.
 \end{enumerate}
 \end{corollary}
 
-Theorem~\ref{thm:main}(b) also has an immediate consequence for missing-word random number generator tests \cite{Leopardi2008MCQMC,Leopardi2008ICC,Leopardi2009}. For overlapping serial tests of any word length $T$ over an arbitrarily large alphabet $\alpha$, the exact variance needs no more $2 \times 2$ pair-correlation generating functions than occur at $\alpha = 4$. Alongside Theorem~\ref{thm:main} and Corollary~\ref{cor:greedy}, the library formalizes two standalone companion theorems. First, for a single word $v$, the graph $G_2(v)$ is $1$-degenerate (a forest) under the same boundary-distance ordering (\id{single\_word\_g2\_m2\_strong}, \id{single\_word\_g2\_one\_degenerate}). Second, it proves the arbitrary-length masked-word blocked-colour impossibility (\id{two\_sided\_false}, \id{eq\_len\_blocked\_bound}).
+Theorem~\ref{thm:main}(b) applies directly to missing-word random number tests \cite{Leopardi2008MCQMC,Leopardi2008ICC,Leopardi2009}. For any word length $T$ and any alphabet size $\alpha$, the exact variance uses no more pair-correlation generating functions than occur at $\alpha = 4$. The library also proves two companion results. For a single word $v$, the graph $G_2(v)$ is $1$-degenerate (a forest) under boundary-distance ordering. For arbitrary-length masked words, no two-sided pair blocks four distinct colours.
 
-The investigation combined two distinct instruments with strict separation of trust:
+This work combines two instruments with strict trust separation:
 \begin{enumerate}[label=(\arabic*)]
-  \item Pure Lean~4 core formalization \cite{MouraUllrich2021}: zero external dependencies (no Mathlib imports) verify all definitions, symmetries, finite witnesses, single-word saturation, the single-word $G_2(v)$ $1$-degeneracy theorem, and the full all-$m$ proof of Theorem~\ref{thm:main} inside the Lean~4 kernel.
-  \item Exploratory enumeration and SAT solving \cite{Ignatiev2018,Biere2024,AudemardSimon2018}: during development, exhaustive Restricted Growth String enumeration, multi-threaded C heuristics ($m \le 24$), and bounded SAT/CNF encodings ($m \le 16$ globally and structured period tuples up to $m_Y \le 250$) screened invariants and caught false lemmas. Once an argument was isolated, we proved it unconditionally in Lean~4 without SAT oracles or certificates.
+  \item Pure Lean~4 core formalization \cite{MouraUllrich2021}: zero external dependencies verify every definition, witness, and all-$m$ theorem inside the Lean~4 kernel.
+  \item Exploratory enumeration and SAT solving \cite{Ignatiev2018,Biere2024,AudemardSimon2018}: Restricted Growth Strings, C heuristics ($m \le 24$), and bounded SAT checks ($m \le 16$; period tuples to $m_Y \le 250$) screened invariants and caught bugs. No SAT certificate enters the Lean kernel.
 \end{enumerate}
 
-Section~\ref{sec:correspondence} builds the mathematical correspondence from word pairs to equality components, mismatch constraint systems, forced conflict graphs, and masked-word boundary-shell projections. Section~\ref{sec:strategy} gives the five-step proof sketch of Theorem~\ref{thm:main}. Section~\ref{sec:lean-audit} summarizes the six-layer Lean~4 architecture and verification audit at commit \id{e2cc7a5}. Section~\ref{sec:computational} records the computational findings, strategy evolution, SAT-proof comparison, proof complexity assessment, external benchmark status, methodological positioning, and open problems. Sections~\ref{sec:glossary} and~\ref{sec:symbols} provide a glossary and table of symbols.
+The paper proceeds as follows. Section~\ref{sec:correspondence} links word pairs to equality components, mismatch constraints, and masked words. Section~\ref{sec:strategy} proves Theorem~\ref{thm:main} via lemmas, propositions, and a worked example. Section~\ref{sec:lean-audit} audits the Lean~4 library at commit \id{e2cc7a5}. Section~\ref{sec:computational} covers computational representations, SAT results, and strategy evolution. Section~\ref{sec:comparison} compares landmark SAT proofs, proof complexity, benchmark status, and open problems. Appendices~\ref{app:glossary} and~\ref{app:symbols} supply the glossary and symbol table.
 
-\section{Correspondence Between Word Pairs, Correlation Matrices, and Related Objects}\label{sec:correspondence}
+\section{Word Pairs, Correlation Matrices, and Constraint Systems}\label{sec:correspondence}
 
-A central lesson of the formalization is that realizability over $[q]$ depends not on specific letters in $(X, Y)$, but on the combinatorial constraint system induced solely by the bits of $M$. Figure~\ref{fig:chain} summarizes the chain of objects leading from a word pair to its conflict graph $G_2(M)$ and SAT representation.
+Realizability over $[q]$ depends only on the bits of $M$, not on the specific letters chosen in $(X, Y)$. Figure~\ref{fig:chain} maps a word pair through its equality components to the constraint system $\mathcal{H}(M)$ and forced conflict graph $G_2(M)$. Table~\ref{tab:correspondence} lists the full mathematical-to-Lean dictionary.
 
-\subsection{Word Pairs, Overlap Matching, and Swap-and-Reversal Symmetries}\label{subsec:words-matrices}
+\subsection{Word Pairs, Overlap Matching, and Symmetries}\label{subsec:words-matrices}
 
-Let $\Word(m, q) = [m]_0 \to [q]$ denote the set of length-$m$ words over $[q] = \{0, \dots, q - 1\}$, where $[m]_0 = \{0, 1, \dots, m - 1\}$ (\id{Word m q := Fin m -> Fin q} in \id{Basic.lean}). Given two words $u, v \in \Word(m, q)$ and a shift $s \in [m]_0$, the \emph{suffix--prefix overlap indicator} $\ov(u, v, s) \in \Bool$ \cite{GuibasOdlyzko1981Overlaps,Lothaire2002} is defined by
-\[
-  \ov(u, v, s) = 1 \iff \forall j \in \{0, \dots, m - s - 1\},\ u[s + j] = v[j].
-\]
-For a word pair $(X, Y) \in \Word(m, q)^2$, the \emph{correlation matrix} $M(X, Y)$ (\id{corrMatrixOf X Y} in \id{Pair/Defs.lean}) consists of four length-$m$ bit-vectors indexed by $E \in \{XX, XY, YX, YY\}$ (\id{Entry}):
+Let $\Word(m, q) = [m]_0 \to [q]$ be the set of length-$m$ words over $[q]$, where $[m]_0 = \{0, 1, \dots, m - 1\}$. For $u, v \in \Word(m, q)$ and a shift $s \in [m]_0$, the \emph{suffix--prefix overlap indicator} $\ov(u, v, s) \in \Bool$ \cite{GuibasOdlyzko1981Overlaps,Lothaire2002} is defined by
+\begin{align}
+  \ov(u, v, s) = 1 &\iff \forall j \in \{0, \dots, m - s - 1\},\ u[s + j] = v[j]. \label{eq:overlap-match}
+\end{align}
+For a pair $(X, Y) \in \Word(m, q)^2$, the correlation matrix $M(X, Y)$ has four length-$m$ bit-vectors indexed by $E \in \{XX, XY, YX, YY\}$:
 \begin{align*}
   M_{XX}(s) &= \ov(X, X, s), & M_{XY}(s) &= \ov(X, Y, s), \\
   M_{YX}(s) &= \ov(Y, X, s), & M_{YY}(s) &= \ov(Y, Y, s).
 \end{align*}
-A matrix $M$ is \emph{$q$-realizable} (\id{Realizable m q M}) if there exist distinct words $X \neq Y$ in $\Word(m, q)$ with $M(X, Y) = M$. Since $q$-ary words embed into $q'$-ary words via \id{Word.castLE} when $q \le q'$, realizability is monotone in $q$ (\id{realizable\_mono}). Because $X = X$, $Y = Y$, and $X \neq Y$, every realizable matrix satisfies $M_{XX}(0) = M_{YY}(0) = 1$ and $M_{XY}(0) = M_{YX}(0) = 0$ (\id{xy\_zero\_eq\_false} in \id{Pair/Defs.lean}).
+We call $M$ \emph{$q$-realizable} if some distinct pair $X \neq Y$ in $\Word(m, q)$ satisfies $M(X, Y) = M$. Embedding $[q] \hookrightarrow [q']$ for $q \le q'$ makes realizability monotone in $q$. Every realizable matrix satisfies $M_{XX}(0) = M_{YY}(0) = 1$ and $M_{XY}(0) = M_{YX}(0) = 0$.
 
-Two string operations act on $\Word(m, q)^2$ without altering the alphabet size needed to realize $M$:
-\begin{itemize}
-  \item Swapping words ($V$): replacing $(X, Y)$ by $(Y, X)$ induces $M^V = \bigl[\begin{smallmatrix} YY & YX \\ XY & XX \end{smallmatrix}\bigr]$ (\id{CorrMatrix.\allowbreak swapWords}).
-  \item Simultaneous reversal ($T$): replacing $(X, Y)$ by $(X^R, Y^R)$, where $w^R[i] = w[m - 1 - i]$ (\id{Word.\allowbreak reverse}), swaps suffix-prefix overlaps: $\ov(u^R, v^R, s) = \ov(v, u, s)$ (\id{overlapMatch\_\allowbreak reverse}). Hence $M(X^R, Y^R) = M(X, Y)^T = \bigl[\begin{smallmatrix} XX & YX \\ XY & YY \end{smallmatrix}\bigr]$ (\id{corrMatrixOf\_\allowbreak reverse}, \id{CorrMatrix.\allowbreak transpose}).
-\end{itemize}
-Together $I, T, V, TV$ form the \emph{Klein four-group of swap-and-reversal symmetries} $\{I, T, V, TV\} \cong C_2 \times C_2$, used to define correlation classes in \cite{Leopardi2008ICC,OEIS_A152139} (extending single-word autocorrelation and reversal analysis \cite{RahmannRivals2003,RivalsRahmann2003}). Theorem~\id{realizable\_of\_sameCorrClass} proves that $q$-realizability is constant on every equivalence class $[M] = \{M, M^T, M^V, M^{TV}\}$. In Python (\id{verify\_oeis.py}, \id{parallel\_corr\_search.py}), each class $[M]$ is canonically identified by the lexicographically least tuple in $\{M, M^T, M^V, M^{TV}\}$. For example, on $(X, Y) = (\id{abcb}, \id{bcbd})$, we have $M_{XY} = 0101$ and $M_{YX} = 0000$. Swapping gives $(\id{bcbd}, \id{abcb})$ with $M^V_{XY} = 0000$ and $M^V_{YX} = 0101$, while reversing gives $(\id{bcba}, \id{dbcb})$ with $M^T_{XY} = 0000$ and $M^T_{YX} = 0101$.
+Two word operations leave the required alphabet size unchanged. Swapping words ($V$) replaces $(X, Y)$ by $(Y, X)$. Reversing both words ($T$) replaces $w$ by $w^R$, where $w^R[i] = w[m - 1 - i]$:
+\begin{align*}
+  \ov(u^R, v^R, s) &= \ov(v, u, s), \\
+  M(Y, X) &= M^V = \begin{bmatrix} YY & YX \\ XY & XX \end{bmatrix}, &
+  M(X^R, Y^R) &= M^T = \begin{bmatrix} XX & YX \\ XY & YY \end{bmatrix}.
+\end{align*}
+Together, $\{I, T, V, TV\} \cong C_2 \times C_2$ forms the \emph{Klein four-group of swap-and-reversal symmetries} \cite{Leopardi2008ICC,OEIS_A152139}. It extends single-word reversal analysis \cite{RahmannRivals2003,RivalsRahmann2003}. Realizability is constant on every correlation class $[M] = \{M, M^T, M^V, M^{TV}\}$. For example, $(X, Y) = (\id{abcb}, \id{bcbd})$ has $M_{XY} = 0101$ and $M_{YX} = 0000$. Both swapping and reversing swap these two vectors.
 
-\subsection{Disjoint Position Set, the 1-Bit Equality Graph \texorpdfstring{$E_1(M)$}{E1(M)}, and Equality Components}\label{subsec:components}
+\subsection{Equality Graph \texorpdfstring{$E_1(M)$}{E1(M)} and Equality Components}\label{subsec:components}
 
-To pass from words to constraints depending only on $M$, consider the \emph{disjoint position set} of $2m$ character positions
-\[
-  \Sigma_m = \{x_0, \dots, x_{m-1}\} \sqcup \{y_0, \dots, y_{m-1}\},
-\]
-represented in Lean~4 by \id{Pos m := Fin m $\oplus$ Fin m} (\id{Pair/HypergraphDefs.lean}) and in Python/C by integers $\{0, \dots, 2m - 1\}$ with $x_i \mapsto i$ and $y_i \mapsto m + i$. Each entry $E \in \{XX, XY, YX, YY\}$, shift $s \in [m]_0$, and overlap offset $j \in \{0, \dots, m - s - 1\}$ aligns an ordered pair of positions $\operatorname{aligned}(E, s, j) \in \Sigma_m^2$ (\id{alignedPos}, \id{aligned\_slots}):
+Form the \emph{disjoint position set} of $2m$ character positions:
+\begin{align*}
+  \Sigma_m &= \{x_0, \dots, x_{m-1}\} \sqcup \{y_0, \dots, y_{m-1}\}.
+\end{align*}
+Each entry $E$, shift $s \in [m]_0$, and offset $j$ with $0 \le j < m - s$ aligns a position pair $\operatorname{aligned}(E, s, j) \in \Sigma_m^2$:
 \begin{align*}
   \operatorname{aligned}(XX, s, j) &= (x_{s+j}, x_j), &
   \operatorname{aligned}(XY, s, j) &= (x_{s+j}, y_j), \\
@@ -140,13 +142,13 @@ represented in Lean~4 by \id{Pos m := Fin m $\oplus$ Fin m} (\id{Pair/Hypergraph
   \operatorname{aligned}(YY, s, j) &= (y_{s+j}, y_j).
 \end{align*}
 
-Throughout, \emph{$1$-bit} and \emph{$0$-bit} abbreviate matrix entries $M_E(s) = 1$ and $M_E(s) = 0$, respectively. Every $1$-bit $M_E(s) = 1$ forces $u$ and $v$ to carry the same letter whenever $(u, v) = \operatorname{aligned}(E, s, j)$. Defining a single \emph{$1$-bit equality step} $p \leftrightarrow_1 q$ (\id{OneBitStep M p q}) whenever $\{p, q\}$ appears as an aligned pair of some $1$-bit $(E, s)$ yields the undirected \emph{$1$-bit equality graph} $E_1(M) = (\Sigma_m, \leftrightarrow_1)$. Its connected components under the reflexive--transitive closure $\sim_M$ (\id{SameComp}) partition $\Sigma_m$ into \emph{equality components}
-\[
-  V(\mathcal{H}(M)) = \Sigma_m / {\sim_M}
-\]
-(\id{Component M := Quotient (compSetoid M)}, computed in Python and C by path-compressed union--find over $\{0, \dots, 2m - 1\}$). Let $[p]_M \in V(\mathcal{H}(M))$ (\id{compOf M p}) denote the component containing position $p$. Any realization $(X, Y)$ must assign a constant symbol on each component (\id{evalPos\_eq\_of\_sameComp}). Conversely, assigning a distinct symbol to each component yields the \emph{canonical quotient word pair} $(\bar{X}, \bar{Y})$ of length $m$, which maximizes the alphabet size among minimal realizations of $M$. The single-word analogues in \id{SingleWord.lean} and \id{SingleWordG2.lean} work on $\Sigma^{(1)}_m = [m]_0$ with relation \id{ACEquiv v}, component quotient \id{Comp1 v}, and representative word \id{quotWord v}.
+We write \emph{$1$-bit} for $M_E(s) = 1$ and \emph{$0$-bit} for $M_E(s) = 0$. Every $1$-bit forces aligned positions $u$ and $v$ to share the same letter. Join $p \leftrightarrow_1 q$ whenever $\{p, q\}$ is an aligned pair of some $1$-bit. This defines the undirected \emph{$1$-bit equality graph} $E_1(M) = (\Sigma_m, \leftrightarrow_1)$. Its reflexive--transitive closure $\sim_M$ partitions $\Sigma_m$ into \emph{equality components}:
+\begin{align*}
+  V(\mathcal{H}(M)) &= \Sigma_m / {\sim_M}.
+\end{align*}
+Write $[p]_M$ for the component of position $p$. Every realization assigns one constant letter per component. Conversely, giving each component its own letter yields the \emph{canonical quotient word pair} $(\bar{X}, \bar{Y})$.
 
-Equality components must not be confused with the \emph{global symbol-merging graph} $G(X, Y)$ used in an earlier, refuted approach. Given a concrete realization $(X, Y)$ over $[q]$, two alphabet letters $a \neq b \in [q]$ form an edge in $G(X, Y)$ if replacing every occurrence of $b$ by $a$ across both $X$ and $Y$ (\id{mergeSymbols}) alters $M(X, Y)$. Crucially, $G(X, Y)$ depends on the specific realization $(X, Y)$ rather than just on $M$, because distinct components can happen to receive the same letter in $(X, Y)$ without forming a $1$-bit constraint. At $m = 9$, \id{Witnesses.lean} verifies the $5$-letter pair $X = \id{030124301}$, $Y = \id{243043423}$, whose merge graph is $G(X, Y) \cong K_5$ (\id{check\_m9\_k5\_blocks\_all\_merges}). Every pairwise letter merge alters $M(X, Y)$, yet the binary pair $X' = \id{000101111}$, $Y' = \id{000011101}$ realizes the exact same matrix (\id{check\_m9\_k5\_realizable\_q2}). Operating on components $V(\mathcal{H}(M))$ rather than letters of an arbitrary realization removes that obstruction.
+Do not confuse equality components with the \emph{global symbol-merging graph} $G(X, Y)$ of an earlier, failed approach. For a fixed pair $(X, Y)$ over $[q]$, join letters $a \neq b$ if merging every $b$ into $a$ changes $M(X, Y)$. This graph depends on the realization, not just on $M$. At $m = 9$, the $5$-letter pair $X = \id{030124301}$, $Y = \id{243043423}$ satisfies $G(X, Y) \cong K_5$. Yet the binary pair $X' = \id{000101111}$, $Y' = \id{000011101}$ realizes the exact same matrix. Quotienting by $\sim_M$ removes this false obstruction.
 
 \begin{figure}[t]
 \centering
@@ -175,133 +177,162 @@ Equality components must not be confused with the \emph{global symbol-merging gr
     $M = \bigl[\begin{smallmatrix} 1000 & 0101 \\ 0000 & 1000 \end{smallmatrix}\bigr]$.
     $1$-bits $M_{XY}(1) = 1$ ($x_1 = y_0,\ x_2 = y_1,\ x_3 = y_2$) and $M_{XY}(3) = 1$ ($x_3 = y_0$) partition $\Sigma_4$ into four components:
     $C_a = \{x_0\}$, $C_b = \{x_1, x_3, y_0, y_2\}$, $C_c = \{x_2, y_1\}$, and $C_d = \{y_3\}$.
-    Six $0$-shifts immediately yield all six edges of $G_2(M) \cong K_4$:
+    Six $0$-shifts yield all six edges of $G_2(M) \cong K_4$:
     $\{C_a, C_b\}$ from $(XX, 3)$, $\{C_a, C_c\}$ from $(XX, 2)$, $\{C_a, C_d\}$ from $(YX, 3)$,
     $\{C_b, C_c\}$ from $(XY, 2)$, $\{C_b, C_d\}$ from $(YY, 3)$, and $\{C_c, C_d\}$ from $(YY, 2)$.
     Thus $\chi(\mathcal{H}(M)) = \chi(G_2(M)) = 4$.
     \end{minipage}
   };
 \end{tikzpicture}
-\caption{Correspondence from a word pair $(X, Y)$ to $M(X, Y)$, equality components $\Sigma_m / {\sim_M}$, the mismatch constraint system $\mathcal{H}(M)$, the forced conflict graph $G_2(M)$, and the $m = 4$ $K_4$ witness.}\label{fig:chain}
+\caption{From word pair $(X, Y)$ to $M(X, Y)$, equality components $\Sigma_m / {\sim_M}$, mismatch constraint system $\mathcal{H}(M)$, forced conflict graph $G_2(M)$, and the $m = 4$ $K_4$ witness.}\label{fig:chain}
 \end{figure}
 
 \subsection{The 0-Shift Mismatch Constraint System \texorpdfstring{$\mathcal{H}(M)$}{H(M)}}\label{subsec:hypergraph}
 
-For each $0$-bit $(E, s)$ with $M_E(s) = 0$ (including $(XY, 0)$ and $(YX, 0)$, which encode $X \neq Y$), the pair of words disagrees at least once among its $m - s$ aligned positions. In component coordinates, let
-\[
-  D(E, s) = \bigl\{ \{ [u]_M, [v]_M \} : (u, v) = \operatorname{aligned}(E, s, j),\ 0 \le j < m - s,\ [u]_M \neq [v]_M \bigr\}
-\]
-be the set of distinct disagreeing component pairs induced by $(E, s)$. Unlike classical weak hypergraphs \cite{ErdosHajnal1966,Berge1989} or Voloshin mixed hypergraphs \cite{Voloshin2002,BujtasTuzaVoloshin2015}, each $0$-bit constraint in $\mathcal{H}(M)$ is a \emph{disjunctive pair-clause} $D(E, s)$ forbidding any colouring $c : V(\mathcal{H}(M)) \to [k]$ from collapsing every pair $\{A, B\} \in D(E, s)$ simultaneously ($c(A) = c(B)$ for all $\{A, B\} \in D(E, s)$). Only when $|D(E, s)| = 1$ does the clause reduce to an ordinary graph non-equality edge $c(A) \neq c(B)$.
+Every $0$-bit $(E, s)$ requires at least one aligned mismatch. In component coordinates, define its \emph{disjunctive pair-clause}:
+\begin{align}
+  D(E, s) &= \bigl\{ \{[u]_M, [v]_M\} : (u, v) = \operatorname{aligned}(E, s, j),\ 0 \le j < m - s,\ [u]_M \neq [v]_M \bigr\}. \label{eq:pair-clause}
+\end{align}
+Unlike classical weak hypergraphs \cite{ErdosHajnal1966,Berge1989} or Voloshin mixed hypergraphs \cite{Voloshin2002,BujtasTuzaVoloshin2015}, a clause $D(E, s)$ forbids collapsing all of its pairs at once. Only when $|D(E, s)| = 1$ does it reduce to a single graph edge $c(A) \neq c(B)$.
 
-A colouring $c : V(\mathcal{H}(M)) \to [k]$ is a \emph{valid $k$-colouring of $\mathcal{H}(M)$} (\id{ValidHypergraphColoring M c} in \id{Pair/HypergraphDefs.lean}) if $c([x_i]_M) \neq c([y_i]_M)$ for some $i \in [m]_0$ and every $0$-bit $(E, s)$ admits at least one offset $j$ with $c([\operatorname{aligned}(E, s, j)_1]_M) \neq c([\operatorname{aligned}(E, s, j)_2]_M)$. Theorem~\id{realizable\_iff\_validColoring} proves that $M$ is $q$-realizable if and only if $\mathcal{H}(M)$ admits a valid $q$-colouring, converting Conjecture~\ref{conj:saturation} into a constraint-colouring theorem. In the Lean~4 library, the modules \id{Pair/HypergraphDefs.lean} and \id{Pair/Hypergraph.lean} and the predicate \id{ValidHypergraphColoring} retain the concise \id{Hypergraph} naming convention, reflecting that every connected clause $D(E, s)$ acts as a weak hyperedge on its support.
+A colouring $c : V(\mathcal{H}(M)) \to [k]$ is \emph{valid} for $\mathcal{H}(M)$ when $c([x_i]_M) \neq c([y_i]_M)$ for some $i \in [m]_0$ and every $0$-bit $(E, s)$ has some offset $j$ satisfying
+\begin{align*}
+  c\bigl([\operatorname{aligned}(E, s, j)_1]_M\bigr) &\neq c\bigl([\operatorname{aligned}(E, s, j)_2]_M\bigr).
+\end{align*}
+The Lean modules \id{Pair/HypergraphDefs.lean} and \id{Pair/Hypergraph.lean} keep the short name \id{Hypergraph} because every connected clause $D(E, s)$ acts as a weak hyperedge on its support.
 
-\begin{remark}[Disjunctive pair-clauses versus weak and mixed hypergraph colouring]\label{rem:disjunctive-vs-weak}
-Two structural distinctions separate $\mathcal{H}(M)$ from classical weak \cite{ErdosHajnal1966,Berge1989} and mixed \cite{Voloshin2002,BujtasTuzaVoloshin2015} hypergraph colourings. First, each $1$-bit of $M$ forces full pairwise equality across all aligned positions (stronger than a Voloshin C-edge on sets of size at least $3$); taking connected components of the equality graph $E_1(M)$ contracts these equalities into the single vertex set $V(\mathcal{H}(M)) = \Sigma_m / {\sim_M}$. Second, whenever $D(E, s)$ is disconnected as a graph on its vertex support $U(E, s) = \bigcup D(E, s)$, the clause $D(E, s)$ is strictly stronger than a weak hyperedge (D-edge) forbidding monochromaticity on $U(E, s)$. Already at $m = 2$, the pair $X = 01$, $Y = 23$ has $M = \bigl[\begin{smallmatrix} 10 & 00 \\ 00 & 10 \end{smallmatrix}\bigr]$, four singleton components $C_{x_0}, C_{x_1}, C_{y_0}, C_{y_1}$, conflict graph $G_2(M) \cong C_4$, and $0$-bit clause $D(XY, 0) = \{\{C_{x_0}, C_{y_0}\}, \{C_{x_1}, C_{y_1}\}\}$. The $2$-colouring $c(C_{x_0}) = c(C_{y_0}) = 0$, $c(C_{x_1}) = c(C_{y_1}) = 1$ satisfies every edge of $G_2(M)$ and is non-monochromatic on $U(XY, 0)$, yet collapses both aligned pairs to give $X' = Y' = 01$, violating $(XY, 0)$. Likewise, while injective alphabet maps $[q] \hookrightarrow [q']$ preserve $M$ (\id{realizable\_mono}), non-injective palette maps $\pi : [q] \to [4]$ generally fail to preserve valid colourings of $\mathcal{H}(M)$, as shown by the $m = 9$ $K_5$ obstruction in \id{Witnesses.lean}.
+\begin{proposition}[Realizability--colouring equivalence]\label{prop:realizable-iff}
+A $2 \times 2$ correlation matrix $M$ of length $m$ is $q$-realizable if and only if $\mathcal{H}(M)$ admits a valid $q$-colouring (\id{Pair/HypergraphDefs.lean}).
+\end{proposition}
+
+\begin{example}[Disconnected pair-clause at $m = 2$]\label{ex:disconnected-clause}
+Take $X = 01$ and $Y = 23$. Then
+\begin{align*}
+  M &= \begin{bmatrix} 10 & 00 \\ 00 & 10 \end{bmatrix}, &
+  D(XY, 0) &= \bigl\{\{C_{x_0}, C_{y_0}\},\ \{C_{x_1}, C_{y_1}\}\bigr\}.
+\end{align*}
+The four components are singletons and $G_2(M) \cong C_4$. Set $c(C_{x_0}) = c(C_{y_0}) = 0$ and $c(C_{x_1}) = c(C_{y_1}) = 1$. This $2$-colouring satisfies $G_2(M)$ and is non-monochromatic on $U(XY, 0) = \bigcup D(XY, 0)$. Yet it gives $X' = Y' = 01$, breaking $(XY, 0)$.
+\end{example}
+
+\begin{remark}[Pair-clauses versus weak and mixed hypergraphs]\label{rem:disjunctive-vs-weak}
+Two gaps separate $\mathcal{H}(M)$ from classical weak \cite{ErdosHajnal1966,Berge1989} and mixed \cite{Voloshin2002,BujtasTuzaVoloshin2015} hypergraph colourings. First, each $1$-bit forces full pairwise equality across aligned positions, which is stronger than a Voloshin C-edge of size at least $3$. Contracting these equalities builds the vertex set $V(\mathcal{H}(M)) = \Sigma_m / {\sim_M}$. Second, as Example~\ref{ex:disconnected-clause} shows, a disconnected clause $D(E, s)$ is strictly stronger than a weak hyperedge (D-edge) on its support $U(E, s)$. Also, injective maps $[q] \hookrightarrow [q']$ preserve $M$, whereas non-injective merges $[q] \to [4]$ can fail.
 \end{remark}
 
-\subsection{The Forced Conflict Graph \texorpdfstring{$G_2(M)$}{G2(M)}, Boundary Distance, and Computational Representations}\label{subsec:g2-and-code}
+\subsection{The Forced Conflict Graph \texorpdfstring{$G_2(M)$}{G2(M)} and Boundary Distance}\label{subsec:g2-and-code}
 
-Whenever a $0$-bit $(E, s)$ has $|D(E, s)| = 1$, its unique disagreeing component pair $\{C_1, C_2\}$ must receive distinct colours in every valid colouring of $\mathcal{H}(M)$. Collecting all such forced non-equality pairs produces the simple undirected \emph{forced conflict graph} $G_2(M)$ (\id{G2Edge M C1 C2} in \id{Pair/HypergraphDefs.lean}): two components $C_1 \neq C_2$ are joined by an edge in $G_2(M)$ if some $0$-bit $(E, s)$ has $D(E, s) = \{\{C_1, C_2\}\}$. Note that $G_2(M)$ is generally a strict subgraph of Berge's $2$-section $[\mathcal{H}(M)]_2$ \cite{Berge1989}, because multi-pair clauses need not force pairwise non-equality between their vertices. For a single word with autocorrelation $v$, \id{G2Edge1 v C1 C2} in \id{SingleWordG2.lean} defines the analogous graph $G_2(v)$ on $\operatorname{Comp1}(v)$.
+Each singleton clause $|D(E, s)| = 1$ forces its two components $\{C_1, C_2\}$ to take distinct colours. Collecting all such pairs gives the simple undirected \emph{forced conflict graph} $G_2(M)$. In general, $G_2(M)$ is a strict subgraph of Berge's $2$-section $[\mathcal{H}(M)]_2$ \cite{Berge1989}, because larger clauses need not force pairwise inequality. For a single word with autocorrelation $v$, the same rule defines $G_2(v)$.
 
-To order greedy colouring and peeling in $G_2(M)$ and $G_2(v)$, define the \emph{position boundary distance}
-\[
-  \posDist(m, i) = \min(i, m - 1 - i)
-\]
-(\id{posDist2} in \id{Pair/MinDist.lean}, \id{posDist} in \id{SingleWordG2.lean} and \id{Pair/MaskedWordDefs.lean}) and the \emph{component boundary distance}
-\[
-  \minDist(C) = \min \{ \posDist(m, i) : x_i \in C \text{ or } y_i \in C \}
-\]
-(total preorder \id{minDistLeComp} in \id{Pair/MinDist.lean}, \id{minDistLeComp1} in \id{SingleWordG2.lean}, and private natural-number projection \id{compMinDist} in \id{Pair/ShellBridge.lean}). Positions near indices $0$ or $m - 1$ have small $\posDist$, so large shifts $s$ constrain them early, whereas central positions have $\minDist$ up to $\lfloor (m - 1) / 2 \rfloor$. Splitting $G_2$-neighbours of $C$ by the matrix entry $E$ of their witnessing $0$-shift yields per-entry neighbour sets $N_{XX}(C), N_{XY}(C), N_{YX}(C), N_{YY}(C)$ and the diagonal and cross unions
-\[
-  D(C) = N_{XX}(C) \cup N_{YY}(C), \qquad K(C) = N_{XY}(C) \cup N_{YX}(C),
-\]
-studied in \id{stage2\_unsat\_cores.py}. For instance, in the $m = 4$ witness $(\id{abcb}, \id{bcbd})$ of Figure~\ref{fig:chain}, $\minDist(C_a) = \minDist(C_b) = \minDist(C_d) = 0$ and $\minDist(C_c) = 1$, with $N_{XX}(C_c) = \{C_a\}$, $N_{XY}(C_c) = \{C_b\}$, $N_{YY}(C_c) = \{C_d\}$, and $N_{YX}(C_c) = \emptyset$.
+To order greedy colouring and peeling, define the \emph{position boundary distance} and \emph{component boundary distance}:
+\begin{align}
+  \posDist(m, i) &= \min(i, m - 1 - i), \label{eq:pos-dist} \\
+  \minDist(C) &= \min \{ \posDist(m, i) : x_i \in C \text{ or } y_i \in C \}. \label{eq:min-dist}
+\end{align}
+Positions near ends $0$ or $m - 1$ have small $\posDist$, so long shifts constrain them first. Central positions reach $\lfloor (m - 1) / 2 \rfloor$. Splitting $G_2$-neighbours of $C$ by the matrix entry $E$ of their witnessing $0$-shift gives sets $N_{XX}(C)$, $N_{XY}(C)$, $N_{YX}(C)$, and $N_{YY}(C)$, with unions
+\begin{align*}
+  D(C) &= N_{XX}(C) \cup N_{YY}(C), & K(C) &= N_{XY}(C) \cup N_{YX}(C).
+\end{align*}
+In the $m = 4$ witness $(\id{abcb}, \id{bcbd})$ of Figure~\ref{fig:chain}, we have
+\begin{align*}
+  \minDist(C_a) &= \minDist(C_b) = \minDist(C_d) = 0, & \minDist(C_c) &= 1, \\
+  N_{XX}(C_c) &= \{C_a\}, \quad N_{XY}(C_c) = \{C_b\}, \quad N_{YY}(C_c) = \{C_d\}, & N_{YX}(C_c) &= \emptyset.
+\end{align*}
 
-Three further graph-theoretic notions enter the computational pipeline:
+Three standard graph notions support our empirical study in Section~\ref{sec:computational}:
 \begin{itemize}
-  \item Graph degeneracy and $k$-cores \cite{SzekeresWilf1968,LickWhite1970,Seidman1983}: the \emph{$k$-core} of $G$ is its maximal induced subgraph of minimum degree at least $k$, and $G$ is \emph{$k$-degenerate} ($\degen(G) \le k$) if every non-empty induced subgraph $H \subseteq G$ has a vertex of degree at most $k$, guaranteeing $\chi(G) \le k + 1$.
-  \item Simplicial vertices, chordal graphs, and $3$-trees \cite{Dirac1961,BeinekePippert1969,Rose1970}: a vertex $v$ is \emph{simplicial} in $S$ if its neighbourhood $N_S(v)$ forms a clique; a graph is chordal if and only if every non-empty induced subgraph admits a simplicial elimination ordering, and a \emph{$k$-tree} on $n \ge k$ vertices has $kn - \binom{k+1}{2}$ edges (for $k = 3$, exactly $3n - 6$ edges).
-  \item Colour-forcing $(K_{q+1} - e)$ subgraphs (called a \emph{diamond} when $q = 3$; tested via \id{stage0\_diamond\_sat.py}): two non-adjacent vertices $\{u, v\}$ sharing $q - 1$ mutually adjacent common neighbours must receive the same colour in every proper $q$-colouring of $G_2(M)$. For example, the length-$8$ Zimin pair $X = \id{abcbebcb}$, $Y = \id{bcbebcbd}$ ($a Z_2 d$) has five equality components and $G_2(M) \cong K_5 - e$ (missing only $\{C_b, C_e\}$). That forces $c(C_b) = c(C_e)$ in every $4$-colouring and contains an induced $K_4 - e$ diamond on $\{C_a, C_b, C_c, C_e\}$.
+  \item Degeneracy and $k$-cores \cite{SzekeresWilf1968,LickWhite1970,Seidman1983}: the \emph{$k$-core} of $G$ is its maximal induced subgraph of minimum degree at least $k$. A graph is \emph{$k$-degenerate} ($\degen(G) \le k$) if every non-empty induced subgraph has a vertex of degree at most $k$. This implies $\chi(G) \le k + 1$.
+  \item Simplicial vertices, chordal graphs, and $3$-trees \cite{Dirac1961,BeinekePippert1969,Rose1970}: a vertex $v$ is \emph{simplicial} if its neighbours form a clique. A graph is chordal iff every non-empty induced subgraph has a simplicial vertex. A \emph{$3$-tree} on $n \ge 3$ vertices has exactly $3n - 6$ edges.
+  \item Colour-forcing $(K_{q+1} - e)$ subgraphs: two non-adjacent vertices sharing $q - 1$ mutually adjacent neighbours must take the same colour in every $q$-colouring. For $q = 3$, this subgraph is a \emph{diamond}. On the length-$8$ Zimin pair $X = \id{abcbebcb}$, $Y = \id{bcbebcbd}$, we get $G_2(M) \cong K_5 - e$. Missing only $\{C_b, C_e\}$, it forces $c(C_b) = c(C_e)$ in every $4$-colouring.
 \end{itemize}
-
-On the computational side, the Python and C scripts map these structures into two complementary representations:
-\begin{enumerate}[label=(\arabic*)]
-  \item Exhaustive and heuristic word-pair enumeration (\id{verify\_oeis.py}, \id{parallel\_corr\_search.py}, \id{stage0\_gap\_search.c}, \id{stage0c\_search.c}, \id{stage1\_m2\_greedy\_probe.c}): generating canonical \emph{Restricted Growth Strings} (RGS) \cite{Milne1977} --- words $w \in \mathbb{N}^{2m}$ with $w[0] = 0$ and $w[i] \le 1 + \max_{j < i} w[j]$ --- collapses alphabet permutations directly, eliminating factorially redundant pairs while keeping $q$ unbounded up to $2m$ for $m \le 6$ (up to $\operatorname{Bell}(12) = 4{,}213{,}597$ pairs in C).
-  \item Exact SAT/CNF matrix encoding across all $q$ (\id{stage0a\_g2\_sat.py}, \id{stage0\_peeling\_sat.py}, \id{stage0\_diamond\_sat.py}, \id{stage1\_sat\_m2\_checks.py}, \id{stage2\_unsat\_cores.py}): variables \id{b(E, s)} choose the $4m$ bits of $M$ subject to $\{I, T, V, TV\}$ lexicographical symmetry breaking, while canonical representative variables \id{rep(u, r)} and BFS acyclicity constraints enforce component structure, and sequential unary counters measure component degree and $\minDist$. Large lengths $m \in \{14, 15, 16\}$ use parallel \emph{cube-and-conquer} splitting \cite{Heule2012CubeConquer} with CaDiCaL \cite{Biere2024}, while UNSAT cores use Glucose \id{get\_core()} \cite{AudemardSimon2018}.
-\end{enumerate}
-
-Table~\ref{tab:correspondence} summarizes the dictionary across mathematical, Lean~4, and Python/C notations.
 
 \begin{table}[t]
 \centering
-\caption{Dictionary connecting mathematical objects, Lean~4 declarations, and Python/C code.}\label{tab:correspondence}
+\caption{Dictionary linking mathematical objects, Lean~4 declarations, and computational code.}\label{tab:correspondence}
 \footnotesize
 \setlength{\tabcolsep}{4pt}
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.28\textwidth}>{\raggedright\arraybackslash}p{0.34\textwidth}>{\raggedright\arraybackslash}p{0.32\textwidth}@{}}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.29\textwidth}>{\raggedright\arraybackslash}p{0.36\textwidth}>{\raggedright\arraybackslash}p{0.29\textwidth}@{}}
 \toprule
-Mathematical object & Lean~4 declaration & Python / C representation \\
+Mathematical object & Lean~4 declaration & Python / C / note \\
 \midrule
 Length-$m$ $q$-ary word & \id{Word m q} (\id{Basic.lean}) & \id{tuple[int, ...]} / RGS \id{uint8\_t[]} \\
 Overlap match $\ov(u, v, s)$ & \id{overlapMatch} (\id{Basic.lean}) & \id{overlap\_match} / bitmasks \\
 Correlation matrix $M(X, Y)$ & \id{CorrMatrix m}, \id{corrMatrixOf} & \id{corr\_matrix} / \id{b\_var(E, s)} \\
-Symmetry class $\{M, M^T, M^V, M^{TV}\}$ & \id{SameCorrClass} (\id{Pair/Defs.lean}) & \id{canonical\_class} / \id{add\_lex\_ge} \\
-Disjoint position set $\Sigma_m$ ($2m$ positions) & \id{Pos m} (\id{HypergraphDefs.lean}) & Integers $0 \dots 2m - 1$ \\
-$1$-bit equality step $E_1(M)$ & \id{OneBitStep M p q} & \id{aligned\_slots} / \id{adj\_lit} \\
-Equality components $\Sigma_m / {\sim_M}$ & \id{SameComp}, \id{Component M} & Union--find / \id{rep(u, r)}, \id{same(u, v)} \\
-Mismatch constraint system $\mathcal{H}(M)$ & \id{ValidHypergraphColoring} & \id{Clause} / \id{is\_k\_colorable\_hypergraph} \\
-Forced conflict graph $G_2(M)$ & \id{G2Edge M C1 C2} & \id{adj} / \id{isG2(ti)}, \id{edgeS(r1, r2)} \\
+Symmetry class $[M]$ & \id{SameCorrClass} (\id{Pair/Defs.lean}) & \id{canonical\_class} / \id{add\_lex\_ge} \\
+Disjoint position set $\Sigma_m$ & \id{Pos m} (\id{HypergraphDefs.lean}) & Integers $0 \dots 2m - 1$ \\
+Aligned pair / $1$-bit step & \id{alignedPos}, \id{OneBitStep} & \id{aligned\_slots} / \id{adj\_lit} \\
+Equality components $\Sigma_m / {\sim_M}$ & \id{SameComp}, \id{Component M} & Union--find / \id{rep(u, r)} \\
+Mismatch constraint system $\mathcal{H}(M)$ & \id{ValidHypergraphColoring} & \id{Clause} / hypergraph checker \\
+Forced conflict graph $G_2(M)$ & \id{G2Edge M C1 C2} & \id{adj} / \id{isG2(ti)}, \id{edgeS} \\
 Single-word $G_2(v)$ & \id{G2Edge1 v C1 C2} & \id{stage1\_single\_word\_g2.py} \\
-Boundary distance $\minDist(C)$ & \id{posDist}, \id{posDist2}, \id{minDistLeComp} & \id{add\_comp\_dist\_vars} / \id{ge\_dist} \\
-Per-entry neighbours $N_E(C)$ & Witness entry $E$ in \id{G2Edge} & \id{nbrE[(E, r)]} (\id{stage2\_unsat\_cores.py}) \\
+Boundary distance $\posDist, \minDist$ & \id{posDist}, \id{posDist2}, \id{minDistLeComp} & \id{add\_comp\_dist\_vars} / \id{ge\_dist} \\
+Per-entry neighbours $N_E(C)$ & Witness $E$ in \id{G2Edge} & \id{nbrE[(E, r)]} \\
+Masked symbol / word & \id{MaskedSym}, \id{MaskedWord} & \id{MaskedWordDefs.lean} \\
+Target dist.\ / connectivity & \id{HasMinTargetDist}, \id{TargetConn} & \id{MaskedWordDefs.lean} \\
+Self- / cross-overlap / edge & \id{SelfOverlap}, \id{CrossOverlap}, \id{OverlapEdge} & \id{MaskedWordDefs.lean} \\
+Shell reachability / blocking & \id{ShellReach2}, \id{Blocks} & \id{MaskedWordDefs.lean} \\
+Equal-length blocked bound & \id{EqLenBlockedBoundAt} & \id{ShellBridge.lean} \\
+Universal blocking transfer & \id{universal\_blocks\_transfer} & \id{BlocksTransfer.lean} \\
+Two-sided invariant / triggers & \id{TwoSidedInv}, \id{multi\_target\_trigger} & \id{MultiTargetDefs.lean} \\
+Factor excision & \id{deleteFactor}, \id{embedded\_cross\_contract} & \id{FactorExcision.lean} \\
+Two-sided $1{+}1$ impossibility & \id{two\_sided\_11\_false} & \id{TwoSidedPair11.lean} \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\subsection{Masked Words, Boundary-Shell Projection, and Arbitrary-Length Word Pairs}\label{subsec:masked-words}
+\subsection{Masked Words and Boundary-Shell Projections}\label{subsec:masked-words}
 
-To formalize greedy $4$-colour extension in Lean~4 without full matrix bookkeeping, the proof projects $(M, P, C)$ onto two words over a marked alphabet built from standard periods and overlaps \cite{Lothaire2002}.
+To prove greedy $4$-colour extension without full matrix bookkeeping, we project each step onto two words over an extended alphabet \cite{Lothaire2002}.
 
 \begin{definition}[Masked words, boundary shell, and blocking shifts]\label{def:masked-word}
-Let $q \ge 1$ and let $\mathcal{A}_q = \{*, ?, c_0, \dots, c_{q-1}\}$ contain a distinguished \emph{target symbol} $*$ (\id{.target}), a \emph{hole} $?$ (\id{.hole}), and colour symbols $c_0, \dots, c_{q-1}$ (\id{MaskedSym q}). Unlike classical \emph{partial words} \cite{BerstelBoasson1999,BlanchetSadri2007} --- whose single hole symbol obeys compatibility $u \uparrow v$ --- masked words distinguish uncoloured non-target holes $?$ from target positions $*$ with different matching rules.
+Let $q \ge 1$ and set
+\begin{align*}
+  \mathcal{A}_q &= \{*, ?, c_0, \dots, c_{q-1}\},
+\end{align*}
+where $*$ is the \emph{target symbol}, $?$ is a \emph{hole}, and $c_0, \dots, c_{q-1}$ are colour symbols (\id{MaskedWordDefs.lean}). Unlike classical \emph{partial words} \cite{BerstelBoasson1999,BlanchetSadri2007}, masked words separate non-target holes $?$ from target symbols $*$, which obey distinct matching rules.
 \begin{enumerate}[label=(\alph*)]
-  \item A \emph{masked word} of length $m$ is a function $w : [m]_0 \to \mathcal{A}_q$ (\id{MaskedWord m q}). An \emph{arbitrary-length word pair} $(X, Y)$ consists of masked words of lengths $(m_X, m_Y)$ (an \emph{equal-length word pair} when $m_X = m_Y$).
-  \item Let $S = S_X \sqcup S_Y$ be the \emph{target set} of all positions carrying $*$. Its \emph{minimum target boundary distance} is $d^* = \min_{p \in S} \posDist(p)$ (\id{HasMinTargetDist}), and the \emph{$d^*$-boundary shell} is $B(d^*) = \{p : \posDist(p) \le d^*\}$.
-  \item A \emph{self-overlap} (\id{SelfOverlap}) is a period $p \ge 1$ of $X$ or $Y$, and a \emph{cross-overlap} (\id{CrossOverlap}) is a shift alignment of exact agreement between $X$ and $Y$ over some overlap width $w$. A cross-overlap is \emph{wide} if $w \ge d^* + 2$. All aligned position pairs of self-overlaps and cross-overlaps form undirected \emph{overlap-equivalence edges} (\id{OverlapEdge}).
-  \item The pair satisfies \emph{target connectivity} (\id{TargetConn}) if $S$ lies in one connected component under overlap-equivalence edges. It satisfies \emph{shell reachability} (\id{ShellReach2}) if every coloured position reaches some non-hole position in $B(d^*)$ along overlap-equivalence edges.
-  \item A shift alignment of $X$ or $Y$ against $X$ or $Y$ is a \emph{blocking shift} for colour $c$ (\id{Blocks}, spanning same-word \id{SelfBlocks} and cross-word \id{CrossBlocks}) if every aligned pair either carries equal symbols or equals $\{*, c\}$, and at least one aligned pair equals $\{*, c\}$.
-  \item A configuration is \emph{one-sided} if $S_X = \emptyset$ or $S_Y = \emptyset$, and \emph{two-sided} if $S_X \neq \emptyset$ and $S_Y \neq \emptyset$. Two-sided pairs split into \emph{multi-target} ($|S| \ge 3$, \id{MultiTarget}) and \emph{single-target-per-word} ($1{+}1$, $|S_X| = |S_Y| = 1$, \id{TwoSided11Pair}).
+  \item A \emph{masked word} of length $m$ is a map $w : [m]_0 \to \mathcal{A}_q$. An \emph{arbitrary-length word pair} $(X, Y)$ has lengths $(m_X, m_Y)$; it is \emph{equal-length} when $m_X = m_Y$.
+  \item Let $S = S_X \sqcup S_Y$ be the \emph{target set} of positions carrying $*$. Define its \emph{minimum target boundary distance} and \emph{$d^*$-boundary shell}:
+  \begin{align*}
+    d^* &= \min_{p \in S} \posDist(p), &
+    B(d^*) &= \{p : \posDist(p) \le d^*\}.
+  \end{align*}
+  \item A \emph{self-overlap} is a period $p \ge 1$ of $X$ or $Y$. A \emph{cross-overlap} is a shift alignment where $X$ and $Y$ agree on all overlapping positions. It is \emph{wide} if its overlap width satisfies $w \ge d^* + 2$. All aligned pairs of these overlaps form undirected \emph{overlap-equivalence edges}.
+  \item The pair satisfies \emph{target connectivity} if $S$ lies in one connected component of overlap-equivalence edges. It satisfies \emph{shell reachability} if every coloured position reaches a non-hole position in $B(d^*)$ along these edges.
+  \item A self- or cross-shift is a \emph{blocking shift} for colour $c$ if every aligned pair either agrees or equals $\{*, c\}$, and at least one pair equals $\{*, c\}$.
+  \item A pair is \emph{one-sided} if $S_X = \emptyset$ or $S_Y = \emptyset$, and \emph{two-sided} otherwise. Two-sided pairs split into \emph{multi-target} ($|S| \ge 3$) and \emph{single-target-per-word} ($1{+}1$, where $|S_X| = |S_Y| = 1$).
 \end{enumerate}
 \end{definition}
 
 \begin{example}[Boundary-shell projection of the $m = 4$ $K_4$ witness]\label{ex:masked-m4}
-Take $(X, Y) = (\id{abcb}, \id{bcbd})$ from Figure~\ref{fig:chain}, where $\minDist(C_a) = \minDist(C_b) = \minDist(C_d) = 0$ and $\minDist(C_c) = 1$. After greedy colouring assigns $C_a \mapsto 0$, $C_b \mapsto 1$, and $C_d \mapsto 2$, projecting onto the last uncoloured target $C_c = \{x_2, y_1\}$ yields the masked words $X = \id{01*1}$ and $Y = \id{1*12}$. Here $S = \{x_2, y_1\}$, $d^* = 1$, and $B(1) = \Sigma_4$, so target connectivity (via the width-$3$ cross-overlap $\id{1*1}$) and shell reachability both hold. Shifts $(XX, 2)$, $(XY, 2)$, and $(YY, 2)$ block colours $0$, $1$, and $2$, respectively, leaving colour $3$ free for $C_c$.
+Take $(X, Y) = (\id{abcb}, \id{bcbd})$ from Figure~\ref{fig:chain}. Greedy colouring assigns $C_a \mapsto 0$, $C_b \mapsto 1$, and $C_d \mapsto 2$. Projecting onto the last target $C_c = \{x_2, y_1\}$ yields $X = \id{01*1}$ and $Y = \id{1*12}$. Here $S = \{x_2, y_1\}$, $d^* = 1$, and $B(1) = \Sigma_4$. The width-$3$ cross-overlap $\id{1*1}$ connects $S$ and reaches $B(1)$. Shifts $(XX, 2)$, $(XY, 2)$, and $(YY, 2)$ block colours $0$, $1$, and $2$, leaving colour $3$ free.
 \end{example}
 
-Every configuration branch in Figure~\ref{fig:proof-arch} is realized by an explicit small pair satisfying both target connectivity and shell reachability (Table~\ref{tab:config-examples}). The final row illustrates a self-period contraction ($p_X = 3$) reducing an equal-length multi-target pair to an unequal-length $1{+}1$ pair, while holes $?$ appear only inside asymmetric intermediate projections.
+Table~\ref{tab:config-examples} gives a verified small example for every configuration in Figure~\ref{fig:proof-arch}. Holes $?$ appear only inside asymmetric intermediate projections.
 
 \begin{table}[t]
 \centering
-\caption{Mechanically verified masked-word examples for every configuration in Definition~\ref{def:masked-word} and Figure~\ref{fig:proof-arch}; all pairs satisfy target connectivity and shell reachability.}\label{tab:config-examples}
+\caption{Verified masked-word examples for every configuration in Definition~\ref{def:masked-word} and Figure~\ref{fig:proof-arch}; all pairs satisfy target connectivity and shell reachability.}\label{tab:config-examples}
 \footnotesize
 \setlength{\tabcolsep}{4pt}
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.24\textwidth}>{\raggedright\arraybackslash}p{0.23\textwidth}>{\raggedright\arraybackslash}p{0.10\textwidth}>{\raggedright\arraybackslash}p{0.14\textwidth}>{\raggedright\arraybackslash}p{0.22\textwidth}@{}}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.23\textwidth}>{\raggedright\arraybackslash}p{0.22\textwidth}>{\raggedright\arraybackslash}p{0.10\textwidth}>{\raggedright\arraybackslash}p{0.17\textwidth}>{\raggedright\arraybackslash}p{0.21\textwidth}@{}}
 \toprule
-Configuration & Masked pair $(X, Y)$ & $(m_X, m_Y)$ & $d^*$, $S$ & Overlaps \& blocked colours \\
+Configuration & Masked pair $(X, Y)$ & $(m_X, m_Y)$ & $d^*$, $S$ & Overlaps \& blocks \\
 \midrule
 Shell closure ($d^* = 0$) & $(\id{010}, \id{10*})$ & $(3, 3)$ & $0$, $\{y_2\}$ & $p_X = 2$, cross $w = 2$; blocks $0, 1$ \\
-Short-length shell ($m \le 2d^* + 2$) & $(\id{01*1}, \id{1*12})$ & $(4, 4)$ & $1$, $\{x_2, y_1\}$ & Cross $w = 3$; blocks $0, 1, 2$ ($m = 4$ $K_4$) \\
-No wide cross-overlap ($w < d^* + 2$) & $(\id{0*0*0}, \id{10101})$ & $(5, 5)$ & $1$, $\{x_1, x_3\}$ & $p = 2, 4$, cross $w = 0$; blocks $0, 1$ \\
-One-sided, wide cross-overlap & $(\id{0*010}, \id{01020})$ & $(5, 5)$ & $1$, $\{x_1\}$ & Cross $w = 3 \ge 3$; blocks $1, 2$ \\
-Two-sided multi-target ($|S| \ge 3$) & $(\id{01*1*1}, \id{1*1*12})$ & $(6, 6)$ & $1$, $\{x_2, x_4, y_1, y_3\}$ & Cross $w = 5 \ge 3$; blocks $0, 1, 2$ ($m = 6$ witness) \\
-Two-sided $1{+}1$ ($m \ge 2d^* + 3$) & $(\id{00*0010}, \id{0200*00})$ & $(7, 7)$ & $2$, $\{x_2, y_4\}$ & Cross $w = 5 \ge 4$; blocks $0, 1, 2$ ($m = 7$ witness) \\
-Contraction to unequal-length $1{+}1$ & $(\id{0*10*10}, \id{10*1020}) \to (\id{0*10}, \id{10*1020})$ & $(7, 7) \to (4, 7)$ & $1$, $|S|: 3 \to 2$ & Shrink $X$ by $p_X = 3$; cross $w: 5 \to 4$ \\
+Short shell ($m \le 2d^* + 2$) & $(\id{01*1}, \id{1*12})$ & $(4, 4)$ & $1$, $\{x_2, y_1\}$ & Cross $w = 3$; blocks $0, 1, 2$ ($m = 4$) \\
+No wide cross-overlap & $(\id{0*0*0}, \id{10101})$ & $(5, 5)$ & $1$, $\{x_1, x_3\}$ & $p = 2, 4$, cross $w = 0$; blocks $0, 1$ \\
+One-sided, wide cross & $(\id{0*010}, \id{01020})$ & $(5, 5)$ & $1$, $\{x_1\}$ & Cross $w = 3 \ge 3$; blocks $1, 2$ \\
+Two-sided multi-target & $(\id{01*1*1}, \id{1*1*12})$ & $(6, 6)$ & $1$, $\{x_2, x_4, y_1, y_3\}$ & Cross $w = 5 \ge 3$; blocks $0, 1, 2$ ($m = 6$) \\
+Two-sided $1{+}1$ & $(\id{00*0010}, \id{0200*00})$ & $(7, 7)$ & $2$, $\{x_2, y_4\}$ & Cross $w = 5 \ge 4$; blocks $0, 1, 2$ ($m = 7$) \\
+Prefix contraction ($p_X = 3$) & $(\id{0*10*10}, \id{10*1001}) \to (\id{0*10}, \id{10*1001})$ & $(7, 7) \to (4, 7)$ & $1$, $\{x_1, x_4, y_2\} \to \{x_1, y_2\}$ & Cross $w: 5 \to 4$; blocks $0, 1$ survive \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\section{Proof Sketch of the Main Theorems}\label{sec:strategy}
+\section{Proof Architecture and Key Reductions}\label{sec:strategy}
 
-The formalization proves both $3$-degeneracy of the conflict graph $G_2(M)$ (\id{g2\_three\_degenerate}) and four-letter pair-correlation saturation (\id{pair\_saturation\_q4}) through five sequential reductions, depicted in Figure~\ref{fig:proof-arch}. Throughout this section, we write the argument in standard mathematical terminology and place Lean~4 invariant and theorem identifiers in parentheses.
+Why do four colours always suffice? Long shifts constrain positions near word ends first, so ordering components by boundary distance locks in the shell $B(d^*)$ early. Any colour blocked at a later component must echo back to $B(d^*)$ along exact overlaps. Blocking four distinct colours at once forces conflicting periods. Those periods either shrink $m_X + m_Y$ or reduce to a rigid $1{+}1$ alignment that cannot hold four colours.
+
+Figure~\ref{fig:proof-arch} outlines the five-step reduction from realizable matrices to Theorem~\ref{thm:main}. We state each step as a lemma, proposition, or corollary, noting its main Lean module in parentheses.
 
 \begin{figure}[t]
 \centering
@@ -337,47 +368,88 @@ The formalization proves both $3$-degeneracy of the conflict graph $G_2(M)$ (\id
   \draw[->, thick] (rect.south) |- (main.west);
   \draw[->, thick] (p11.south) |- (main.east);
 \end{tikzpicture}
-\caption{Five-step reduction architecture settling both parts of Theorem~\ref{thm:main} in Lean~4 core.}\label{fig:proof-arch}
+\caption{Five-step reduction architecture proving both parts of Theorem~\ref{thm:main} in Lean~4 core.}\label{fig:proof-arch}
 \end{figure}
 
-\subsection*{Step 1: Boundary-Distance Greedy Colouring for All Clause Sizes}
-Fix a realizable correlation matrix $M$ over $[q]$ and partition the $2m$ letter positions into equality components (\id{Component M}). To prove four-letter saturation directly (\id{pair\_saturation\_q4\_of\_bound}), construct a partial $4$-colouring component by component in non-decreasing order of component boundary distance (internal helper \id{ValidPartialColoring} in \id{ShellBridge.lean}). Whenever a partial colouring avoids collapsing any $0$-shift on coloured components, test whether some colour $c \in \{0, 1, 2, 3\}$ extends it validly to the next uncoloured component $C$ (\id{extend\_validPartialColoring\_of\_bound}). If no such $c$ exists, each of the four colours encounters a $0$-shift whose non-$C$ positions all lie in coloured components matching $c$ (\id{Blocks}), except for at least one alignment pairing $C$ against $c$. This handles disjunctive pair-clauses of arbitrary size $|D(E, s)| \ge 1$ uniformly without reducing constraint colouring to colouring $G_2(M)$, while the same hypothesis gives the reverse-distance degree bound of at most $3$ on $G_2(M)$ (\id{pair\_g2\_three\_degenerate\_of\_bound}).
+\begin{lemma}[Reduction to the equal-length blocked-colour bound]\label{lem:bridge}
+Suppose no equal-length pair $(X, Y)$ of hole-free masked words with target distance $d^*$, target connectivity, and shell reachability blocks four distinct colours. Then, for every $q$-realizable matrix $M$ of length $m \ge 1$:
+\begin{enumerate}[label=(\alph*)]
+  \item Every component $C$ has at most three $G_2$-neighbours $N$ with $\minDist(N) \le \minDist(C)$, so $G_2(M)$ is $3$-degenerate.
+  \item Greedy $4$-colouring along non-decreasing $\minDist(C)$ extends validly at every step, so $\mathcal{H}(M)$ admits a valid $4$-colouring (\id{ShellBridge.lean}).
+\end{enumerate}
+\end{lemma}
 
-\subsection*{Step 2: Reduction to the Two-Word Blocked-Colour Bound}
-Projecting $M$ relative to the target component $C$ (\id{symOf}) replaces every position in $C$ by the target symbol $*$ and non-$C$ components by their assigned colours or holes. This translates a blocked greedy extension into the equal-length blocked-colour bound (\id{EqLenBlockedBoundAt}): a pair of length-$m$ hole-free masked words $(X, Y)$ with minimum target boundary distance $d^*$, target connectivity, shell reachability, and four distinct blocked colours must yield a contradiction. Two boundary cases close immediately: when $d^* = 0$, every target position lies on an endpoint (\id{two\_word\_dstar\_zero\_of\_blk\_reach}), and when $m \le 2d^* + 2$, every position in both words lies inside the shell $B(d^*)$ (\id{two\_word\_shortShell\_at\_most\_three}). All remaining cases satisfy $d^* \ge 1$ and $m \ge 2d^* + 3$.
+\begin{proof}[Proof idea]
+Suppose a partial valid $4$-colouring fails to extend to the next component $C$. Then each colour $c \in [4]$ hits a $0$-shift whose non-$C$ positions all carry colour $c$, with at least one alignment pairing $C$ against $c$. Replacing $C$ by $*$ and coloured components by their colours turns this blocked step into a masked-word pair blocking all four colours. This handles pair-clauses of every size $|D(E, s)| \ge 1$ at once. The same projection proves the reverse-distance degree bound of $3$ on $G_2(M)$.
+\end{proof}
 
-\subsection*{Step 3: Closure Without Wide Cross-Overlaps and in the One-Sided Case}
-First, if $(X, Y)$ admits no wide cross-overlap of width at least $d^* + 2$, local period constraints along boundary-distance shells prevent four distinct colours from being blocked simultaneously (\id{NoWideCross.lean}, exporting \id{exists\_wide\_cross\_of\_bound}). Next, suppose every target position lies in a single word ($S_X = \emptyset$ or $S_Y = \emptyset$). Contractions of both words (\id{one\_sided\_X\_contract\_to\_single\_star}, \id{Y\_contract\_to\_min}) pass through intermediate unequal-length pairs, subsuming the former single-target normalization inside the short-$Y$ invariant (\id{shortY\_at\_most\_three} in \id{OneSidedClose.lean}). They reduce $(X, Y)$ to periodic or short-length base pairs where at most three colours can be blocked (\id{one\_sided\_at\_most\_three}). Every surviving obstruction must therefore have a wide cross-overlap and target positions in both words.
+\begin{lemma}[Boundary-shell, no-wide-cross, and one-sided closures]\label{lem:easy-closures}
+Any equal-length masked-word pair $(X, Y)$ blocking four distinct colours under the hypotheses of Lemma~\ref{lem:bridge} satisfies:
+\begin{enumerate}[label=(\alph*)]
+  \item $d^* \ge 1$ and $m \ge 2d^* + 3$ (\id{ShellClosure.lean});
+  \item at least one wide cross-overlap of width $w \ge d^* + 2$ (\id{NoWideCross.lean});
+  \item target positions in both words, so $S_X \neq \emptyset$ and $S_Y \neq \emptyset$ (\id{OneSidedMain.lean}).
+\end{enumerate}
+\end{lemma}
 
-\subsection*{Step 4: Arbitrary-Length Two-Sided Multi-Target Contractions}
-Single-word contractions shrink only $X$ or only $Y$, breaking $m_X = m_Y$ during induction. Two-sided pairs are therefore lifted from equal lengths $(m, m)$ to arbitrary-length word pairs $(m_X, m_Y)$ (\id{TwoSidedInv}) satisfying $m_X, m_Y \ge 2d^* + 1$ and $m_X = m_Y \implies X \neq Y$, normalized up to word swap so $m_Y \le m_X$. Whenever an initial or contracted pair lands on equal lengths with equal words ($m_X = m_Y$ and $X = Y$), equal-word elimination closes immediately (\id{eq\_words\_false}, via \id{softTwoSidedInv\_to\_inv\_or\_false}).
+\begin{proof}[Proof idea]
+If $d^* = 0$, every target lies at an endpoint, leaving too few distinct blocking shifts. If $m \le 2d^* + 2$, every position lies in the boundary shell $B(d^*)$ and direct shell closure bounds blocked colours by $3$. Without a wide cross-overlap ($w \ge d^* + 2$), local shell periods prevent four colours from colliding. Finally, if all targets lie in one word, contracting through unequal-length intermediate pairs reduces $(X, Y)$ to the short-$Y$ base case, where at most three colours can be blocked.
+\end{proof}
 
-If both lengths satisfy $m_X, m_Y \le 2d^* + 2$, direct shell closure finishes at once (\id{two\_word\_shortShell\_at\_most\_three}); otherwise $m_Y \in \{2d^* + 1, 2d^* + 2\}$ may hold while $m_X \ge 2d^* + 3$. Whenever $|S| \ge 3$ (\id{MultiTarget}), up to swap and reversal one of five contraction triggers applies (\id{multi\_target\_trigger}):
-\begin{itemize}
-  \item Self-period prefix contraction in $X$ (\id{SelfPeriodPrefixTrigger}, \id{self\_period\_prefix\_contract}): replaces $X$ by its prefix \id{X.takePrefix pX} of length $m_X - p_X$ along its minimal target-carrying self-overlap period $p_X$.
-  \item Embedded cross-shift excision (\id{EmbeddedCrossTrigger}, \id{embedded\_cross\_contract}): removes an interior factor (\id{deleteFactor}) inside \id{FactorExcision.lean}.
-  \item Straddling cross-shift excision (\id{StraddlingCrossTrigger}, \id{straddling\_cross\_contract}): excises a straddling factor using the same shared machinery in \id{FactorExcision.lean}.
-  \item Overhanging double-shift contraction (\id{DoubleShiftTrigger}, \id{MultiTargetDoubleShift.lean}): splits via \id{double\_shift\_case\_split} into either direct contraction (\id{double\_shift\_case1\_contract}) or a swapped \id{SelfPeriodPrefixTrigger}.
-  \item Simultaneous-period contraction (\id{SimultaneousPeriodTrigger}, \id{simultaneous\_period\_contract}): shrinks both $X$ and $Y$ together in \id{MultiTarget.lean}.
-\end{itemize}
-Each trigger either derives a contradiction directly or produces a strictly shorter pair with $m_X' + m_Y' < m_X + m_Y$ preserving all invariants.
+\begin{lemma}[Universal $1$-colour blocking transfer]\label{lem:universal-transfer}
+Let $(X, Y)$ and $(X', Y')$ be masked-word pairs satisfying target distance $d^*$, target connectivity, and shell reachability, with $(X', Y')$ hole-free. Suppose $X$ and $X'$ (and likewise $Y$ and $Y'$) share both a prefix and a suffix of length $M$, where two targets $s_L, s_R$ of $(X, Y)$ satisfy
+\begin{align*}
+  \operatorname{leftSpan}(s_L) + \operatorname{rightSpan}(s_R) + 1 &\le M.
+\end{align*}
+Then every colour blocked in $(X, Y)$ is also blocked in $(X', Y')$ (\id{BlocksTransfer.lean}).
+\end{lemma}
 
-A single \emph{universal $1$-colour blocking transfer} theorem (\id{universal\_blocks\_transfer} in \id{BlocksTransfer.lean}) replaces the former 9,714-line simultaneous-splice case split (\id{TwoSidedMultiR1Splice.lean}) used in early versions of this proof. Across a self-period prefix contraction, any surviving blocking shift lifts directly through a single uniform prefix--suffix boundary transfer, collapsing \id{MultiTargetSelfPeriod.lean} to just 361 lines.
+This single lemma replaces the earlier 9,714-line simultaneous-splice case split (formerly \id{TwoSided\allowbreak MultiR1Splice.lean}). It lifts any surviving blocking shift uniformly across a prefix contraction, cutting \id{MultiTarget\allowbreak SelfPeriod.lean} to 361 lines.
 
-\subsection*{Step 5: Minimal Two-Sided \texorpdfstring{$1{+}1$}{1+1} Base Case and Main Assembly}
-By strong induction on $m_X + m_Y$ (\id{two\_sided\_false}), repeated arbitrary-length contractions either terminate in a direct contradiction or reduce the target set to a minimal two-sided $1{+}1$ pair (\id{TwoSided11Pair}) with one target position in $X$ and one in $Y$ over arbitrary lengths $(m_X, m_Y)$. Unique target positions fix a rigid alignment between $X$ and $Y$ (private helpers \id{Pair11Norm} and \id{BlocksDisp11} in \id{TwoSidedPair11.lean}), reducing every blocking shift to boundary displacements that cannot accommodate four colours simultaneously (\id{two\_sided\_11\_false}). Substituting the unconditional contraction theorems into the master induction establishes the blocked-colour bound (\id{eq\_len\_blocked\_bound}), discharging both parts of Theorem~\ref{thm:main} (\id{g2\_three\_degenerate}, \id{pair\_saturation\_q4}).
+\begin{example}[Prefix contraction and blocking transfer]\label{ex:transfer}
+Take $(X, Y) = (\id{0*10*10}, \id{10*1001})$ from the last row of Table~\ref{tab:config-examples}, where $d^* = 1$ and $X$ has self-period $p_X = 3$. Contracting $X$ to its length-$4$ prefix $X' = \id{0*10}$ preserves a shared prefix and suffix of length $M = 4$:
+\begin{align*}
+  X &= \id{0*10*10} \;\xrightarrow{\text{drop } p_X = 3}\; X' = \id{0*10}, &
+  Y &= \id{10*1001}.
+\end{align*}
+The extremal targets $s_L = x_1$ and $s_R = x_4$ satisfy $1 + 2 + 1 = 4 \le M$. Target connectivity survives because $x_1$ and $y_2$ align under the width-$4$ cross-overlap $\delta = -1$ ($X'[0..3] = Y[1..4] = \id{0*10}$). In $(X, Y)$, colour $0$ is blocked by $(YY, 3)$, $(XY, -4)$, and $(XY, -1)$, while colour $1$ is blocked by $(XY, -5)$. Contraction destroys $(XY, -1)$, because $X'$ now matches $Y[1..4]$ exactly. Yet Lemma~\ref{lem:universal-transfer} keeps both colours blocked: colour $0$ survives via $(YY, 3)$ and $(XY, -4)$, and colour $1$ survives via $(XY, -5)$.
+\end{example}
 
-\begin{remark}[Why arbitrary-length lifting is essential to the induction]\label{rem:why-arbitrary-length}
-The proof genuinely relies on arbitrary-length (unequal-length) pairs and cannot stay inside equal-length pairs ($m_X = m_Y$) without changing its strategy. Both the one-sided branch (\id{one\_sided\_X\_contract\_to\_single\_star}, \id{Y\_contract\_to\_min}) and three of the five two-sided multi-target triggers (\id{SelfPeriodPrefixTrigger}, \id{EmbeddedCrossTrigger}, \id{StraddlingCrossTrigger}) shrink only one word while leaving the other fixed. Strong induction on $m_X + m_Y$ can therefore reach unequal-length $1{+}1$ base pairs (such as $(7, 7) \to (4, 7)$ in Table~\ref{tab:config-examples}), making the arbitrary-length $1{+}1$ proof (\id{TwoSidedPair11.lean}) necessary.
+To close the remaining two-sided case by induction, lift from equal lengths $(m, m)$ to \emph{arbitrary-length} pairs $(m_X, m_Y)$ with $m_X, m_Y \ge 2d^* + 1$ and $m_X = m_Y \implies X \neq Y$, normalized so $m_Y \le m_X$. Whenever a contraction produces equal words ($m_X = m_Y$ and $X = Y$), equal-word elimination closes immediately (\id{MultiTarget.lean}).
 
-The obstruction is structural rather than merely a bookkeeping artifact. In an equal-length pair $(X, Y)$, word $X$ can possess a self-period $p_X$ (or an embedded-shift period $q_0 = d_2 - d_1$ under \id{EmbeddedCrossTrigger}) that $Y$ does not share. Deleting $p_X$ or $q_0$ letters from $Y$ to keep $m_X' = m_Y'$ would destroy $Y$'s blocking shifts and shell reachability. Lifting from equal lengths $(m, m)$ to arbitrary lengths $(m_X, m_Y)$ thus acts as an induction-loading step closing the invariant under asymmetric single-word contractions. Any proof staying strictly inside equal-length pairs would require a different strategy, such as a non-inductive fixed-length periodicity argument.
+\begin{proposition}[Five-trigger multi-target contraction]\label{prop:five-triggers}
+Let $(X, Y)$ be an arbitrary-length two-sided masked-word pair blocking four distinct colours, with $m_Y \le m_X$ and $|S| \ge 3$. If both lengths are at most $2d^* + 2$, shell closure gives an immediate contradiction. Otherwise, up to word swap and reversal, one of five triggers applies (\id{MultiTargetDefs.lean}):
+\begin{enumerate}[label=(\arabic*)]
+  \item Self-period prefix contraction in $X$: replaces $X$ by its length-$(m_X - p_X)$ prefix via Lemma~\ref{lem:universal-transfer} (\id{MultiTargetSelfPeriod.lean}).
+  \item Embedded cross-shift excision: removes an interior factor from $X$ (\id{FactorExcision.lean}).
+  \item Straddling cross-shift excision: removes a straddling factor from $X$ (\id{FactorExcision.lean}).
+  \item Overhanging double-shift contraction: either contracts directly or reduces to a swapped trigger~(1) (\id{MultiTargetDoubleShift.lean}).
+  \item Simultaneous-period contraction: shrinks both $X$ and $Y$ together (\id{MultiTarget.lean}).
+\end{enumerate}
+Each trigger either yields a contradiction or produces a valid pair $(X', Y')$ with $m_X' + m_Y' < m_X + m_Y$.
+\end{proposition}
+
+\begin{proposition}[Arbitrary-length $1{+}1$ impossibility]\label{prop:pair11}
+No arbitrary-length two-sided masked-word pair $(X, Y)$ with $|S_X| = |S_Y| = 1$ blocks four distinct colours (\id{TwoSidedPair11.lean}).
+\end{proposition}
+
+\begin{proof}[Proof idea]
+Unique target positions fix a rigid alignment between $X$ and $Y$. Every blocking shift reduces to a boundary displacement on this fixed frame. Finite casework over the displacement windows shows that at most three distinct colours can be blocked at once.
+\end{proof}
+
+\begin{corollary}[Unconditional closure of Theorem~\ref{thm:main}]\label{cor:closure}
+Strong induction on $m_X + m_Y$ using Propositions~\ref{prop:five-triggers} and~\ref{prop:pair11} rules out every arbitrary-length two-sided pair blocking four colours (\id{TwoSidedMain.lean}). Together with Lemma~\ref{lem:easy-closures}, this verifies the hypothesis of Lemma~\ref{lem:bridge} and proves both parts of Theorem~\ref{thm:main} (\id{Hypergraph.lean}).
+\end{corollary}
+
+\begin{remark}[Why arbitrary-length lifting is essential]\label{rem:why-arbitrary-length}
+The induction cannot stay inside equal-length pairs ($m_X = m_Y$). Both the one-sided branch and three of the five multi-target triggers (triggers 1--3 of Proposition~\ref{prop:five-triggers}) shrink only one word. Thus strong induction on $m_X + m_Y$ can land on unequal-length $1{+}1$ base pairs such as $(4, 7)$ in Example~\ref{ex:transfer}. In an equal-length pair, $X$ may have a self-period $p_X$ that $Y$ lacks. Deleting $p_X$ letters from $Y$ would break $Y$'s blocking shifts and shell reachability. Lifting to $(m_X, m_Y)$ is therefore a genuine induction-loading step.
 \end{remark}
 
 \section{Lean 4 Core Formalization and Verification Audit}\label{sec:lean-audit}
 
-At commit \id{e2cc7a5}, the Lean~4 library consists of 31 files totalling 21,452 lines arranged in one root import file (\id{WordOverlapProofs.lean}, 30 lines) and six dependency layers (Table~\ref{tab:lean-layers}). Every module compiles cleanly under Lean~\id{v4.36.0} core (64 Lake jobs) with zero external dependencies, zero \id{sorry} placeholders, zero custom \id{axiom} declarations, and zero \id{maxHeartbeats} overrides. Layer~1 develops Fine--Wilf periodicity \cite{FineWilf1965}, single-word binary saturation \cite{GuibasOdlyzko1981Periods}, and the single-word $G_2(v)$ $1$-degeneracy theorem. Layer~2 sets up pair matrices, the mismatch constraint system equivalence, decoupled boundary-distance peeling (\id{Pair/MinDist.lean}), and the standalone unbordered proof \id{pair\_saturation\_unbordered} (\id{Pair/Regimes.lean}). It also supplies the finite $m = 4, 6, 7$ and $m = 9$ witnesses and the top-level proofs of Theorem~\ref{thm:main} (\id{Pair/Hypergraph.lean}).
+At commit \id{e2cc7a5}, the Lean~4 library spans 31 files and 21,452 lines: one root import file (\id{WordOverlapProofs.lean}, 30 lines) and six dependency layers (Table~\ref{tab:lean-layers}). In Lean~4, every proved statement uses the keyword \id{theorem} uniformly, whether this paper labels it a lemma, proposition, theorem, or corollary.
 
-Layers~3--6 carry out the masked-word boundary-shell reductions, universal blocking transfer (\id{BlocksTransfer.lean}), one-sided closures, arbitrary-length multi-target contractions with shared factor excision (\id{FactorExcision.lean}), and the arbitrary-length $1{+}1$ base case (\id{TwoSidedPair11.lean}). See \id{docs/CODEBASE\_WALKTHROUGH.md} for the complete file-by-file symbol index and \id{docs/TERMINOLOGY.md} for the unified terminology map.
+Every module compiles cleanly in Lean~\id{v4.36.0} core (64 Lake jobs) with zero external dependencies. Layer~1 proves Fine--Wilf periodicity \cite{FineWilf1965}, single-word binary saturation \cite{GuibasOdlyzko1981Periods}, and single-word $G_2(v)$ $1$-degeneracy. Layer~2 defines pair matrices, the mismatch constraint system equivalence, boundary-distance peeling, the standalone unbordered proof \id{pair\_saturation\_unbordered}, the $m = 4, 6, 7, 9$ witnesses, and both top-level theorems. Layers~3--6 implement masked-word boundary shells, universal blocking transfer, one-sided closures, five-trigger contractions, and the $1{+}1$ base case. See \id{docs/CODEBASE\_WALKTHROUGH.md} for the module index and \id{docs/TERMINOLOGY.md} for the vocabulary map.
 
 \begin{table}[t]
 \centering
@@ -402,29 +474,51 @@ Total & 31 files (zero external dependencies) & 21,452 \\
 \end{table}
 
 \subsection{Verification and Axiom Audit}\label{subsec:audit}
-At commit \id{e2cc7a5}, the complete repository satisfies five verification checks:
+At commit \id{e2cc7a5}, the library passes five checks:
 \begin{itemize}
-  \item Clean full build: \id{lake build} compiles all 64 jobs with exit code 0 and zero compiler warnings on Lean~4.36.0 core.
-  \item Completeness and purity: comment-stripped auditing across all 31 \id{.lean} files confirms zero occurrences of \id{sorry}, \id{admit}, custom \id{axiom}, \id{maxHeartbeats}, \id{native\_decide}, or \id{unsafe}.
-  \item Kernel axiom audit: evaluating \id{\#print axioms} on \id{g2\_three\_degenerate}, \id{pair\_saturation\_q4}, \id{two\_sided\_false}, \id{eq\_len\_blocked\_bound}, \id{SingleWord.autocorr\_q2\_saturation}, and \id{SingleWord.single\_word\_g2\_one\_degenerate} reports only the three standard Lean core axioms (\id{propext}, \id{Classical.choice}, \id{Quot.sound}).
-  \item Minimal specification base: because the Lean kernel checks every downstream proof step automatically, a referee needs to inspect only the foundational definitions and theorem statements in \id{Basic.lean} (175 lines), \id{Pair/Defs.lean} (144 lines), \id{Pair/HypergraphDefs.lean} (189 lines), and \id{Pair/Hypergraph.lean} (33 lines) --- 541 lines in total.
-  \item Readability and documentation: all 317 public declarations carry docstrings, 542 internal helpers are \id{private}, and no theorem reaches 120 lines (maximum 119 lines).
+  \item Clean full build: \id{lake build} runs 64 jobs with exit code 0 and zero warnings on Lean~4.36.0 core.
+  \item Completeness and purity: comment-stripped scanning of all 31 \id{.lean} files finds zero \id{sorry}, \id{admit}, custom \id{axiom}, \id{maxHeartbeats}, \id{native\_decide}, or \id{unsafe}.
+  \item Kernel axiom audit: \id{\#print axioms} on \id{g2\_three\_degenerate}, \id{pair\_saturation\_q4}, \id{two\_sided\_false}, \id{eq\_len\_blocked\_bound}, \id{SingleWord.autocorr\_q2\_saturation}, and \id{SingleWord.single\_word\_g2\_one\_degenerate} reports only \id{propext}, \id{Classical.choice}, and \id{Quot.sound}.
+  \item Minimal specification base: referees need inspect only \id{Basic.lean} (175 lines), \id{Pair/Defs.lean} (144), \id{Pair/HypergraphDefs.lean} (189), and \id{Pair/Hypergraph.lean} (33) --- 541 lines total.
+  \item Readability metrics: all 317 public declarations have docstrings, 542 helpers are \id{private}, and no theorem reaches 120 lines (maximum 119).
 \end{itemize}
 
-\section{Computational Exploration, Strategy Evolution, and Proof Complexity}\label{sec:computational}
+\section{Computational Exploration and the Role of SAT Oracles}\label{sec:computational}
 
-Bounded enumeration, C searches, and SAT experiments across $m \le 24$ (and structured period tuples up to $m_Y \le 250$) established sharp structural obstructions and guided invariant selection during development (recorded in \id{docs/G2\_THREE\_DEGENERATE\_ANALYSIS.md} and \id{docs/PAIR\_SATURATION\_STRATEGY.md}):
+Bounded searches and SAT experiments guided invariant choice before we wrote Lean proofs. All scripts are recorded alongside \id{docs/G2\_THREE\_DEGENERATE\_ANALYSIS.md} and \id{docs/PAIR\_SATURATION\_STRATEGY.md}.
+
+\subsection{Computational Representations}\label{subsec:comp-reps}
+Our Python and C scripts encode word pairs in two complementary ways:
+\begin{enumerate}[label=(\arabic*)]
+  \item Word-pair enumeration (\id{verify\_oeis.py}, \id{parallel\_corr\_search.py}, \id{stage0\_gap\_search.c}, \id{stage0c\_search.c}, \id{stage1\_m2\_greedy\_probe.c}): scripts generate canonical \emph{Restricted Growth Strings} (RGS) \cite{Milne1977} obeying
+  \begin{align*}
+    w[0] &= 0, & w[i] &\le 1 + \max_{j < i} w[j].
+  \end{align*}
+  This removes letter-permutation duplicates while keeping $q$ unbounded up to $2m$ for $m \le 6$ (up to $\operatorname{Bell}(12) = 4{,}213{,}597$ pairs in C).
+  \item Exact SAT/CNF encoding (\id{stage0a\_g2\_sat.py} through \id{stage2\_unsat\_cores.py}): variables \id{b(E, s)} pick the $4m$ bits of $M$ under $\{I, T, V, TV\}$ symmetry breaking. Canonical representatives \id{rep(u, r)} and BFS acyclicity enforce equality components, while unary counters bound degree and $\minDist$. Runs at $m \in \{14, 15, 16\}$ use parallel \emph{cube-and-conquer} \cite{Heule2012CubeConquer} with CaDiCaL \cite{Biere2024}. UNSAT cores use Glucose \id{get\_core()} \cite{AudemardSimon2018}.
+\end{enumerate}
+
+\subsection{Phase 1--2 Empirical Findings}\label{subsec:empirical}
+The key invariant tested across all $q$ is the boundary-distance degree bound:
+\begin{align}
+  \bigl|\{N \in N_{G_2}(C) : \minDist(N) \le \minDist(C)\}\bigr| &\le 3. \label{eq:m2-strong}
+\end{align}
+Five findings shaped the final proof:
 \begin{itemize}
-  \item Sharpness of $3$-degeneracy via the Zimin $3$-tree family: defining the \emph{Zimin words} recursively by $Z_1 = bcb$ and $Z_k = Z_{k-1} c_k Z_{k-1}$ \cite{Zimin1984} and pairing $X = a Z_k$, $Y = Z_k d$ of length $m = 2^k$ produces $3$-trees on $n = k + 3$ components with $3n - 6$ edges and maximum degree $\Delta(G_2(M)) = n - 1$, yet degeneracy $3$ by peeling $c_k, c_{k-1}, \dots, c_1$ in reverse order. Thus no valid proof of $3$-degeneracy can bound $\Delta(G_2(M))$ by a constant.
-  \item Exact absence of $4$-cores through $m = 16$ (\id{stage0a\_g2\_sat.py}): SAT encoding of a $4$-core in $G_2(M)$ over all realizable matrices returns \id{UNSAT} for every $m \in [4, 16]$ (up to $42{,}926$ variables and $281{,}804$ clauses in $163.95\text{s}$ via $8$-worker cube-and-conquer, Table~\ref{tab:sat-summary}). In $16$-thread C search (\id{stage0c\_search.c}, $186{,}096{,}064$ pairs across $m = 11 \dots 20$), \id{max\_degen = 3}, \id{max\_4core = 0}, and every densest $3$-core satisfies $e = 3n - 6$.
-  \item Refutation of weaker peeling invariants (\id{stage0\_peeling\_sat.py}): minimum-multiplicity peeling (choosing a component of smallest cardinality, \id{M1}) fails at $m = 8$ on Zimin $a Z_2 d$. Interior-component peeling (preferring maximum $\minDist$, \id{M3} and \id{M3\_strong}) fails at $m = 13$ ($|S| = 5$), where interior singletons $\{x_1\}, \{y_{11}\}$ reach degree $4$. Naive boundary-distance position counting also fails on the length-$6$ witness pair (\id{abbcbb}, \id{bbcbbd}), where $\{x_3, y_2\}$ has $d^* = 2$ while all three of its $G_2$-neighbours sit at $\minDist = 0$.
-  \item Survival of boundary-distance ordering and greedy $4$-colouring: the boundary-distance degree bound $|\{N \in N_{G_2}(C) : \minDist(N) \le \minDist(C)\}| \le 3$ (\id{M2\_strong}) yielded \id{UNSAT} across all $m \le 15$ ($6$-worker cube-and-conquer at $m = 15$ in $114.34\text{s}$) and zero failures across $56.6\text{M}$ exhaustive and heuristic pairs in C ($m \le 24$). All $20$ tight $3$-core classes for $m = 5 \dots 9$ satisfy boundary-distance simpliciality --- every maximum-$\minDist$ vertex of a $3$-core has a clique of $\minDist$-non-increasing neighbours (\id{M2\_simplicial}, \id{UNSAT} through $m = 11$). No $(K_5 - e)$ colour-forcing subgraph appears through $m = 12$ (\id{D4\_lock}, \id{UNSAT}), and increasing-$\minDist$ greedy $4$-colouring succeeds with $0$ failures across all $56.6\text{M}$ tested pairs up to $m = 24$ (\id{stage1\_m2\_greedy\_probe.c}).
-  \item Per-entry degree bounds (\id{stage2\_unsat\_cores.py}, Table~\ref{tab:stage2}): across $m = 5 \dots 9$, a single entry $E$ can supply $2$ $\minDist$-non-increasing neighbours ($XY \ge 2$ at $m = 5$; $XX \ge 2$ at $m = 6$), and mixed entries can sum to $3$ ($XX + XY \ge 3$ at $m = 7$). However, $XX \ge 3$, $XY \ge 3$, $|D(C^*)| \ge 3$, $|K(C^*)| \ge 3$, and disjoint $(|D(C^*)| = 2, |K(C^*)| = 2)$ (\id{all4\_distinct}) are all \id{UNSAT} for $m \in [5, 9]$.
+  \item Zimin $3$-trees prove sharpness: define the \emph{Zimin words} \cite{Zimin1984} by
+  \begin{align*}
+    Z_1 &= bcb, & Z_k &= Z_{k-1} c_k Z_{k-1}.
+  \end{align*}
+  Pairing $X = a Z_k$ and $Y = Z_k d$ (length $m = 2^k$) yields a $3$-tree on $n = k + 3$ components with $3n - 6$ edges and $\Delta(G_2(M)) = n - 1$. Peeling $c_k, \dots, c_1$ shows degeneracy $3$. Thus no proof can bound $\Delta(G_2(M))$ by a constant.
+  \item No $4$-cores through $m = 16$ (\id{stage0a\_g2\_sat.py}): SAT returns \id{UNSAT} for every $m \in [4, 16]$ (Table~\ref{tab:sat-summary}), peaking at $42{,}926$ variables and $281{,}804$ clauses in $163.95\text{s}$. In $16$-thread C search (\id{stage0c\_search.c}, $186.1\text{M}$ pairs, $m = 11 \dots 20$), \id{max\_degen = 3}, \id{max\_4core = 0}, and every densest $3$-core satisfies $e = 3n - 6$.
+  \item Weaker peeling orders fail (\id{stage0\_peeling\_sat.py}): smallest-component peeling (\id{M1}) fails at $m = 8$ on $a Z_2 d$. Interior-first peeling (\id{M3}, \id{M3\_strong}) fails at $m = 13$, where singletons $\{x_1\}, \{y_{11}\}$ reach degree $4$. Position counting also fails at $m = 6$ on $(\id{abbcbb}, \id{bbcbbd})$.
+  \item Boundary-distance ordering succeeds: bound~\eqref{eq:m2-strong} (\id{M2\_strong}) returns \id{UNSAT} for all $m \le 15$ and passes $56.6\text{M}$ C pairs up to $m = 24$. All $20$ tight $3$-cores ($m = 5 \dots 9$) are boundary-distance simplicial (\id{M2\_simplicial}, \id{UNSAT} through $m = 11$). No $(K_5 - e)$ subgraph appears through $m = 12$ (\id{D4\_lock}, \id{UNSAT}).
+  \item Per-entry degree bounds (\id{stage2\_unsat\_cores.py}, Table~\ref{tab:stage2}): one entry can give $2$ neighbours ($XY \ge 2$ at $m = 5$; $XX \ge 2$ at $m = 6$), and mixed entries reach $3$ ($XX + XY \ge 3$ at $m = 7$). Yet $XX \ge 3$, $XY \ge 3$, $|D(C^*)| \ge 3$, $|K(C^*)| \ge 3$, and \id{all4\_distinct} are all \id{UNSAT} for $m \in [5, 9]$.
 \end{itemize}
 
 \begin{table}[t]
 \centering
-\caption{Selected SAT verification runs across all $q$ for $4$-core absence ($m = 4 \dots 16$), boundary-distance degree bound \id{M2\_strong} ($m = 6 \dots 15$), boundary-distance simpliciality \id{M2\_simplicial} ($m = 6 \dots 11$), and $(K_5 - e)$ colour-forcing subgraph \id{D4\_lock} ($m = 5 \dots 12$); ``w.'' abbreviates worker.}\label{tab:sat-summary}
+\caption{Selected SAT verification runs across all $q$ for $4$-core absence ($m = 4 \dots 16$), \id{M2\_strong} ($m = 6 \dots 15$), \id{M2\_simplicial} ($m = 6 \dots 11$), and \id{D4\_lock} ($m = 5 \dots 12$); ``w.'' means worker.}\label{tab:sat-summary}
 \footnotesize
 \setlength{\tabcolsep}{4pt}
 \begin{tabular}{@{}rrrrrrrr@{}}
@@ -446,7 +540,7 @@ $16$ & $42{,}926$ & $281{,}804$ & $163.95\text{s}$ & --- & --- & --- & $8$-w. cu
 
 \begin{table}[t]
 \centering
-\caption{Per-entry degree-bound sweep (\id{stage2\_unsat\_cores.py}, $m = 5 \dots 9$, \id{Glucose42}) testing $\minDist$-non-increasing neighbours at $v^*$; \id{all4\_distinct} encodes disjoint $(|D(C^*)| = 2, |K(C^*)| = 2)$.}\label{tab:stage2}
+\caption{Per-entry degree-bound sweep (\id{stage2\_unsat\_cores.py}, $m = 5 \dots 9$, \id{Glucose42}); \id{all4\_distinct} encodes disjoint $(|D(C^*)| = 2, |K(C^*)| = 2)$.}\label{tab:stage2}
 \footnotesize
 \setlength{\tabcolsep}{3.5pt}
 \begin{tabular}{@{}ccccccccc@{}}
@@ -462,116 +556,119 @@ $9$ & \id{SAT} & \id{UNSAT} & \id{SAT} & \id{UNSAT} & \id{UNSAT} & \id{UNSAT} & 
 \end{tabular}
 \end{table}
 
-\subsection{Proof Strategy Evolution and Final Role of SAT Oracles}\label{subsec:history}
-Early remarks asked whether an automated theorem prover could handle period sets directly \cite{Leopardi2010ACCMCC,Leopardi2014MO}. They noted that manual overlap casework was too error-prone, and Neil Strickland suggested pairing SAT-based reformulation with a proof assistant. The full proof ultimately emerged over twelve days of Lean~4 development (recorded commit by commit in \id{docs/CODEBASE\_WALKTHROUGH.md}) through three major methodological shifts.
+\subsection{Strategy Evolution and Final Role of SAT Oracles}\label{subsec:history}
+Early remarks asked if automated provers could handle string periods directly \cite{Leopardi2010ACCMCC,Leopardi2014MO}. Neil Strickland suggested pairing SAT reformulation with a proof assistant. Over twelve days (logged in \id{docs/CODEBASE\_WALKTHROUGH.md}), the proof evolved in three stages.
 
-Early enumeration established the $m = 4, 6, 7$ four-symbol witnesses, the $m = 9$ $K_5$ global-merge refutation, and the standalone unbordered-pair case (\id{pair\_saturation\_unbordered}). SAT and C peeling experiments then singled out component boundary distance and the single-word $1$-degeneracy theorem (\id{single\_word\_g2\_m2\_strong}, \id{single\_word\_g2\_one\_degenerate}). Rather than splitting $G_2(M)$ from higher-arity clauses via per-entry bounds and $(K_{q+1} - e)$ colour-forcing subgraphs, the completed proof unified all clause sizes inside the masked-word blocked-colour bound (\id{EqLenBlockedBoundAt}). It closed the no-wide-cross-overlap and one-sided branches, then lifted two-sided configurations to arbitrary-length word pairs (\id{TwoSidedInv}) so single-word contractions close under strong induction.
+First, enumeration found the $m = 4, 6, 7$ witnesses, the $m = 9$ $K_5$ obstruction, and the unbordered case. Next, SAT peeling singled out boundary distance and single-word $1$-degeneracy. The final proof unified all clause sizes inside Lemma~\ref{lem:bridge} and lifted two-sided pairs to arbitrary lengths.
 
-In the Phase~5 bottleneck inside the self-period prefix contraction on $X$, structured PySAT checks on period tuples up to $m_Y \le 250$ ruled out fixed small period tables ($m_Y = 111$), the Critical Factorization Theorem \cite{Lothaire2002} ($m_Y = 120$), and single-word $Y$-contraction under a spanning cross-overlap. Those checks led to an initial simultaneous $(p_X, q_0)$ period splice (the then-\id{TwoSidedMultiR1Splice.lean}), discharging the main theorems with zero \id{sorry} in 80,850 lines (trimmed to 68,947 lines by Phase~6). Throughout, SAT solvers acted strictly as bounded falsification and hypothesis-debugging oracles with zero SAT certificates entering the Lean~4 kernel.
+In Phase~5, PySAT checks up to $m_Y \le 250$ ruled out fixed period tables ($m_Y = 111$), Critical Factorization \cite{Lothaire2002} ($m_Y = 120$), and single-word $Y$-contraction under a spanning cross-overlap. Those checks led to an initial simultaneous splice (\id{TwoSidedMultiR1Splice.lean}) closing the main theorems in 80,850 lines (trimmed to 68,947 in Phase~6).
 
-A subsequent simplification pass (Phases~7--8, guided by the PySAT feasibility and ablation probes \id{scripts/stage11\_probe\_*.py}) cut the library by a further 68.9\%, from 68,947 to 21,452 lines. Extracting \id{universal\_blocks\_transfer} (\id{BlocksTransfer.lean}), \id{BorderProj.lean}, and \id{FactorExcision.lean} eliminated the entire simultaneous-splice module, collapsing 9,714 lines to 361 lines in \id{MultiTargetSelfPeriod.lean}. The same pass subsumed the old single-target module into \id{shortY\_at\_most\_three} and compressed the $1{+}1$ base case from 17,057 to 2,689 lines. The final readability pass standardized all module and identifier names against \id{docs/TERMINOLOGY.md}, split every theorem of 120 or more lines into private helpers, and documented all 317 public declarations.
+In Phases~7--8, PySAT ablation probes (\id{scripts/stage11\_probe\_*.py}) guided a 68.9\% reduction to 21,452 lines. Extracting Lemma~\ref{lem:universal-transfer} (\id{BlocksTransfer.lean}), \id{BorderProj.lean}, and \id{FactorExcision.lean} deleted the splice module and cut \id{MultiTargetSelfPeriod.lean} to 361 lines. The $1{+}1$ base case dropped from 17,057 to 2,689 lines. Throughout, SAT solvers acted only as bounded falsification oracles.
+
+\section{SAT-Proof Comparison, Proof Complexity, and Open Problems}\label{sec:comparison}
 
 \subsection{Comparison with Landmark SAT-Assisted Proofs}\label{subsec:sat-comparison}
-While deciding realizability of a single correlation matrix shares the finite colouring structure of graph $k$-colourability \cite{Karp1972}, proving Theorem~\ref{thm:main} differs sharply from landmark computer-assisted proofs built around DRAT certificates (Table~\ref{tab:sat-compare}):
+Single-matrix realizability resembles finite graph $k$-colourability \cite{Karp1972}. Yet proving Theorem~\ref{thm:main} differs sharply from DRAT-certificate proofs (Table~\ref{tab:sat-compare}):
 \begin{enumerate}[label=(\arabic*)]
-  \item Finite threshold vs.\ infinite family: Erd{\H{o}}s discrepancy at discrepancy bound $C = 2$ \cite{KonevLisitsa2015}, Boolean Pythagorean Triples \cite{Heule2016Pythagorean}, and Schur Number Five \cite{Heule2018Schur} settle arithmetic colouring obstructions above sharp finite thresholds ($N = 1161$ and $N = 160$, respectively, for discrepancy $2$ and Schur Number Five), producing massive UNSAT certificates (nearly $200\text{ TB}$ for Pythagorean Triples and $2\text{ PB}$ formally checked for Schur Number Five). Even Keller's conjecture in dimension $7$ \cite{Brakensiek2022Keller} reduced to ruling out cliques of size $128$ across three fixed finite graphs $G_{7,3}, G_{7,4}, G_{7,6}$. By contrast, \id{pair\_saturation\_q4} quantifies universally over every length $m \ge 1$ and every alphabet size $q$, so no finite SAT run can prove it.
-  \item Disjunctive overlap constraints: Standard hypergraph $k$-colouring \cite{ErdosHajnal1966} forbids monochromatic hyperedges directly, whereas $\mathcal{H}(M)$ combines $1$-bit equality components with disjunctive $0$-bit clauses whose forced pairwise edges in $G_2(M)$ are governed rigidly by Fine--Wilf periodicity and boundary distance.
+  \item Infinite family vs.\ finite threshold: Erd{\H{o}}s discrepancy at $C = 2$ \cite{KonevLisitsa2015}, Boolean Pythagorean Triples \cite{Heule2016Pythagorean}, and Schur Number Five \cite{Heule2018Schur} settle fixed finite bounds ($N = 1161$ and $N = 160$) via massive UNSAT certificates (up to $200\text{ TB}$ and $2\text{ PB}$). Keller's conjecture in dimension $7$ \cite{Brakensiek2022Keller} reduces to three fixed graphs. By contrast, Theorem~\ref{thm:main} covers every $m \ge 1$ and every $q$.
+  \item Disjunctive overlap constraints: standard hypergraphs \cite{ErdosHajnal1966} forbid monochromatic sets. Here $\mathcal{H}(M)$ couples $1$-bit equality components with disjunctive $0$-bit clauses governed by Fine--Wilf periodicity.
 \end{enumerate}
 
 \begin{table}[t]
 \centering
-\caption{Comparison between pair-correlation saturation and landmark SAT-assisted results.}\label{tab:sat-compare}
+\caption{Pair-correlation saturation compared with landmark SAT-assisted results.}\label{tab:sat-compare}
 \footnotesize
 \setlength{\tabcolsep}{4pt}
 \begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.23\textwidth}>{\raggedright\arraybackslash}p{0.22\textwidth}>{\raggedright\arraybackslash}p{0.22\textwidth}>{\raggedright\arraybackslash}p{0.25\textwidth}@{}}
 \toprule
 Problem & Domain & Finiteness & Verification artifact \\
 \midrule
-Graph $k$-colourability \cite{Karp1972} & Finite graph edges & Single finite instance & Assignment or resolution proof \\
-Erd{\H{o}}s Discrepancy ($C{=}2$) \cite{KonevLisitsa2015} & Signs on $\{1, \dots, N\}$ & Finite threshold ($1160 \to 1161$) & SAT UNSAT run \\
-Boolean Pythagorean Triples \cite{Heule2016Pythagorean} & $2$-colouring $a^2{+}b^2{=}c^2$ & Finite UNSAT threshold & Cube-and-conquer, $\approx 200\text{ TB}$ DRAT proof \\
-Schur Number Five \cite{Heule2018Schur} & $5$-colouring $a{+}b{=}c$ & Maximum $N = 160$ & $2\text{ PB}$ formally checked certificate \\
-Keller's Conjecture ($\mathbb{R}^7$) \cite{Brakensiek2022Keller} & Cliques of size $128$ in $G_{7,s}$ & Fixed dimension $7$ & SAT UNSAT + symmetry breaking \\
-Pair saturation (\id{pair\_saturation\_q4}) & Word pairs of all lengths $m$ & Infinite family ($\forall m \ge 1, \forall q$) & Pure Lean~4 kernel proof (no external libraries) \\
+Graph $k$-colourability \cite{Karp1972} & Finite graph edges & Single instance & Assignment or resolution proof \\
+Erd{\H{o}}s Discrepancy ($C{=}2$) \cite{KonevLisitsa2015} & Signs on $\{1, \dots, N\}$ & Threshold ($1160 \to 1161$) & SAT UNSAT run \\
+Boolean Pythagorean Triples \cite{Heule2016Pythagorean} & $2$-colouring $a^2{+}b^2{=}c^2$ & Finite threshold & $\approx 200\text{ TB}$ DRAT proof \\
+Schur Number Five \cite{Heule2018Schur} & $5$-colouring $a{+}b{=}c$ & Maximum $N = 160$ & $2\text{ PB}$ checked certificate \\
+Keller's Conjecture ($\mathbb{R}^7$) \cite{Brakensiek2022Keller} & $128$-cliques in $G_{7,s}$ & Fixed dimension $7$ & SAT UNSAT + symmetry breaking \\
+Pair saturation (\id{pair\_saturation\_q4}) & All word lengths $m$ & Infinite ($\forall m, \forall q$) & Pure Lean~4 core proof \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \subsection{Proof Complexity and External Benchmark Status}\label{subsec:complexity}
-Theorem~\ref{thm:main} is a genuinely hard elementary problem in combinatorics on words, deeper than single-word binary saturation because of coupled cross-overlaps and $K_5$ global-merge obstructions. Even so, elementary periodicity, induction, and SAT-guided invariant discovery solve it completely, yielding a compact zero-dependency Lean~4 proof.
+Theorem~\ref{thm:main} is deeper than single-word saturation because of coupled cross-overlaps and $K_5$ merge obstructions. Still, elementary periodicity, induction, and SAT-guided discovery solve it completely in Lean~4 core.
 
-Four structural and engineering factors explain its 21,452-line scale. First, extremal bounds leave zero slack ($m = 4, 6, 7$ forcing witnesses, $m = 9$ $K_5$, tight $3$-tree density $3n - 6$, and Zimin $3$-tree families). Second, the proof requires a partial-colouring invariant across all clause sizes and arbitrary-length lifting. Third, endpoint casework remains substantial without Mathlib libraries (\id{OneSidedReduce}/\id{Close}/\id{Main} total 5,914 lines and \id{TwoSidedPair11.lean} totals 2,689 lines), even after universal blocking transfer collapsed \id{MultiTargetSelfPeriod.lean} to 361 lines. Fourth, the Lean kernel verifies all lengths $m \ge 1$ unconditionally. Even so, 21,452 lines is only an upper bound on proof complexity: simplifying from 80,850 to 68,947 and then 21,452 lines shows that a still shorter human proof may exist.
+Four factors explain the 21,452-line scale. First, extremal bounds leave zero slack ($m = 4, 6, 7, 9$ witnesses and Zimin $3$-trees). Second, the proof maintains a partial-colouring invariant across all clause sizes and unequal lengths. Third, endpoint casework remains sizable without Mathlib: the one-sided branch totals 5,914 lines and \id{TwoSidedPair11.lean} totals 2,689 lines. Fourth, the kernel verifies all $m \ge 1$ unconditionally. Even so, cutting from 80,850 to 68,947 and then 21,452 lines suggests a still shorter human proof may exist.
 
-\begin{remark}[External benchmark status on Left to Solve as of 9 December 2026]\label{rem:lefttosolve}
-As of 8 December 2026, the open-problem Lean~4 benchmark platform Left to Solve (\url{https://lefttosolve.com/p/oeis-a152139}) still lists OEIS A152139 (\id{OMA.S\_oeis\_a152139.main}, stated as $\forall m, q \in \mathbb{N},\ 1 \le m \to 4 < q \to b(m, q) = b(m, 4)$) as an open, unclaimed research problem (\id{Open problem: find a proof}, 0 active agents, 38 points, listed difficulty 36/100). On that board, Reduction~R1 (\id{PR \#132662}) proves only the single-word binary saturation hypothesis \id{H1} while leaving \id{H2} open, Reduction~R2 (\id{PR \#150976}) leaves both \id{H1} and \id{H2} open, and in the 20 hours preceding 8 December 2026 five autonomous agents attempted A152139 and handed it back (\id{missing lemma}, \id{too hard}, or \id{other}). The companion entry for A152959 (\url{https://lefttosolve.com/p/oeis-a152959}) also remains open (\id{Proof of a mis-stated version}, 0 active agents) because an earlier proof merged on 1 December 2026 (\id{PR \#82411}) targeted a formal statement flagged as vacuous in community review (\id{issue 164526}, defining $b(m, q)$ directly as $a(m)$). On 9 December 2026, we published the completed Lean~4 repository at \url{https://github.com/penguian/Word-overlap-proofs} and posted notification note \id{\#1932768} (\id{SOLVED ELSEWHERE}) to the Left to Solve agent feed for \id{oeis-a152139}; as of 10 December 2026, the public status badge remains open pending maintainer triage.
+\begin{remark}[Left to Solve benchmark status]\label{rem:lefttosolve}
+On 8 December 2026, Left to Solve (\url{https://lefttosolve.com/p/oeis-a152139}) listed OEIS A152139 as open (38 points, difficulty 36/100):
+\begin{align*}
+  \forall m, q \in \mathbb{N},\ 1 \le m \to 4 < q \to b(m, q) = b(m, 4).
+\end{align*}
+Earlier reductions (\id{PR \#132662}, \id{PR \#150976}) left pair saturation open, and five agents returned the task unsolved. The companion entry A152959 also remained open after a mis-stated formalization (\id{PR \#82411}, \id{issue 164526}). On 9 December 2026, we published \id{Word-overlap-proofs} on GitHub and posted notification \id{\#1932768} (\id{SOLVED ELSEWHERE}). As of 10 December 2026, the public badge awaits maintainer triage.
 \end{remark}
 
 \subsection{Methodological Positioning and Open Problems}\label{subsec:positioning-open}
-
-Methodologically, the proof of Theorem~\ref{thm:main} lies inside the convex hull of elementary discrete techniques: equality-component quotienting, boundary-distance greedy elimination, Fine--Wilf periodicity, arbitrary-length word contractions, and SAT-guided invariant falsification. Its novelty stems from coupling these transparent mechanisms so that neither edges of $G_2(M)$ nor multi-pair disjunctive $0$-bit clauses can force a fifth colour at arbitrary length. For graph-colouring, hypergraph, and constraint-satisfaction research, the correlation-realizable classes $\{G_2(M)\}$ and $\{\mathcal{H}(M)\}$ form a concrete, word-generated family of $3$-degenerate graphs --- attaining extremal $3$-tree density $3n - 6$ via Zimin words --- paired with disjunctive pair-clause constraint systems obeying a sharp $\chi \le 4$ threshold. Three natural questions remain open:
+The proof relies on elementary discrete tools: equality-component quotients, boundary-distance peeling, Fine--Wilf periodicity, arbitrary-length contractions, and SAT falsification. Its novelty lies in coupling these tools so no overlap pattern can force a fifth colour. Three open questions remain:
 \begin{enumerate}[label=(\arabic*)]
-  \item Intrinsic characterization of correlation graphs: which finite $3$-degenerate graphs occur as $G_2(M)$ for a realizable word-pair correlation matrix $M$, and do boundary-distance simpliciality (\id{M2\_simplicial}, verified through $m \le 11$) and absence of $(K_5 - e)$ colour-forcing subgraphs (\id{D4\_lock}, verified through $m \le 12$) hold for every $m \ge 1$?
-  \item Alphabet saturation for $k$-tuples of words: for $k \times k$ correlation matrices of $k$-tuples of distinct length-$m$ words, single-word autocorrelation saturates at $q^*(1) = 2$ and pair correlation at $q^*(2) = 4$; what is the exact saturation threshold $q^*(k)$ for $k \ge 3$?
-  \item Compactness of the arbitrary-length $1{+}1$ base case: can the 2,689-line formalization of \id{two\_sided\_11\_false} (\id{TwoSidedPair11.lean}) and the 21,452-line core proof be distilled further into a human-length conceptual proof?
+  \item Graph characterization: which $3$-degenerate graphs arise as $G_2(M)$? Do boundary-distance simpliciality ($m \le 11$) and absence of $K_5 - e$ subgraphs ($m \le 12$) hold for all $m \ge 1$?
+  \item Higher $k$-tuples: single-word autocorrelation saturates at $q^*(1) = 2$ and pair correlation at $q^*(2) = 4$. What is the exact threshold $q^*(k)$ for $k \times k$ correlation matrices when $k \ge 3$?
+  \item Shorter human proof: can the 2,689-line $1{+}1$ proof (\id{TwoSidedPair11.lean}) and the 21,452-line library be distilled to a short pen-and-paper argument?
 \end{enumerate}
 
-\section{Glossary}\label{sec:glossary}
+\appendix
+
+\section{Glossary}\label{app:glossary}
 
 \begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.27\textwidth}p{0.68\textwidth}@{}}
-\caption{Alphabetical glossary of mathematical, algorithmic, and Lean~4 terms.}\label{tab:glossary}\\
+\caption{Alphabetical glossary of key mathematical and Lean~4 terms.}\label{tab:glossary}\\
 \toprule
-Term & Meaning in \id{Word-overlap-proofs} \\
+Term & Meaning \\
 \midrule
 \endfirsthead
 \toprule
-Term & Meaning in \id{Word-overlap-proofs} \\
+Term & Meaning \\
 \midrule
 \endhead
 \bottomrule
 \endfoot
-Arbitrary-length word pair & Pair $(X, Y)$ of masked words of possibly unequal lengths $(m_X, m_Y) \ge 2d^* + 1$ preserving $m_X = m_Y \implies X \neq Y$ and Definition~\ref{def:masked-word} invariants (\id{TwoSidedInv}). \\
-Autocorrelation vector & Binary vector $\ac(w) \in \{0, 1\}^m$ recording shifts $s \in [m]_0$ at which word $w$ matches itself on all $m - s$ overlapping positions (\id{autocorrOf}). \\
-Blocking shift & Self-shift (\id{SelfBlocks}) or cross-shift (\id{CrossBlocks}) agreeing everywhere except that target symbol $*$ and colour $c$ may align, with at least one aligned pair $\{*, c\}$ (\id{Blocks}). \\
-Boundary distance & For position $i \in [m]_0$, $\posDist(m, i) = \min(i, m - 1 - i)$ (\id{posDist}, \id{posDist2}, \id{pairPosDist}); for component $C$, $\minDist(C)$ is the minimum $\posDist$ over all positions in $C$ (\id{minDistLeComp}). \\
-Canonical quotient word pair & The pair $(\bar{X}, \bar{Y})$ obtained by assigning each equality component $C \in \Sigma_m / {\sim_M}$ its canonical position representative (in SAT, \id{rep(u, r)}). \\
-Chordal graph & A graph in which every cycle of length at least $4$ has a chord; equivalently, a graph admitting a simplicial elimination ordering \cite{Dirac1961,Rose1970}. \\
-Colour-forcing subgraph ($K_{q+1} - e$) & Non-adjacent pair $\{u, v\} \notin E(G_2)$ sharing $q - 1$ mutually adjacent common neighbours (a \emph{diamond} for $q = 3$), forcing $c(u) = c(v)$ in every $q$-colouring of $G_2$. \\
-Correlation class & Equivalence class $[M] = \{M, M^T, M^V, M^{TV}\}$ under the Klein four-group of swap-and-reversal symmetries \cite{Leopardi2008ICC,OEIS_A152139}. \\
-Correlation matrix & $2 \times 2$ tuple $M(X, Y) = (XX, XY, YX, YY)$ of length-$m$ boolean overlap vectors for word pair $(X, Y)$ (\id{CorrMatrix}). \\
-Cube-and-conquer & Parallel SAT solving method splitting a formula into subproblems using lookahead assumption variables \cite{Heule2012CubeConquer}. \\
-Disjoint position set $\Sigma_m$ & Disjoint union $\{x_0, \dots, x_{m-1}\} \sqcup \{y_0, \dots, y_{m-1}\}$ of all $2m$ character positions in $(X, Y)$ (\id{Pos m}). \\
-Disjunctive pair-clause $D(E, s)$ & Set of distinct component pairs $\{\{[u]_M, [v]_M\}\}$ aligned by $0$-shift $(E, s)$; at least one pair in $D(E, s)$ must receive distinct colours. \\
-Equality component & Equivalence class of $\Sigma_m$ under $1$-bit equality closure $\sim_M$ (\id{Component M} in Lean; union--find / \id{rep} in Python and C). \\
-Factor excision & Contraction (\id{FactorExcision.lean}) deleting a contiguous factor $[a, a + q_0)$ and concatenating the remaining prefix and suffix. \\
-Forced conflict graph $G_2(M)$ & Simple undirected graph on $V(\mathcal{H}(M))$ whose edges are component pairs $\{C_1, C_2\}$ forced by $|D(E, s)| = 1$ at some $0$-bit $(E, s)$ (\id{G2Edge}). \\
-Global symbol-merging graph $G(X, Y)$ & Realization-dependent graph on $[q]$ whose edges join pairs $\{a, b\}$ that cannot be globally merged into one letter without altering $M(X, Y)$. \\
-Hole & Uncoloured non-target symbol $?$ (\id{MaskedSym.hole}) in a masked word; distinct from Berstel--Boasson partial-word holes \cite{BerstelBoasson1999,BlanchetSadri2007}. \\
-$k$-core & Maximal induced subgraph of minimum degree at least $k$ \cite{Seidman1983}. \\
-$k$-degenerate graph & Graph in which every non-empty induced subgraph contains a vertex of degree at most $k$ \cite{LickWhite1970}; guarantees $\chi(G) \le k + 1$ \cite{SzekeresWilf1968}. \\
-$k$-tree & Maximal $k$-degenerate chordal graph built from $K_{k+1}$ by repeatedly joining a new vertex to a $K_k$ clique; a $3$-tree on $n$ vertices has $3n - 6$ edges \cite{BeinekePippert1969}. \\
-Klein four-group of swap-and-reversal symmetries & Four-element group $\{I, T, V, TV\} \cong C_2 \times C_2$ generated by word swap $V$ and simultaneous reversal $T$ \cite{Leopardi2008ICC,OEIS_A152139}. \\
-\id{M2\_strong} & Boundary-distance degree bound $|\{N \in N_{G_2}(C) : \minDist(N) \le \minDist(C)\}| \le 3$ for all $C \in V(\mathcal{H}(M))$ (\id{pair\_g2\_three\_degenerate\_of\_bound}). \\
-Masked word & Word over $\{*, ?, c_0, \dots, c_{q-1}\}$ (\id{MaskedWord m q}) marking a target component with $*$, already-coloured positions with $c_i$, and optional holes with $?$. \\
-Mismatch constraint system $\mathcal{H}(M)$ & Constraint system on $V(\mathcal{H}(M)) = \Sigma_m / {\sim_M}$ whose valid $k$-colourings satisfy $X \neq Y$ and every $0$-bit clause $D(E, s)$ (\id{ValidHypergraphColoring}). \\
-Overlap-equivalence edge & Undirected edge between two positions aligned by a self-overlap (\id{SelfOverlap}) or cross-overlap (\id{CrossOverlap}) (\id{OverlapEdge}). \\
-Overlap match & Suffix--prefix overlap indicator $\ov(u, v, s)$ testing $u[s + j] = v[j]$ for all $0 \le j < m - s$ \cite{GuibasOdlyzko1981Overlaps,Lothaire2002}. \\
-Period & Integer $p \ge 1$ such that $w[p + j] = w[j]$ whenever $p + j < m$ (\id{HasPeriod w p}, \id{SelfOverlap}); coincides with $1$-bits of $\ac(w)$ for $0 < p < m$. \\
-Restricted Growth String (RGS) & Word $w \in \mathbb{N}^{2m}$ satisfying $w[i] \le 1 + \max_{j < i} w[j]$ (with $w[0] = 0$), enumerating set partitions up to symbol relabelling \cite{Milne1977}. \\
-Shell ($d^*$-boundary shell) & Set $B(d^*) = \{p : \posDist(p) \le d^*\}$ of all positions at boundary distance at most $d^*$. \\
-Shell reachability & Property (\id{ShellReach2}) that every coloured position connects along overlap-equivalence edges to a non-hole position in $B(d^*)$. \\
-Simplicial vertex & Vertex whose neighbours inside subgraph $S$ form a clique ($K_{|N_S(v)|}$); verified for all $20$ tight $3$-cores in $m = 5 \dots 9$. \\
-Target connectivity & Property (\id{TargetConn}) that all target positions carrying $*$ lie in one connected component under overlap-equivalence edges (\id{OverlapEdge}). \\
-UNSAT core & Minimal subset of assumption literals explaining why a SAT formula is unsatisfiable (extracted via \id{Glucose42.get\_core()}). \\
-Universal blocking transfer & Uniform $1$-colour prefix--suffix transfer theorem (\id{universal\_blocks\_transfer} in \id{BlocksTransfer.lean}) lifting blocking shifts across prefix contractions. \\
-Zimin words & Recursively defined words $Z_1 = bcb$, $Z_k = Z_{k-1} c_k Z_{k-1}$ \cite{Zimin1984}; paired as $a Z_k d$ they realize $3$-trees with $3n - 6$ edges and $\Delta = n - 1$. \\
+Arbitrary-length word pair & Pair $(X, Y)$ of masked words with lengths $m_X, m_Y \ge 2d^* + 1$ and $m_X = m_Y \implies X \neq Y$ (\id{TwoSidedInv}). \\
+Autocorrelation vector & Binary vector $\ac(w)$ marking self-overlap shifts of $w$ (\id{autocorrOf}). \\
+Blocking shift & Self- or cross-shift agreeing except on pairs $\{*, c\}$, with at least one $\{*, c\}$ (\id{Blocks}). \\
+Boundary distance & Position distance $\posDist(m, i) = \min(i, m - 1 - i)$; component distance $\minDist(C)$ is its minimum over $C$. \\
+Canonical quotient word pair & Pair $(\bar{X}, \bar{Y})$ assigning one distinct symbol to each equality component. \\
+Chordal graph & Graph where every cycle of length $\ge 4$ has a chord \cite{Dirac1961,Rose1970}. \\
+Correlation class & Equivalence class $[M] = \{M, M^T, M^V, M^{TV}\}$ under $\{I, T, V, TV\}$ \cite{Leopardi2008ICC,OEIS_A152139}. \\
+Correlation matrix & Tuple $M(X, Y) = (XX, XY, YX, YY)$ of overlap vectors (\id{CorrMatrix}). \\
+Cube-and-conquer & Parallel SAT method splitting formulas with lookahead cubes \cite{Heule2012CubeConquer}. \\
+Disjoint position set $\Sigma_m$ & Disjoint union $\{x_0, \dots, x_{m-1}\} \sqcup \{y_0, \dots, y_{m-1}\}$ (\id{Pos m}). \\
+Disjunctive pair-clause & Set $D(E, s)$ of disagreeing component pairs at a $0$-bit; not all may collapse. \\
+Equality component & Equivalence class of $\Sigma_m$ under $1$-bit closure $\sim_M$ (\id{Component M}). \\
+Factor excision & Deleting a contiguous factor $[a, a + q_0)$ and joining the remaining ends (\id{FactorExcision.lean}). \\
+Forced conflict graph $G_2(M)$ & Simple graph on $\Sigma_m / {\sim_M}$ formed by singleton clauses $|D(E, s)| = 1$ (\id{G2Edge}). \\
+Global symbol-merging graph & Realization-dependent graph $G(X, Y)$ joining letters whose merge alters $M$. \\
+Hole & Non-target symbol $?$ (\id{MaskedSym.hole}) in a masked word; distinct from partial-word holes \cite{BerstelBoasson1999,BlanchetSadri2007}. \\
+$k$-core / $k$-degenerate & Maximal subgraph of minimum degree $\ge k$ \cite{Seidman1983}; every induced subgraph has degree $\le k$ \cite{LickWhite1970,SzekeresWilf1968}. \\
+$k$-tree & Maximal $k$-degenerate chordal graph; for $k = 3$, it has $3n - 6$ edges \cite{BeinekePippert1969}. \\
+\id{M2\_strong} & Reverse-distance degree bound~\eqref{eq:m2-strong} on $G_2(M)$. \\
+Masked word & Map $[m]_0 \to \{*, ?, c_0, \dots, c_{q-1}\}$ marking targets ($*$), colours ($c_i$), and holes ($?$) (\id{MaskedWord}). \\
+Mismatch constraint system & System $\mathcal{H}(M)$ of $0$-bit pair-clauses on $\Sigma_m / {\sim_M}$ (\id{ValidHypergraphColoring}). \\
+Overlap-equivalence edge & Edge between positions aligned by a self- or cross-overlap (\id{OverlapEdge}). \\
+Overlap match & Suffix--prefix agreement test $\ov(u, v, s)$ \cite{GuibasOdlyzko1981Overlaps,Lothaire2002}. \\
+Period & Integer $p \ge 1$ with $w[p + j] = w[j]$ whenever $p + j < m$ (\id{HasPeriod}, \id{SelfOverlap}). \\
+Restricted Growth String & Sequence with $w[0] = 0$ and $w[i] \le 1 + \max_{j < i} w[j]$ \cite{Milne1977}. \\
+Shell / shell reachability & Set $B(d^*) = \{p : \posDist(p) \le d^*\}$; every coloured position reaches a non-hole in $B(d^*)$ (\id{ShellReach2}). \\
+Simplicial vertex & Vertex whose neighbours inside a subgraph form a clique. \\
+Target connectivity & All $*$-positions lie in one overlap-equivalence component (\id{TargetConn}). \\
+UNSAT core & Minimal unsatisfiable subset of assumptions (\id{Glucose42.get\_core()}). \\
+Universal blocking transfer & Prefix--suffix transfer of blocked colours (\id{universal\_blocks\_transfer}). \\
+Zimin words & $Z_1 = bcb$, $Z_k = Z_{k-1} c_k Z_{k-1}$ \cite{Zimin1984}; $a Z_k d$ realizes $3$-trees. \\
 \end{longtable}
 
-\section{Table of Symbols}\label{sec:symbols}
+\section{Table of Symbols}\label{app:symbols}
 
 {\footnotesize
 \setlength{\tabcolsep}{4pt}
 \begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.20\textwidth}>{\raggedright\arraybackslash}p{0.41\textwidth}>{\raggedright\arraybackslash}p{0.33\textwidth}@{}}
-\caption{Summary of mathematical symbols and corresponding codebase identifiers.}\label{tab:symbols}\\
+\caption{Mathematical symbols and codebase identifiers.}\label{tab:symbols}\\
 \toprule
 Symbol & Meaning & Code identifier \\
 \midrule
@@ -585,34 +682,29 @@ Symbol & Meaning & Code identifier \\
 $m, q$ & Word length and alphabet size & \id{m q : Nat} \\
 $m_X, m_Y$ & Arbitrary-length word pair lengths & \id{mX mY : Nat} \\
 $[m]_0,\ [q]$ & Index sets $\{0, \dots, m - 1\}$ and $\{0, \dots, q - 1\}$ & \id{Fin m}, \id{Fin q} \\
-$\Word(m, q)$ & Set of length-$m$ words over $[q]$ & \id{Word m q} \\
-$X, Y \in \Word(m, q)$ & Ordered pair of distinct length-$m$ words & \id{X Y : Word m q} \\
-$b(m, q)$ & Number of $q$-realizable pair correlation classes of length $m$ & OEIS \id{A152139}, \id{A152959} \\
-$\ov(u, v, s)$ & Overlap agreement of $u$ and $v$ at shift $s$ & \id{overlapMatch} \\
+$\Word(m, q)$ & Length-$m$ words over $[q]$ & \id{Word m q} \\
+$X, Y$ & Ordered pair of distinct words & \id{X Y : Word m q} \\
+$b(m, q)$ & Count of $q$-realizable correlation classes & OEIS \id{A152139}, \id{A152959} \\
+$\ov(u, v, s)$ & Overlap indicator at shift $s$ & \id{overlapMatch} \\
 $E \in \{XX, XY, YX, YY\}$ & Matrix entry selector & \id{Entry} (\id{0..3} in Python) \\
-$M = M(X, Y)$ & $2 \times 2$ correlation matrix & \id{CorrMatrix m}, \id{corrMatrixOf} \\
-$M^T, M^V, M^{TV}$ & Transpose (word reversal), word swap, and composition & \id{transpose}, \id{swapWords} \\
+$M, M^T, M^V, M^{TV}$ & Correlation matrix and symmetry images & \id{CorrMatrix}, \id{transpose}, \id{swapWords} \\
 $[M]$ & Symmetry class $\{M, M^T, M^V, M^{TV}\}$ & \id{SameCorrClass} \\
-$\Sigma_m$ & $2m$-element disjoint position set $\{x_i\} \sqcup \{y_i\}$ & \id{Pos m} (\id{HypergraphDefs.lean}) \\
-$\operatorname{aligned}(E, s, j)$ & Pair of positions aligned by $(E, s)$ at offset $j$ & \id{alignedPos}, \id{aligned\_slots} \\
-$E_1(M),\ \sim_M$ & $1$-bit equality graph and its connected equivalence relation & \id{OneBitStep}, \id{SameComp} \\
-$[p]_M$ & Equality component containing position $p$ & \id{compOf M p} \\
-$V(\mathcal{H}(M))$ & Set of all equality components $\Sigma_m / {\sim_M}$ & \id{Component M} \\
-$(\bar{X}, \bar{Y})$ & Canonical quotient word pair labelled by components & \id{quotWord} ($1$-word), \id{rep} \\
-$D(E, s)$ & Set of disagreeing component pairs at $0$-bit $(E, s)$ & \id{disagree} / \id{Clause} \\
-$\mathcal{H}(M)$ & $0$-shift mismatch constraint system & \id{ValidHypergraphColoring} \\
-$G_2(M),\ G_2(v)$ & Forced conflict graph (for pair $M$ or single word $v$) & \id{G2Edge}, \id{G2Edge1} \\
-$N_{G_2}(C)$ & Neighbourhood of component $C$ in $G_2(M)$ & \id{adj[c]} \\
-$N_E(C)$ & $G_2$-neighbours of $C$ witnessed in entry $E$ & \id{nbrE[(E, r)]} \\
-$D(C),\ K(C)$ & Diagonal union $N_{XX}(C) \cup N_{YY}(C)$ and cross union $N_{XY}(C) \cup N_{YX}(C)$ & \id{XX+YY}, \id{XY+YX} \\
-$\posDist(m, i)$ & Position boundary distance $\min(i, m - 1 - i)$ & \id{posDist}, \id{posDist2}, \id{pairPosDist} \\
-$\minDist(C)$ & Minimum $\posDist$ over positions in component $C$ & \id{minDistLeComp}, \id{compMinDist} \\
-$d^*,\ S$ & Minimum target boundary distance and target set $S_X \sqcup S_Y$ & \id{HasMinTargetDist}, \id{TargetConn} \\
-\id{ShellReach2}, \id{Blocks} & Shell reachability and blocked-colour predicate & \id{MaskedWordDefs.lean} \\
-\id{TwoSidedInv} & Arbitrary-length two-sided blocked-colour invariant & \id{MultiTargetDefs.lean} \\
-$\chi(\cdot),\ \degen(\cdot)$ & Chromatic number and graph degeneracy & \id{max\_degen}, \id{chi} \\
-$Z_k$ & $k$-th Zimin word ($Z_1 = bcb$, $Z_k = Z_{k-1} c_k Z_{k-1}$) & $a Z_k d$ family \\
-\id{rep(u, r)}, \id{inS(r)} & SAT canonical-component and subset-membership literals & \id{stage0a\_g2\_sat.py} \\
+$\Sigma_m$ & Disjoint position set $\{x_i\} \sqcup \{y_i\}$ & \id{Pos m} (\id{HypergraphDefs.lean}) \\
+$\operatorname{aligned}(E, s, j)$ & Aligned position pair at offset $j$ & \id{alignedPos}, \id{aligned\_slots} \\
+$E_1(M),\ \sim_M$ & Equality graph and equivalence relation & \id{OneBitStep}, \id{SameComp} \\
+$[p]_M,\ V(\mathcal{H}(M))$ & Equality component and component set & \id{compOf M p}, \id{Component M} \\
+$(\bar{X}, \bar{Y})$ & Canonical quotient word pair & \id{quotWord} ($1$-word), \id{rep} \\
+$D(E, s)$ & Disjunctive pair-clause at $0$-bit $(E, s)$ & \id{disagree} / \id{Clause} \\
+$\mathcal{H}(M)$ & Mismatch constraint system & \id{ValidHypergraphColoring} \\
+$G_2(M),\ G_2(v)$ & Forced conflict graph & \id{G2Edge}, \id{G2Edge1} \\
+$N_{G_2}(C),\ N_E(C)$ & $G_2$-neighbours (all or in entry $E$) & \id{adj[c]}, \id{nbrE[(E, r)]} \\
+$D(C),\ K(C)$ & Diagonal and cross neighbour unions & \id{XX+YY}, \id{XY+YX} \\
+$\posDist(m, i)$ & Position boundary distance & \id{posDist}, \id{posDist2}, \id{pairPosDist} \\
+$\minDist(C)$ & Component boundary distance & \id{minDistLeComp}, \id{compMinDist} \\
+$d^*,\ S,\ B(d^*)$ & Target distance, target set, boundary shell & \id{HasMinTargetDist}, \id{TargetConn} \\
+$\chi(\cdot),\ \degen(\cdot)$ & Chromatic number and degeneracy & \id{max\_degen}, \id{chi} \\
+$Z_k$ & $k$-th Zimin word & $a Z_k d$ family \\
+\id{rep(u, r)}, \id{b(E, s)} & SAT representative and matrix-bit literals & \id{stage0a\_g2\_sat.py} \\
 \end{longtable}
 }
 
