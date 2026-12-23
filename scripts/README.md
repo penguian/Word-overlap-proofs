@@ -11,7 +11,7 @@ The scripts act strictly as bounded discovery and falsification oracles alongsid
 3. Masked-word boundary-shell falsification: test candidate invariants on equal-length and arbitrary-length masked-word pairs, surfacing counterexamples that reveal missing hypotheses such as shell reachability or target connectivity.
 4. Proof-simplification ablation probes: test which hypotheses and contraction triggers are genuinely necessary (`stage11_*.py`), guiding the Phase 7 refactor that cut the Lean 4 library by 68.9%.
 
-All 28 Python modules follow [TERMINOLOGY.md](../docs/TERMINOLOGY.md), using Python `snake_case` equivalents such as `aligned_pos`, `pos_dist`, `self_overlap`, `cross_overlap`, and `delete_factor`. For the diagnostic loop diagram and eight-phase history, see [CODEBASE_WALKTHROUGH.md](../docs/CODEBASE_WALKTHROUGH.md). For full empirical tables and methodological comparison, see Section 5 of [word_overlap_pair_saturation.tex](../paper/word_overlap_pair_saturation.tex).
+All 28 Python modules follow [TERMINOLOGY.md](../docs/TERMINOLOGY.md), using Python `snake_case` equivalents such as `aligned_pos`, `pos_dist`, `self_overlap`, `cross_overlap`, and `delete_factor`. For the diagnostic loop diagram and development history, see [CODEBASE_WALKTHROUGH.md](../docs/CODEBASE_WALKTHROUGH.md). For full empirical tables and methodological comparison, see Section 5 of [word_overlap_pair_saturation.tex](../paper/word_overlap_pair_saturation.tex).
 
 ## Environment and Timeout Helper
 

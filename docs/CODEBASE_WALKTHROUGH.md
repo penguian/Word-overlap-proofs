@@ -2,7 +2,7 @@
 
 ## 1. Overview and Reading Map
 
-This guide documents the Lean 4 codebase, visual architecture, verification audit, and development provenance for `Word-overlap-proofs`. For the unified vocabulary mapping literature terms to Lean 4 identifiers, see [TERMINOLOGY.md](./TERMINOLOGY.md). For formal mathematical definitions, Theorem 1.1, the five-step proof sketch, Phase 1–2 SAT/C tables, landmark SAT-proof comparison, proof complexity assessment, dated Left to Solve benchmark status (8 December 2026), glossary, symbol table, and verified bibliography, see [word_overlap_pair_saturation.tex](../paper/word_overlap_pair_saturation.tex) alongside [references.bib](../paper/references.bib) and [citation_evidence.md](../paper/citation_evidence.md). For build and quick-check commands, see [README.md](../README.md). For a complete index of the 28 Python scripts and 3 C11 probes that complement the Lean 4 library, see [scripts/README.md](../scripts/README.md).
+This guide documents the Lean 4 codebase, visual architecture, verification audit, and development provenance for `Word-overlap-proofs`. For the unified vocabulary mapping literature terms to Lean 4 identifiers, see [TERMINOLOGY.md](./TERMINOLOGY.md). For formal mathematical definitions, Theorem 1.1, the five-step proof sketch, Phase 1–2 SAT/C tables, landmark SAT-proof comparison, proof complexity assessment, dated Left to Solve benchmark status (8 December 2026), glossary, symbol table, and verified bibliography, see [word_overlap_pair_saturation.tex](../paper/word_overlap_pair_saturation.tex) alongside [references.bib](../paper/references.bib) and [citation_evidence.md](../paper/citation_evidence.md). For build and quick-check commands, see [README.md](../README.md). For a complete index of the 28 Python scripts and 3 C11 probes that complement the Lean 4 library, see [scripts/README.md](../scripts/README.md). For the full pre-simplification narrative in original terminology through `main` (`ac335e9`), see [PROOF_DEVELOPMENT_HISTORY.md](./PROOF_DEVELOPMENT_HISTORY.md).
 
 ---
 
@@ -91,7 +91,7 @@ Every module below compiles cleanly in Lean 4.36.0 core with zero external depen
 - [BorderProj.lean](../WordOverlapProofs/Pair/BorderProj.lean) (454 lines): defines `SameSymPath`, `TargetConn1`, and `ColorConn1`, proving prefix border-projection transfers for `SameSymPath` and `ShellReach1`.
 - [BlocksTransfer.lean](../WordOverlapProofs/Pair/BlocksTransfer.lean) (660 lines): defines `leftSpan` and `rightSpan`, proving `blocks_diag_to_selfBlocks`, `selfBlocks_prefix_transfer`, and the universal 1-colour blocking transfer theorem `universal_blocks_transfer`.
 - [UniversalPush.lean](../WordOverlapProofs/Pair/UniversalPush.lean) (250 lines): defines `overlapWidth` and proves `selfBlocks_exists_star` and `three_cross_push_staggered`.
-- [ShellBridge.lean](../WordOverlapProofs/Pair/ShellBridge.lean) (1,017 lines): defines `ColorConn`, `EqLenBlockedBoundAt`, and `EqLenBlockedBound`, exporting `pair_g2_three_degenerate_of_bound` and `pair_saturation_q4_of_bound` (backed by `private` helpers `compMinDist`, `ValidPartialColoring`, `pair_m2_strong_of_bound`, and `extend_validPartialColoring_of_bound`).
+- [ShellBridge.lean](../WordOverlapProofs/Pair/ShellBridge.lean) (1,017 lines): defines `ColorConn`, `EqLenBlockedBoundAt`, and `EqLenBlockedBound`, exporting `pair_g2_three_degenerate_of_bound` and `pair_saturation_q4_of_bound` (backed by `private` helpers `compMinDist`, `ValidPartialColoring`, `pair_minDist_deg_le_three_of_bound`, and `extend_validPartialColoring_of_bound`).
 - [NoWideCross.lean](../WordOverlapProofs/Pair/NoWideCross.lean) (718 lines): proves the absence of four blocked colours without a wide cross-overlap, exporting `exists_wide_cross_of_bound`.
 - [OverlapBounds.lean](../WordOverlapProofs/Pair/OverlapBounds.lean) (91 lines): proves `selfBlocks_ge_dstar_add_one_of_two`, `targetConn_exists_star_cross`, and `selfOverlap_no_short_period_of_star`.
 
@@ -125,13 +125,13 @@ The repository passes the following verification checks from the repository root
 - Completeness and purity: comment-stripped auditing across all 31 `.lean` files confirms zero occurrences of `sorry`, `admit`, custom `axiom`, `maxHeartbeats`, `native_decide`, or `unsafe`.
 - Kernel axiom audit: evaluating `#print axioms` on `g2_three_degenerate`, `pair_saturation_q4`, `two_sided_false`, `eq_len_blocked_bound`, `SingleWord.autocorr_q2_saturation`, and `SingleWord.single_word_g2_one_degenerate` reports only `[propext, Classical.choice, Quot.sound]`.
 - Small specification base: an independent referee needs to inspect only the problem definitions and top-level theorem statements in [Basic.lean](../WordOverlapProofs/Basic.lean) (175 lines), [Defs.lean](../WordOverlapProofs/Pair/Defs.lean) (144 lines), [HypergraphDefs.lean](../WordOverlapProofs/Pair/HypergraphDefs.lean) (189 lines), and [Hypergraph.lean](../WordOverlapProofs/Pair/Hypergraph.lean) (33 lines) — 541 lines in total.
-- Readability checks: 317/317 public declarations carry docstrings, 542 internal helpers are `private`, and 0 theorems reach 120 lines (maximum 119 lines).
+- Readability checks: 317/317 public declarations carry docstrings, 542 internal helpers are `private`, and 0 theorems reach 120 lines (maximum 117 lines).
 
 ---
 
 ## 5. Development History and SAT Diagnostic Workflow
 
-### 5.1 Eight-Phase Git History (`181a3b3` through `e2cc7a5`)
+### 5.1 Development History
 
 For the full chronological narrative from initial salvage through `main` (`ac335e9`) in the original development terminology, see [PROOF_DEVELOPMENT_HISTORY.md](./PROOF_DEVELOPMENT_HISTORY.md).
 
@@ -143,6 +143,7 @@ For the full chronological narrative from initial salvage through `main` (`ac335
 6. Phase 6 — Post-completion cleanup and decoupling (8 Dec 2026, `10af83f`–`f0c93f5`): Deleted superseded equal-length `TwoSidedPair11.lean`, pruned 386 unused declarations (shrinking total Lean code from 80,850 to 68,947 lines), trimmed `Regimes.lean` to standalone `pair_saturation_unbordered`, and decoupled `MinDist.lean`.
 7. Phase 7 — Proof simplification and universal blocking transfer (22–23 Dec 2026, `3d7e82d`–`9256096`): PySAT feasibility and ablation probes (`scripts/stage11_*.py`) guided extraction of `BorderProj.lean`, `BlocksTransfer.lean` (`universal_blocks_transfer`), and `FactorExcision.lean`. That eliminated `TwoSidedMultiR1Splice.lean` (collapsing 9,714 lines to 361 lines in `MultiTargetSelfPeriod.lean`), subsumed `SingleStar.lean` into `ShortYInv`, retired `TriggerR4_CY_Ov` and `SemanticSingleWordG2.lean`, and compressed the `1+1` base case from 17,057 to 2,689 lines (cutting total Lean code by 68.9% from 68,947 to 21,453 lines).
 8. Phase 8 — Unified terminology standard and Lean readability refactor (23 Dec 2026, `9797014`–`e2cc7a5`): Created [TERMINOLOGY.md](./TERMINOLOGY.md), renamed 13 modules and all identifiers (including `Slot`→`Pos`, `alignedSlots`→`alignedPos`, `evalSlot`→`evalPos`, `slotPosDist`→`posDist2`), introduced `Distinct4`/`Blocked4` and `section`/`variable` blocks, split all 28 theorems of 120 or more lines into named `private theorem` helpers, and documented 317/317 public declarations.
+9. Phase 9 — Paper polish, red-team audit, Python standardization, and historical consolidation (23 Dec 2026, `9ac6c13`–`adde5b2`): Overhauled draft paper readability (15 pages, 47 verified citations), closed red-team and PR #2 findings, added cancellable CaDiCaL timeouts (`scripts/sat_timeout.py`), standardized all 28 Python scripts (0 `ruff` warnings), added [scripts/README.md](../scripts/README.md), and consolidated the six Phase 1–3 research notes into [PROOF_DEVELOPMENT_HISTORY.md](./PROOF_DEVELOPMENT_HISTORY.md).
 
 ### 5.2 SAT-Oracle Diagnostic Loop
 
