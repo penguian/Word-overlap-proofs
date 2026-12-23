@@ -1,6 +1,6 @@
 # Proof Development History (26 November – 22 December 2026)
 
-> Consolidated historical narrative replacing the six Phase 1–3 research notes (`SALVAGE_NOTES.md`, `FINE_WILF_COMPARISON.md`, `G2_THREE_DEGENERATE_ANALYSIS.md`, `PAIR_SATURATION_STRATEGY.md`, `CLOSURE_PLAN.md`, and `VISIBILITY_HORIZON_ANALYSIS.md`). It intentionally preserves the original development terminology, predicate names, Lean module names, and script names used through commit `ac335e9` on `main` (34 Lean files, 68,947 lines). For the unified vocabulary and simplified 31-file (21,453-line) codebase on `1-simplify-the-lean-proof`, see [TERMINOLOGY.md](./TERMINOLOGY.md), [CODEBASE_WALKTHROUGH.md](./CODEBASE_WALKTHROUGH.md), and [scripts/README.md](../scripts/README.md).
+> Consolidated historical narrative replacing the six Phase 1–3 research notes (`SALVAGE_NOTES.md`, `FINE_WILF_COMPARISON.md`, `G2_THREE_DEGENERATE_ANALYSIS.md`, `PAIR_SATURATION_STRATEGY.md`, `CLOSURE_PLAN.md`, and `VISIBILITY_HORIZON_ANALYSIS.md`). It intentionally preserves the original development terminology, predicate names, Lean module names, and script names used through commit `ac335e9` on `main` (34 Lean files, 68,947 lines). For the unified vocabulary and current simplified 31-file (21,453-line) codebase, see [TERMINOLOGY.md](./TERMINOLOGY.md), [CODEBASE_WALKTHROUGH.md](./CODEBASE_WALKTHROUGH.md), and [scripts/README.md](../scripts/README.md).
 
 This narrative traces how the proofs of `g2_three_degenerate` and `pair_saturation_q4` (OEIS A152139 and A152959) emerged between the initial repository commit (`181a3b3`, 26 November 2026) and the completed, cleaned `main` branch (`ac335e9`, 22 December 2026). Every section records how informal reasoning, bounded Python/C computation, and Lean 4 core formalization interacted to shape the proof strategy.
 
@@ -215,6 +215,6 @@ With the proof kernel-verified, commits through 22 December cleaned the codebase
 | Arbitrary-length `1+1` | `TwoSidedPair11Rect` (17,057) | 17,057 |
 | Total on `main` | 34 Lean files, zero external dependencies, zero `sorry` | 68,947 |
 
-### Subsequent Branch (`1-simplify-the-lean-proof`)
+### Subsequent Refactoring
 
-This history ends at `main` (`ac335e9`). The follow-up branch `1-simplify-the-lean-proof` used five `stage11_*.py` ablation probes to extract `BorderProj.lean`, `BlocksTransfer.lean` (`universal_blocks_transfer`), and `FactorExcision.lean`. That refactor cut the Lean library by 68.9%, from 34 files (68,947 lines) to 31 files (21,453 lines). It also standardized terminology across Lean, Python, docs, and the paper, and added `scripts/README.md` and `sat_timeout.py`.
+This history ends at `main` (`ac335e9`). Subsequent refactoring used five `stage11_*.py` ablation probes to extract `BorderProj.lean`, `BlocksTransfer.lean` (`universal_blocks_transfer`), and `FactorExcision.lean`. That refactor cut the Lean library by 68.9%, from 34 files (68,947 lines) to 31 files (21,453 lines). It also standardized terminology across Lean, Python, docs, and the paper, and added `scripts/README.md` and `sat_timeout.py`.
